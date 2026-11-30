@@ -54,16 +54,14 @@ export function SavedPlaces() {
     (r) => r.saved && r.visitStatus === "visited",
   ).length;
   return (
-    <div>
+    <div className="ig-saved">
       <div className="page-heading">
         <div>
           <span className="eyebrow">A COLLECTION OF YOUR TASTE</span>
-          <h1>
-            내 장소<span className="heading-dot">.</span>
-          </h1>
+          <h1>저장됨</h1>
           <p>다시 가고 싶은 곳, 오래 기억하고 싶은 순간.</p>
         </div>
-        <Link className="button secondary" href="/">
+        <Link className="button secondary" href="/explore">
           <Search size={17} />
           새로운 장소 찾기
         </Link>
@@ -204,7 +202,7 @@ export function SavedPlaces() {
               : "장소 상세에서 메모, 방문 상태, 대표 기록을 남길 수 있어요."
           }
           action={
-            <Link href="/" className="button">
+            <Link href="/explore" className="button">
               장소 둘러보기
             </Link>
           }
@@ -217,7 +215,7 @@ export function SavedPlaces() {
           />
         </div>
       ) : (
-        <div className="place-grid saved-grid">
+        <div className="place-grid saved-grid ig-gallery">
           {shown.map((e) => (
             <PlaceCard key={e.place.id} place={e.place} compact />
           ))}

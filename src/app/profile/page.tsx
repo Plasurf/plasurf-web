@@ -4,11 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
-  Check,
   ChevronDown,
-  ChevronRight,
-  Flag,
   Globe,
+  Grid3X3,
   LockKeyhole,
   LogOut,
   Pencil,
@@ -17,7 +15,7 @@ import {
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { usePlasurf } from "@/components/provider";
-import { Avatar, Loading, Modal, PlaceCard } from "@/components/ui";
+import { Avatar, EmptyState, Loading, Modal, PlaceCard } from "@/components/ui";
 import { places } from "@/lib/mock/data";
 
 export default function ProfilePage() {
@@ -29,76 +27,75 @@ export default function ProfilePage() {
   const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [busy, setBusy] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [view, setView] = useState<"saved" | "recorded">("saved");
+  const [filter, setFilter] = useState("all");
   if (!profile) return <Loading />;
   const saved = Object.values(records).filter((r) => r.saved);
-  const recent = places.filter((p) => records[p.id]?.saved).slice(0, 4);
+  const selected = places.filter((p) => {
+    const r = records[p.id];
+    return (
+      r &&
+      (view === "saved"
+        ? r.saved
+        : r.memo || r.visitStatus || r.representativeRecord) &&
+      (filter === "all" ||
+        (filter === "private"
+          ? r.visibility === "private"
+          : r.visitStatus === filter))
+    );
+  });
+  function openEdit() {
+    setNickname(profile!.nickname ?? "");
+    setBio(profile!.bio ?? "");
+    setVisibility(profile!.visibility);
+    setEditing(true);
+  }
+  const highlights = [
+    { key: "all", name: "모든 장소", image: "cafe-2.jpg" },
+    { key: "wantToGo", name: "가고 싶은 곳", image: "cafe-1.jpg" },
+    { key: "visited", name: "다녀온 곳", image: "forest.jpg" },
+    { key: "private", name: "나만 보기", image: "books.jpg" },
+  ];
   return (
-    <div className="profile-page">
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">A LITTLE MORE ABOUT YOU</span>
-          <h1>
-            내 프로필<span className="heading-dot">.</span>
-          </h1>
-          <p>내가 좋아하는 곳들이 나를 말해 줘요.</p>
-        </div>
+    <div className="ig-profile">
+      <header className="ig-profile-header">
         <button
-          className="icon-button outline"
+          className="ig-profile-avatar"
           aria-label="프로필 수정"
-          onClick={() => {
-            setNickname(profile.nickname ?? "");
-            setBio(profile.bio ?? "");
-            setVisibility(profile.visibility);
-            setEditing(true);
-          }}
+          onClick={openEdit}
         >
-          <Settings2 size={19} />
+          <Avatar
+            name={profile.nickname ?? profile.username}
+            photo={profile.photo}
+            large
+          />
         </button>
-      </div>
-      <section className="profile-card">
-        <div className="profile-cover">
-          <span>
-            COLLECT PLACES.
-            <br />
-            <b>FIND YOURSELF.</b>
-          </span>
-          <div className="cover-flower">✳</div>
-          <div className="cover-wave" />
-        </div>
-        <div className="profile-info">
-          <Avatar name={profile.nickname ?? profile.username} large />
-          <div className="profile-name-row">
-            <div>
-              <h2>{profile.nickname || profile.username}</h2>
-              <p>@{profile.username}</p>
-            </div>
+        <div className="ig-profile-details">
+          <div className="ig-profile-top">
+            <h1>{profile.username}</h1>
+            <button className="button secondary" onClick={openEdit}>
+              프로필 편집
+            </button>
+            <Link href="/saved" className="button secondary">
+              저장된 장소
+            </Link>
             <button
-              className="button secondary small"
-              onClick={() => {
-                setNickname(profile.nickname ?? "");
-                setBio(profile.bio ?? "");
-                setVisibility(profile.visibility);
-                setEditing(true);
-              }}
+              className="icon-button"
+              aria-label="프로필 설정"
+              onClick={openEdit}
             >
-              <Pencil size={15} />
-              프로필 수정
+              <Settings2 size={24} />
             </button>
           </div>
-          <p className="profile-bio">
-            {profile.bio || "나의 취향을 소개하는 한마디를 남겨 보세요."}
-          </p>
-          <div className="profile-meta">
-            <span>
-              {profile.visibility === "public" ? (
-                <Globe size={14} />
-              ) : (
-                <LockKeyhole size={14} />
-              )}{" "}
-              {profile.visibility === "public"
-                ? "공개 프로필"
-                : "비공개 프로필"}
-            </span>
+          <div className="ig-profile-statline">
+            <button
+              onClick={() => {
+                setView("saved");
+                setFilter("all");
+              }}
+            >
+              장소 <b>{saved.length}</b>
+            </button>
             <span>
               팔로워 <b>{profile.followerCount}</b>
             </span>
@@ -106,65 +103,86 @@ export default function ProfilePage() {
               팔로잉 <b>{profile.followingCount}</b>
             </span>
           </div>
+          <div className="ig-profile-description">
+            <strong>{profile.nickname || profile.username}</strong>
+            <p>{profile.bio || "내가 좋아하는 장소를 모으는 중."}</p>
+            <span>
+              {profile.visibility === "public" ? (
+                <Globe size={12} />
+              ) : (
+                <LockKeyhole size={12} />
+              )}{" "}
+              {profile.visibility === "public"
+                ? "공개 프로필"
+                : "비공개 프로필"}
+            </span>
+          </div>
         </div>
-      </section>
-      <div className="profile-stats">
+      </header>
+      <div className="ig-profile-highlights" aria-label="내 장소 모아보기">
+        {highlights.map((h) => (
+          <button
+            key={h.key}
+            className={filter === h.key ? "active" : ""}
+            onClick={() => {
+              setView("saved");
+              setFilter(h.key);
+            }}
+          >
+            <span>
+              <img src={`/images/${h.image}`} alt="" />
+            </span>
+            <strong>{h.name}</strong>
+          </button>
+        ))}
+      </div>
+      <div
+        className="ig-profile-grid-tabs"
+        role="tablist"
+        aria-label="프로필 장소 목록"
+      >
+        <button
+          role="tab"
+          aria-selected={view === "saved"}
+          className={view === "saved" ? "active" : ""}
+          onClick={() => setView("saved")}
+        >
+          <Grid3X3 size={14} />
+          장소
+        </button>
+        <button
+          role="tab"
+          aria-selected={view === "recorded"}
+          className={view === "recorded" ? "active" : ""}
+          onClick={() => {
+            setView("recorded");
+            setFilter("all");
+          }}
+        >
+          <Pencil size={14} />내 기록
+        </button>
         <Link href="/saved">
-          <Bookmark size={22} />
-          <strong>{saved.length}</strong>
-          <span>저장한 장소</span>
-          <ChevronRight size={16} />
-        </Link>
-        <Link href="/saved?view=recorded">
-          <Pencil size={22} />
-          <strong>
-            {
-              Object.values(records).filter((r) => r.representativeRecord)
-                .length
-            }
-          </strong>
-          <span>남긴 대표 기록</span>
-          <ChevronRight size={16} />
-        </Link>
-        <Link href="/saved">
-          <Check size={22} />
-          <strong>
-            {
-              Object.values(records).filter((r) => r.visitStatus === "visited")
-                .length
-            }
-          </strong>
-          <span>다녀온 장소</span>
-          <ChevronRight size={16} />
+          <Bookmark size={14} />
+          저장됨
         </Link>
       </div>
-      <section className="profile-places">
-        <div className="section-heading">
-          <div>
-            <h2>내 취향의 조각들</h2>
-            <p>다시 꺼내 보고 싶은 장소들이에요.</p>
-          </div>
-          <Link href="/saved" className="text-link">
-            전체 보기
-            <ChevronRight size={15} />
-          </Link>
+      {selected.length ? (
+        <div className="place-grid ig-gallery">
+          {selected.map((p) => (
+            <PlaceCard key={p.id} place={p} />
+          ))}
         </div>
-        {recent.length ? (
-          <div className="place-grid">
-            {recent.map((p) => (
-              <PlaceCard key={p.id} place={p} />
-            ))}
-          </div>
-        ) : (
-          <div className="profile-empty">
-            <Flag size={25} />
-            <p>마음에 드는 장소를 저장해 나만의 취향을 모아 보세요.</p>
-            <Link href="/" className="text-link">
+      ) : (
+        <EmptyState
+          title="아직 모은 장소가 없어요"
+          description="좋아하는 곳을 발견하고 나만의 취향을 남겨 보세요."
+          action={
+            <Link href="/explore" className="text-link">
               장소 둘러보기
             </Link>
-          </div>
-        )}
-      </section>
+          }
+        />
+      )}
       <button className="logout-button" onClick={() => setLogoutOpen(true)}>
         <LogOut size={16} />
         로그아웃

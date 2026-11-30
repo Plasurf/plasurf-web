@@ -42,17 +42,19 @@ export function Avatar({
   name,
   index = 0,
   large = false,
+  photo,
 }: {
   name: string;
   index?: number;
   large?: boolean;
+  photo?: { url: string } | null;
 }) {
   return (
     <span
       className={`avatar avatar-${index % 4} ${large ? "avatar-large" : ""}`}
       aria-hidden="true"
     >
-      {name.slice(0, 1)}
+      {photo ? <img src={photo.url} alt="" /> : name.slice(0, 1)}
     </span>
   );
 }
@@ -61,11 +63,13 @@ export function Modal({
   onClose,
   children,
   wide = false,
+  side = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
+  side?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -76,7 +80,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`modal ${wide ? "modal-wide" : ""}`}
+      className={`modal ${wide ? "modal-wide" : ""} ${side ? "modal-side" : ""}`}
       aria-label={title}
       onCancel={onClose}
       onClick={(e) => {

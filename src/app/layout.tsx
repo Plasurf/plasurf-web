@@ -4,6 +4,7 @@ import { PlasurfProvider } from "@/components/provider";
 import { AppShell } from "@/components/shell";
 import "./globals.css";
 import "./responsive.css";
+import "./instagram.css";
 
 const pretendard = localFont({
   src: "../../public/fonts/PretendardVariable.woff2",

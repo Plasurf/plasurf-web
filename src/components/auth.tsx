@@ -20,38 +20,31 @@ import { Loading, Modal } from "./ui";
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
     <div className="auth-layout">
-      <aside className="auth-story">
-        <Link href="/" className="auth-logo">
-          <img src="/brand/logo.svg" alt="Plasurf" />
-        </Link>
-        <div className="auth-story-copy">
-          <span className="eyebrow">PLACES THAT FEEL LIKE YOU</span>
-          <h1>
-            장소를 모으다.
-            <br />
-            <span>취향을 찾다.</span>
-          </h1>
-          <p>
-            다시 가고 싶은 그곳부터,
-            <br />
-            아직 만나지 못한 나의 취향까지.
-          </p>
-          <span className="auth-flower" aria-hidden="true">
-            ✳
-          </span>
+      <aside className="ig-auth-visual" aria-hidden="true">
+        <div className="ig-phone ig-phone-back">
+          <div className="ig-phone-notch" />
+          <img src="/images/books.jpg" alt="" />
+          <span>find your kind of place.</span>
         </div>
-        <div className="auth-photo-collage">
-          <img src="/images/cafe-1.jpg" alt="식물이 가득한 카페" />
-          <img src="/images/books.jpg" alt="책이 가득한 서점" />
-          <span>my kind of place.</span>
+        <div className="ig-phone ig-phone-front">
+          <div className="ig-phone-notch" />
+          <div className="ig-phone-bar">
+            <span className="ig-wordmark">plasurf</span>
+            <MessageCircle size={18} />
+          </div>
+          <div className="ig-phone-person">
+            <span>j</span>
+            <strong>jiyoon.zip</strong>
+          </div>
+          <img src="/images/cafe-1.jpg" alt="" />
+          <div className="ig-phone-caption">
+            햇살과 커피, 그리고 좋아하는 장소들.
+          </div>
         </div>
-        <p className="auth-bottom-copy">
-          작은 발견이 모여, 나만의 지도가 되니까.
-        </p>
       </aside>
       <main className="auth-form-side">
-        <Link href="/" className="mobile-auth-logo">
-          <img src="/brand/logo.svg" alt="Plasurf" />
+        <Link href="/" className="ig-auth-logo ig-wordmark">
+          plasurf
         </Link>
         {children}
         <p className="auth-preview-label">

@@ -23,11 +23,19 @@ import { usePlasurf } from "./provider";
 import { Avatar, EmptyState, Loading, Modal, SaveButton, TypeIcon } from "./ui";
 import { MapCanvas } from "./map-canvas";
 
-export function PlaceDetailScreen({ id }: { id: string }) {
+export function PlaceDetailScreen({
+  id,
+  initialTab = "info",
+  write = false,
+}: {
+  id: string;
+  initialTab?: string;
+  write?: boolean;
+}) {
   const { records, patchRecord, notify } = usePlasurf();
   const [detail, setDetail] = useState<PlaceDetail>();
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("info");
+  const [tab, setTab] = useState(initialTab);
   const [following, setFollowing] = useState<Schema["RepresentativeRecord"][]>(
     [],
   );
@@ -55,6 +63,13 @@ export function PlaceDetailScreen({ id }: { id: string }) {
           setSavers(s.items);
           setMemo(d.myRecord.memo ?? "");
           setOptions(o);
+          if (write) {
+            setRating(
+              d.myRecord.representativeRecord?.rating?.toString() ?? "",
+            );
+            setReview(d.myRecord.representativeRecord?.review ?? "");
+            setEditing(true);
+          }
         }
       })
       .catch((e) => {
@@ -63,7 +78,7 @@ export function PlaceDetailScreen({ id }: { id: string }) {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, write]);
   const record = records[id] ?? detail?.myRecord;
   async function patch(
     body: Parameters<typeof patchRecord>[1],
@@ -105,7 +120,7 @@ export function PlaceDetailScreen({ id }: { id: string }) {
     <div className="detail-page">
       <Link href="/" className="back-link">
         <ChevronLeft size={17} />
-        발견하기
+        홈으로
       </Link>
       <div className="detail-photo">
         <img src={place.photo?.url} alt={`${place.name} 공간 예시`} />
