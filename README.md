@@ -98,7 +98,7 @@ pnpm dev
 - `src/lib/mock/engine.ts`: 명세 경로별 응답, 부분 갱신, 오류와 계정별 상태 처리.
 - `src/lib/mock/data.ts`: 가상의 장소, 예시 프로필과 기록.
 - `src/lib/mock/suggestions.ts`: 공개 계정의 로컬 추천 예시와 장소 기록. 추천 전용 API를 가정하지 않으며, 프로필 조회와 팔로우·해제는 명세의 `GET /profiles/{id}`, `POST /profiles/{id}/follow`, `DELETE /me/following/{id}`를 사용한다.
-- 다른 회원의 장소는 `GET /profiles/{id}/saved-places` DTO만 사용하며, 내 메모·공개 범위·아이콘을 섞지 않는다. 기록 조회는 `GET /profiles/{id}/places/{placeId}/representative-record`를 사용한다. 이 페이지는 공개된 저장 목록을 기준으로 하며 저장을 해제한 장소의 기록 전체를 나열하는 별도 API를 만들지 않는다. 북마크는 현재 로그인한 계정의 저장 동작이다.
+- 다른 회원의 장소 목록은 `GET /profiles/{id}/saved-places`를 사용하고, 공통 카드의 저장 인원은 `GET /places/{id}`에서 가져온다. 내 메모·공개 범위·아이콘을 대상 회원의 정보로 섞지 않는다. 두 프로필 모두 같은 카드에서 장소명과 저장 인원을 기본 표시하고, 마우스를 올리면 숨긴다. 기록 조회는 `GET /profiles/{id}/places/{placeId}/representative-record`를 사용한다. 이 페이지는 공개된 저장 목록을 기준으로 하며 저장을 해제한 장소의 기록 전체를 나열하는 별도 API를 만들지 않는다. 북마크는 현재 로그인한 계정의 저장 동작이다.
 - 브라우저 `localStorage`의 `plasurf.prototype.v1` 키에 계정·세션·기록을 보관한다. 사진 업로드는 `POST /api/v1/media` 계약을 따르는 브라우저 mock이며 서버로 전송하지 않는다. 선택 사진은 긴 변 1280px 이하 JPEG로 변환해 보관한다. 리뷰 임시 글은 별도 `plasurf.review-draft.v1:*` 키에 프로필·장소별로 저장하고 리뷰 저장 성공 후 삭제한다. 로그아웃은 세션만 종료한다. 저장 공간을 지우면 데이터가 초기화된다.
 - **체험 안내 → 데모 데이터 초기화**로 처음 상태로 돌아간다.
 - 카카오 인증과 서버 콜백은 mock 안에서 모의 처리한다. 결과 화면은 계약대로 `GET /auth/session`으로 상태를 판단한다. 실제 OAuth, 인증 메일, 세션 쿠키, 서버 권한 검사를 대체하는 구현이 아니다.

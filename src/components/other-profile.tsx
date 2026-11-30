@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, LayoutGrid, Map, Search } from "lucide-react";
 import { api } from "@/lib/api/client";
-import { ApiError, type Schema } from "@/lib/api/types";
+import { ApiError, type Place, type Schema } from "@/lib/api/types";
 import { usePlasurf } from "./provider";
-import { Avatar, EmptyState, Loading, Modal, SaveButton } from "./ui";
+import { Avatar, EmptyState, Loading, Modal, PlaceCard } from "./ui";
 import { MapCanvas } from "./map-canvas";
 import { ReviewViewer } from "./review-viewer";
 
@@ -15,7 +15,10 @@ export function OtherProfileScreen({ id }: { id: string }) {
   const { profile: viewer, refresh, notify } = usePlasurf();
   const router = useRouter();
   const [details, setDetails] = useState<Schema["OtherProfile"]>();
-  const [places, setPlaces] = useState<Schema["ProfileSavedPlace"][]>([]);
+  const [places, setPlaces] = useState<
+    (Schema["ProfileSavedPlace"] &
+      Pick<Place, "savedMemberCount" | "savedByMe">)[]
+  >([]);
   const [busy, setBusy] = useState(true);
   const [followingBusy, setFollowingBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,10 +38,20 @@ export function OtherProfileScreen({ id }: { id: string }) {
     setBusy(true);
     setError("");
     Promise.all([api.otherProfile(id), api.profilePlaces(id)])
-      .then(([person, collection]) => {
+      .then(async ([person, collection]) => {
+        const cards = await Promise.all(
+          collection.items.map(async (place) => {
+            const detail = await api.place(place.id);
+            return {
+              ...place,
+              savedMemberCount: detail.savedMemberCount,
+              savedByMe: detail.myRecord.saved,
+            };
+          }),
+        );
         if (active) {
           setDetails(person);
-          setPlaces(collection.items);
+          setPlaces(cards);
         }
       })
       .catch((e) => {
@@ -205,25 +218,14 @@ export function OtherProfileScreen({ id }: { id: string }) {
           <MapCanvas places={shown} onSelect={setSelected} />
         </div>
       ) : (
-        <div className="other-profile-grid">
+        <div className="place-grid ig-gallery">
           {shown.map((place) => (
-            <article className="other-profile-place" key={place.id}>
-              <button
-                className="other-profile-place-photo"
-                onClick={() => setSelected(place)}
-                aria-label={`${place.name}, ${person.nickname ?? person.username}의 기록 보기`}
-              >
-                <img
-                  src={place.photo?.url ?? "/images/cafe-1.jpg"}
-                  alt={place.name}
-                />
-              </button>
-              <SaveButton id={place.id} />
-              <div className="other-profile-place-caption">
-                <Link href={`/places/${place.id}`}>{place.name}</Link>
-                <span>{place.primaryType.name}</span>
-              </div>
-            </article>
+            <PlaceCard
+              key={place.id}
+              place={place}
+              onOpen={() => setSelected(place)}
+              openLabel={`${place.name}, ${person.nickname ?? person.username}의 기록 보기`}
+            />
           ))}
         </div>
       )}

@@ -179,26 +179,52 @@ export function SaveButton({
 export function PlaceCard({
   place,
   compact = false,
+  onOpen,
+  openLabel,
 }: {
-  place: Place;
+  place: Pick<
+    Place,
+    "id" | "name" | "address" | "primaryType" | "photo" | "savedMemberCount"
+  > &
+    Partial<Pick<Place, "savedByMe" | "savedByFollowing">>;
   compact?: boolean;
+  onOpen?: () => void;
+  openLabel?: string;
 }) {
   const { records, profile } = usePlasurf();
   const record = records[place.id];
+  const image = (
+    <img
+      src={place.photo?.url ?? "/images/cafe-1.jpg"}
+      alt={`${place.name} 공간 예시`}
+      className="place-photo"
+    />
+  );
+  const savedCount =
+    place.savedMemberCount -
+    Number(!!place.savedByMe) +
+    Number(!!record?.saved);
   return (
     <article className={`place-card ${compact ? "place-card-compact" : ""}`}>
       <div className="place-photo-wrap">
-        <Link
-          href={`/places/${place.id}`}
-          className="place-photo-link"
-          aria-label={`${place.name} 상세 보기`}
-        >
-          <img
-            src={place.photo?.url ?? "/images/cafe-1.jpg"}
-            alt={`${place.name} 공간 예시`}
-            className="place-photo"
-          />
-        </Link>
+        {onOpen ? (
+          <button
+            type="button"
+            className="place-photo-link"
+            aria-label={openLabel ?? `${place.name} 기록 보기`}
+            onClick={onOpen}
+          >
+            {image}
+          </button>
+        ) : (
+          <Link
+            href={`/places/${place.id}`}
+            className="place-photo-link"
+            aria-label={`${place.name} 상세 보기`}
+          >
+            {image}
+          </Link>
+        )}
         <SaveButton id={place.id} />
         {record?.visitStatus && (
           <span
@@ -225,7 +251,7 @@ export function PlaceCard({
         <div className="place-card-meta">
           <span>
             <Bookmark size={13} />
-            {place.savedMemberCount + (record?.saved ? 1 : 0)}명이 저장
+            {savedCount.toLocaleString("ko-KR")}명이 저장
           </span>
           {place.savedByFollowing && !!profile?.followingCount && (
             <span className="friend-saved">
