@@ -28,6 +28,289 @@ function setup() {
 }
 const savedPath = "/api/v1/me/place-records/p1";
 
+test("public profile collections and records belong to the target profile and stay separate from my private data", async () => {
+  const { engine } = setup();
+  await engine.request("PATCH", "/api/v1/me/place-records/p6", {
+    saved: true,
+    memo: "나만의 메모",
+    visibility: "private",
+    savedPlaceIconCode: "heart",
+    representativeRecord: { rating: 1, review: "내 비공개 기록" },
+  });
+  const path = "/api/v1/profiles/suggested-hana";
+  const profile = await engine.request<Schema["OtherProfile"]>("GET", path);
+  assert.equal(profile.viewer?.following, false);
+  const saved = await engine.request<Schema["ProfileSavedPlacePage"]>(
+    "GET",
+    `${path}/saved-places`,
+  );
+  assert.deepEqual(
+    saved.items.map((place) => place.id),
+    ["p6"],
+  );
+  assert.equal(saved.items[0].effectiveIconCode, "coffee");
+  assert.deepEqual(
+    Object.keys(saved.items[0]).sort(),
+    [
+      "id",
+      "name",
+      "address",
+      "position",
+      "primaryType",
+      "businessStatus",
+      "photo",
+      "effectiveIconCode",
+    ].sort(),
+  );
+  const record = await engine.request<Schema["RepresentativeRecord"]>(
+    "GET",
+    `${path}/places/p6/representative-record`,
+  );
+  assert.equal(record.author.id, "suggested-hana");
+  assert.notEqual(record.review, "내 비공개 기록");
+  await engine.request("POST", `${path}/follow`);
+  await engine.request("DELETE", "/api/v1/me/following/suggested-hana");
+  assert.deepEqual(await engine.request("GET", `${path}/saved-places`), saved);
+  assert.deepEqual(
+    await engine.request("GET", `${path}/places/p6/representative-record`),
+    record,
+  );
+  const own = await engine.request<PlaceDetail>("GET", "/api/v1/places/p6");
+  assert.equal(own.myRecord.memo, "나만의 메모");
+  assert.equal(own.myRecord.savedPlaceIconCode, "heart");
+  assert.equal(own.myRecord.representativeRecord?.review, "내 비공개 기록");
+});
+
+test("public record reads work independently of saving and distinguish an empty collection from missing records", async () => {
+  const { engine } = setup();
+  const saved = await engine.request<Schema["ProfileSavedPlacePage"]>(
+    "GET",
+    "/api/v1/profiles/friend-3/saved-places",
+  );
+  assert.deepEqual(saved, { items: [], nextCursor: null });
+  const record = await engine.request<Schema["RepresentativeRecord"]>(
+    "GET",
+    "/api/v1/profiles/friend-3/places/p5/representative-record",
+  );
+  assert.equal(record.author.id, "friend-3");
+  for (const path of [
+    "/api/v1/profiles/missing/saved-places",
+    "/api/v1/profiles/missing/places/p6/representative-record",
+    "/api/v1/profiles/suggested-hana/places/p1/representative-record",
+  ]) {
+    await assert.rejects(engine.request("GET", path), { status: 404 });
+  }
+  await engine.request("DELETE", "/api/v1/auth/session");
+  await assert.rejects(
+    engine.request("GET", "/api/v1/profiles/suggested-hana/saved-places"),
+    { status: 401 },
+  );
+});
+
+test("follow recommendations persist once, update the following feed and can be reversed without changing place records", async () => {
+  const { storage } = setup();
+  const oldSnapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  delete oldSnapshot.accounts.demo.followingIds;
+  oldSnapshot.accounts.demo.profile.followingCount = 18;
+  storage.setItem(STORAGE_KEY, JSON.stringify(oldSnapshot));
+  const engine = new MockEngine(storage);
+  const before = await engine.request<Schema["MemberProfile"]>(
+    "GET",
+    "/api/v1/me/profile",
+  );
+  assert.equal(before.followingCount, 3);
+  const records = await engine.request(
+    "GET",
+    "/api/v1/me/place-records?view=saved",
+  );
+  const path = "/api/v1/profiles/suggested-hana";
+  const candidate = await engine.request<Schema["OtherProfile"]>("GET", path);
+  assert.equal(candidate.viewer?.following, false);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await engine.request("POST", `${path}/follow`), {
+      status: "following",
+    });
+  }
+  const reloaded = new MockEngine(storage);
+  assert.equal(
+    (
+      await reloaded.request<Schema["MemberProfile"]>(
+        "GET",
+        "/api/v1/me/profile",
+      )
+    ).followingCount,
+    before.followingCount + 1,
+  );
+  const followed = await reloaded.request<Schema["OtherProfile"]>("GET", path);
+  assert.equal(followed.viewer?.following, true);
+  assert.equal(
+    followed.profile.followerCount,
+    candidate.profile.followerCount + 1,
+  );
+  const feed = await reloaded.request<Schema["FeedPage"]>(
+    "GET",
+    "/api/v1/feed",
+  );
+  assert.equal(
+    feed.items.filter((item) => item.record.author.id === "suggested-hana")
+      .length,
+    1,
+  );
+  for (let i = 0; i < 2; i++)
+    await reloaded.request("DELETE", "/api/v1/me/following/suggested-hana");
+  assert.equal(
+    (
+      await reloaded.request<Schema["MemberProfile"]>(
+        "GET",
+        "/api/v1/me/profile",
+      )
+    ).followingCount,
+    before.followingCount,
+  );
+  assert.deepEqual(await reloaded.request("GET", path), candidate);
+  assert.equal(
+    (
+      await reloaded.request<Schema["FeedPage"]>("GET", "/api/v1/feed")
+    ).items.some((item) => item.record.author.id === "suggested-hana"),
+    false,
+  );
+  assert.deepEqual(
+    await reloaded.request("GET", "/api/v1/me/place-records?view=saved"),
+    records,
+  );
+});
+
+test("a new account only sees the people it follows across feed, place records, savers and map", async () => {
+  const { storage } = setup();
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  snapshot.accounts.other = {
+    email: "other@example.com",
+    profile: {
+      ...snapshot.accounts.demo.profile,
+      id: "other-profile",
+      followingCount: 0,
+    },
+    records: {},
+    followingIds: [],
+  };
+  snapshot.session.accountId = "other";
+  snapshot.session.profileId = "other-profile";
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const engine = new MockEngine(storage);
+  assert.deepEqual(
+    (await engine.request<Schema["FeedPage"]>("GET", "/api/v1/feed")).items,
+    [],
+  );
+  await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
+  const feed = await engine.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
+  assert.deepEqual(
+    feed.items.map((item) => item.record.author.id),
+    ["suggested-hana"],
+  );
+  const records = await engine.request<Schema["RepresentativeRecordPage"]>(
+    "GET",
+    "/api/v1/places/p6/following-records",
+  );
+  assert.deepEqual(
+    records.items.map((item) => item.author.id),
+    ["suggested-hana"],
+  );
+  assert.deepEqual(
+    (
+      await engine.request<Schema["RepresentativeRecordPage"]>(
+        "GET",
+        "/api/v1/places/p1/following-records",
+      )
+    ).items,
+    [],
+  );
+  const savers = await engine.request<Schema["ProfilePage"]>(
+    "GET",
+    "/api/v1/places/p6/saved-by-following",
+  );
+  assert.deepEqual(
+    savers.items.map((item) => item.id),
+    ["suggested-hana"],
+  );
+  const map = await engine.request<Schema["PlaceSearchPage"]>(
+    "POST",
+    "/api/v1/map/places/query",
+    {
+      view: "following",
+      bounds: { south: -90, north: 90, west: -180, east: 180 },
+    },
+  );
+  assert.deepEqual(
+    map.items.map((item) => item.id),
+    ["p6"],
+  );
+  assert.equal(map.items[0].savedByFollowing, true);
+  assert.deepEqual(
+    (
+      await engine.request<Schema["NotificationPage"]>(
+        "GET",
+        "/api/v1/me/notifications",
+      )
+    ).items,
+    [],
+  );
+  await assert.rejects(
+    engine.request("POST", "/api/v1/profiles/missing/follow"),
+    { status: 404 },
+  );
+  await assert.rejects(
+    engine.request("POST", "/api/v1/profiles/other-profile/follow"),
+    { status: 409 },
+  );
+  assert.equal(
+    (await engine.request<Schema["MemberProfile"]>("GET", "/api/v1/me/profile"))
+      .followingCount,
+    1,
+  );
+  snapshot.session.accountId = "demo";
+  snapshot.session.profileId = snapshot.accounts.demo.profile.id;
+  const latest = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  latest.session = snapshot.session;
+  storage.setItem(STORAGE_KEY, JSON.stringify(latest));
+  assert.equal(
+    (
+      await new MockEngine(storage).request<Schema["OtherProfile"]>(
+        "GET",
+        "/api/v1/profiles/suggested-hana",
+      )
+    ).viewer?.following,
+    false,
+  );
+});
+
+test("a failed follow write restores the relationship and its count", async () => {
+  const { storage } = setup();
+  let rejectWrites = false;
+  const engine = new MockEngine({
+    ...storage,
+    setItem: (key, value) => {
+      if (rejectWrites) throw new Error("quota");
+      storage.setItem(key, value);
+    },
+  });
+  const before = await engine.request("GET", "/api/v1/me/profile");
+  rejectWrites = true;
+  await assert.rejects(
+    engine.request("POST", "/api/v1/profiles/suggested-hana/follow"),
+    { code: "STORAGE_UNAVAILABLE" },
+  );
+  assert.deepEqual(await engine.request("GET", "/api/v1/me/profile"), before);
+  assert.equal(
+    (
+      await engine.request<Schema["OtherProfile"]>(
+        "GET",
+        "/api/v1/profiles/suggested-hana",
+      )
+    ).viewer?.following,
+    false,
+  );
+});
+
 test("choosing a custom icon can save an unsaved place while retaining its existing records", async () => {
   const { engine } = setup();
   const original = await engine.request<PlaceRecord>("PATCH", savedPath, {

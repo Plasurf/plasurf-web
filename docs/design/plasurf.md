@@ -4,7 +4,11 @@
 
 ## 디자인 방향
 
-홈은 추천·팔로잉 탭, 원형 장소 미리보기, 세로로 이어지는 사진 피드로 구성한다. 게시물에는 작성자와 장소 이름, 4:5 사진, 가고 싶어요·공유·저장 도구, 리뷰와 별점을 배치한다. 오른쪽에는 내 프로필, 지인의 취향과 다음에 가 볼 장소를 둔다.
+홈은 추천·팔로잉 탭, 원형 장소 미리보기, 세로로 이어지는 사진 피드로 구성한다. 게시물에는 작성자와 장소 이름, 4:5 사진, 가고 싶어요·공유·저장 도구, 리뷰와 별점을 배치한다. 오른쪽에는 내 계정 요약, 팔로우 추천과 장소 추천을 둔다.
+
+우측은 기존 너비·여백·원형 아바타·흑백 톤을 유지한다. 계정명과 닉네임 아래에 **팔로우 추천**을 배치하며, 각 행은 아바타·사용자명·**팔로워 N명**과 **팔로우** 도구로 구성한다. 관심 분야는 표시하지 않는다. 실제 관계 데이터가 없는 추천 이유는 만들지 않는다. 기본 3명을 표시하고 **모두 보기**는 전체 추천 목록을 팝업으로 연다. 프로필을 누르면 요약 팝업에서 소개와 장소 기록을 보고 팔로우·해제할 수 있다. **프로필 보기**를 누르면 개별 프로필로 이동한다. 이미 팔로우한 계정은 추천에서 빠진다.
+
+팔로우 추천 아래에는 **장소 추천** 2개를 둔다. 작은 사진·장소명·유형과 북마크 아이콘으로 구성하며, 장소명은 장소 상세로, **더 보기**는 탐색으로 연결한다. 내가 저장한 장소는 제외한다. 홍보 문구나 별도 우측 푸터는 붙이지 않는다.
 
 피드의 작성자 이름 아래에 날짜를 작은 글자로 둔다. 장소명은 그 오른쪽에서 세로 가운데로 정렬하고, 누르면 해당 장소 상세로 바로 이동한다. 작성자와 장소명을 독립된 링크로 구분하며 좁은 화면에서는 긴 이름을 말줄임 처리한다.
 
@@ -54,6 +58,14 @@
 전체·가고 싶은 곳·다녀온 곳·방문 미설정·나만 보기 필터는 현재 탭에 적용한다. 목록의 장소 이름 검색과 사진·지도 전환도 프로필 안에서 제공한다. 탭과 필터 상태는 `/profile?view=saved|recorded&filter=…`에 반영한다.
 
 이전 `/saved`와 `/saved?view=recorded` 링크는 각각 프로필의 해당 탭으로 이동한다. 저장 여부와 기록 데이터의 의미는 기존 API 계약을 유지한다.
+
+## 다른 회원 프로필
+
+진입은 **프로필 클릭 → 요약 팝업 → 프로필 보기 → `/profiles/{profileId}`**다. 내 프로필과 같은 큰 아바타·계정명·소개·통계 배치를 사용하고, 편집 도구 대신 팔로우·팔로잉 버튼을 둔다. 아래에는 공개된 저장 장소를 3열 사진 그리드로 표시하며 장소 이름 검색과 사진·지도 전환을 제공한다. 지도는 대상 프로필의 `effectiveIconCode`를 사용한다.
+
+장소 사진이나 지도 마커를 누르면 해당 회원이 남긴 사진·글·별점·날짜를 읽는 팝업을 연다. 기록이 없으면 빈 상태와 장소 정보 링크를 제공한다. 장소명은 장소 상세로 바로 연결한다. 다른 회원의 기록에는 수정·삭제 도구를 표시하지 않는다. 북마크는 내 계정에 장소를 저장하는 동작이다. 내 비공개 메모나 방문·공개 설정을 대상 회원의 정보로 표시하지 않는다.
+
+화면 목록은 명세의 공개 저장 장소 조회를 기준으로 한다. 다른 회원의 저장되지 않은 모든 기록을 나열하는 별도 엔드포인트를 가정하지 않는다.
 
 ## 장소 상세에서 보기와 편집
 
@@ -107,17 +119,20 @@
 
 ## 구현 위치
 
-| 영역                           | 파일                                                        |
-| ------------------------------ | ----------------------------------------------------------- |
-| 사이드바·피드·그리드 기본 배치 | [instagram.css](../../src/app/instagram.css)                |
-| Plasurf 스타일과 장소 상세     | [plasurf.css](../../src/app/plasurf.css)                    |
-| 사이드바와 작성 화면 분리      | [shell.tsx](../../src/components/shell.tsx)                 |
-| 세로 피드와 장소 미리보기      | [social-feed.tsx](../../src/components/social-feed.tsx)     |
-| 장소 상세와 개별 편집 도구     | [place-detail.tsx](../../src/components/place-detail.tsx)   |
-| 전체 페이지 게시물 작성기      | [review-editor.tsx](../../src/components/review-editor.tsx) |
-| 별점 입력                      | [star-rating.tsx](../../src/components/star-rating.tsx)     |
-| 프로필별 임시 글 관리          | [review-draft.ts](../../src/lib/review-draft.ts)            |
-| 작성 전 장소 선택              | [place-picker.tsx](../../src/components/place-picker.tsx)   |
+| 영역                           | 파일                                                            |
+| ------------------------------ | --------------------------------------------------------------- |
+| 사이드바·피드·그리드 기본 배치 | [instagram.css](../../src/app/instagram.css)                    |
+| Plasurf 스타일과 장소 상세     | [plasurf.css](../../src/app/plasurf.css)                        |
+| 사이드바와 작성 화면 분리      | [shell.tsx](../../src/components/shell.tsx)                     |
+| 세로 피드와 장소 미리보기      | [social-feed.tsx](../../src/components/social-feed.tsx)         |
+| 우측 계정 요약과 팔로우 추천   | [home-sidebar.tsx](../../src/components/home-sidebar.tsx)       |
+| 계정 미리보기와 팔로우·해제    | [profile-preview.tsx](../../src/components/profile-preview.tsx) |
+| 다른 회원의 개별 프로필        | [other-profile.tsx](../../src/components/other-profile.tsx)     |
+| 장소 상세와 개별 편집 도구     | [place-detail.tsx](../../src/components/place-detail.tsx)       |
+| 전체 페이지 게시물 작성기      | [review-editor.tsx](../../src/components/review-editor.tsx)     |
+| 별점 입력                      | [star-rating.tsx](../../src/components/star-rating.tsx)         |
+| 프로필별 임시 글 관리          | [review-draft.ts](../../src/lib/review-draft.ts)                |
+| 작성 전 장소 선택              | [place-picker.tsx](../../src/components/place-picker.tsx)       |
 
 통합 탐색은 [discover.tsx](../../src/components/discover.tsx), 지도 표시는 [places-map.tsx](../../src/components/places-map.tsx)에 있다.
 

@@ -804,8 +804,220 @@ textarea:focus-visible,
 select:focus-visible {
   outline-color: #737373;
 }
-.ig-person em {
+.ig-rail-heading > button {
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--accent);
+  padding: 5px 0 5px 8px;
+}
+.ig-current-user strong,
+.ig-current-user > a:nth-child(2) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.follow-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.follow-suggestion-person {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.follow-suggestion-person .avatar {
+  width: 35px;
+  height: 35px;
+  flex-shrink: 0;
+  background: #f1f1f1;
+  color: #555;
+}
+.follow-suggestion-person > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.follow-suggestion-person strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.follow-suggestion-person small {
+  font-size: 0.75rem;
+  color: #737373;
+}
+.follow-suggestion-action {
+  flex-shrink: 0;
+  padding: 8px 0 8px 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+.follow-suggestion-action:hover,
+.ig-rail-heading > button:hover {
+  color: #737373;
+}
+.follow-suggestion-action:disabled {
+  cursor: wait;
+  opacity: 0.5;
+}
+.follow-suggestion-status,
+.follow-suggestion-feedback {
+  font-size: 0.8125rem;
+  color: #737373;
+  line-height: 1.6;
+}
+.follow-suggestion-feedback {
+  margin-bottom: 16px;
+}
+.follow-suggestion-feedback button {
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.follow-suggestion-list {
+  padding-top: 8px;
+}
+.profile-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+}
+.profile-preview-actions .button {
+  min-height: 36px;
+  font-size: 0.875rem;
+}
+.home-places-heading {
+  margin-top: 24px;
+}
+.home-place-recommendation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.home-place-recommendation .ig-nearby {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+.home-place-recommendation .ig-nearby > span {
+  min-width: 0;
+}
+.home-place-recommendation .ig-nearby strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-place-recommendation .save-button {
+  position: static;
+  flex-shrink: 0;
+  width: 30px;
+  height: 34px;
+  background: transparent;
+  color: #737373;
+  box-shadow: none;
+  transform: none;
+}
+.home-place-recommendation .save-button:hover,
+.home-place-recommendation .save-button.is-saved {
+  color: #101010;
+}
+.other-profile .ig-profile-top > h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.other-profile .ig-profile-statline {
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+.other-profile-collection-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.other-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 6px;
+}
+.other-profile-place {
+  position: relative;
+  min-width: 0;
+}
+.other-profile-place-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #f3f3f3;
+}
+.other-profile-place-photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.other-profile-place > .save-button {
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  color: #fff;
+  background: #0003;
+  box-shadow: none;
+}
+.other-profile-place-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 8px 2px 0;
+  font-size: 0.875rem;
+}
+.other-profile-place-caption > a {
+  font-weight: 600;
+}
+.other-profile-place-caption > span {
+  color: #737373;
+  font-size: 0.75rem;
+}
+.public-place-empty > img {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.public-place-empty > p {
+  margin-top: 16px;
+  color: #737373;
+  font-size: 0.875rem;
+}
+@media (max-width: 767px) {
+  .other-profile-grid {
+    gap: 16px 4px;
+  }
+  .other-profile-place-photo {
+    border-radius: 4px;
+  }
+  .other-profile .ig-profile-statline {
+    gap: 10px 18px;
+  }
 }
 .place-tabs > button.active,
 .review-score,

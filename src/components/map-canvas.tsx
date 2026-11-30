@@ -6,15 +6,19 @@ import type { Place } from "@/lib/api/types";
 import { usePlasurf } from "./provider";
 import { TypeIcon } from "./ui";
 
-export function MapCanvas({
+type MapPlace = Pick<Place, "id" | "name" | "position" | "primaryType"> & {
+  effectiveIconCode?: string;
+};
+
+export function MapCanvas<T extends MapPlace>({
   places,
   selected,
   onSelect,
   simple = false,
 }: {
-  places: Place[];
+  places: T[];
   selected?: string;
-  onSelect?: (place: Place) => void;
+  onSelect?: (place: T) => void;
   simple?: boolean;
 }) {
   const { records } = usePlasurf();
@@ -128,7 +132,11 @@ export function MapCanvas({
             >
               <span className="marker-icon">
                 <TypeIcon
-                  type={record?.savedPlaceIconCode ?? p.primaryType.code}
+                  type={
+                    p.effectiveIconCode ??
+                    record?.savedPlaceIconCode ??
+                    p.primaryType.code
+                  }
                   size={20}
                 />
                 {record?.saved && (

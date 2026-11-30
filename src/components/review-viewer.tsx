@@ -10,29 +10,35 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import type { Profile, Schema } from "@/lib/api/types";
+import type { Schema } from "@/lib/api/types";
 import { Avatar, Modal } from "./ui";
 
 export function ReviewViewer({
   review,
   profile,
   placeName,
+  placeHref,
   editHref,
   onClose,
   onDelete,
 }: {
-  review: Schema["OwnRepresentativeRecord"];
-  profile: Profile | null;
+  review: Schema["OwnRepresentativeRecord"] | Schema["RepresentativeRecord"];
+  profile: Schema["ProfileInfo"] | null;
   placeName: string;
-  editHref: string;
+  placeHref?: string;
+  editHref?: string;
   onClose: () => void;
-  onDelete: () => void;
+  onDelete?: () => void;
 }) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const photo = review.photos[photoIndex];
   return (
     <Modal
-      title="내 리뷰 전체 보기"
+      title={
+        editHref
+          ? "내 리뷰 전체 보기"
+          : `${profile?.nickname ?? profile?.username ?? "회원"}님의 기록`
+      }
       onClose={onClose}
       wide
       className={`review-viewer-modal ${photo ? "has-photos" : ""}`}
@@ -40,7 +46,7 @@ export function ReviewViewer({
       <div className="review-viewer-layout">
         {photo && (
           <div className="review-viewer-media">
-            <img src={photo.url} alt={`내 리뷰 사진 ${photoIndex + 1}`} />
+            <img src={photo.url} alt={`리뷰 사진 ${photoIndex + 1}`} />
             {review.photos.length > 1 && (
               <>
                 <button
@@ -87,7 +93,13 @@ export function ReviewViewer({
           </header>
           <p className="review-viewer-place">
             <MapPin size={15} />
-            {placeName}
+            {placeHref ? (
+              <Link href={placeHref} onClick={onClose}>
+                {placeName}
+              </Link>
+            ) : (
+              placeName
+            )}
           </p>
           {review.rating !== null && (
             <span className="review-viewer-score">
@@ -98,16 +110,18 @@ export function ReviewViewer({
           {review.review && (
             <p className="review-viewer-copy">{review.review}</p>
           )}
-          <footer className="review-viewer-actions">
-            <Link href={editHref} onClick={onClose}>
-              <PenLine size={16} />
-              수정
-            </Link>
-            <button type="button" onClick={onDelete}>
-              <Trash2 size={16} />
-              삭제
-            </button>
-          </footer>
+          {editHref && onDelete && (
+            <footer className="review-viewer-actions">
+              <Link href={editHref} onClick={onClose}>
+                <PenLine size={16} />
+                수정
+              </Link>
+              <button type="button" onClick={onDelete}>
+                <Trash2 size={16} />
+                삭제
+              </button>
+            </footer>
+          )}
         </div>
       </div>
     </Modal>

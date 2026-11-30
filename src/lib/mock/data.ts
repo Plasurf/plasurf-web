@@ -131,7 +131,7 @@ export const demoProfile: Profile = {
   photo: null,
   bio: "천천히 걷고, 오래 머물고 싶은 곳을 모아요. ☕",
   followerCount: 24,
-  followingCount: 18,
+  followingCount: 3,
   visibility: "public",
   restricted: false,
 };

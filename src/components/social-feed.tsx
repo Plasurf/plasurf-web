@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Bookmark,
   CheckCircle2,
   Flag,
   MapPin,
@@ -20,7 +19,12 @@ import {
   places,
 } from "@/lib/mock/data";
 import { usePlasurf } from "./provider";
+import { HomeSidebar } from "./home-sidebar";
+import { ProfilePreview } from "./profile-preview";
+import { suggestedProfiles } from "@/lib/mock/suggestions";
 import { Avatar, EmptyState, Loading, Modal, SaveButton } from "./ui";
+
+const people = [...friends, ...suggestedProfiles.map((item) => item.profile)];
 
 function dateLabel(date: string) {
   return new Date(date).toLocaleDateString("ko-KR", {
@@ -31,7 +35,7 @@ function dateLabel(date: string) {
 }
 
 export function SocialFeed({ following = false }: { following?: boolean }) {
-  const { profile, records } = usePlasurf();
+  const { profile } = usePlasurf();
   const [entries, setEntries] = useState<FeedEntry[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -39,6 +43,7 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
   const [story, setStory] = useState<number>();
   useEffect(() => {
     let active = true;
+    setError("");
     api
       .feed()
       .then((p) => {
@@ -53,7 +58,7 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [profile?.id, profile?.followingCount]);
   // A local editorial selection is used for discovery; following uses GET /feed.
   const shown = following ? entries : sampleFeed;
   return (
@@ -109,9 +114,7 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
                 key={entry.record.id}
                 index={i}
                 onAuthor={() =>
-                  setFriend(
-                    friends.find((f) => f.id === entry.record.author.id),
-                  )
+                  setFriend(people.find((f) => f.id === entry.record.author.id))
                 }
               />
             ))
@@ -126,95 +129,13 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
           </Link>
         </div>
       </section>
-      <aside className="ig-right-rail">
-        <div className="ig-current-user">
-          <Link href="/profile">
-            <Avatar name={profile?.nickname ?? "서퍼"} photo={profile?.photo} />
-          </Link>
-          <Link href="/profile">
-            <strong>{profile?.username}</strong>
-            <span>{profile?.nickname ?? "나의 장소 기록"}</span>
-          </Link>
-          <Link href="/profile" className="text-link">
-            내 프로필
-          </Link>
-        </div>
-        <div className="ig-rail-heading">
-          <h2>친구들의 취향</h2>
-          <Link href="/feed">모두 보기</Link>
-        </div>
-        {friends.map((f, i) => (
-          <button key={f.id} className="ig-person" onClick={() => setFriend(f)}>
-            <Avatar name={f.nickname ?? f.username} photo={f.photo} index={i} />
-            <span>
-              <strong>{f.username}</strong>
-              <small>{f.bio}</small>
-            </span>
-            <em>둘러보기</em>
-          </button>
-        ))}
-        <div className="ig-rail-heading ig-nearby-heading">
-          <h2>다음에 가 볼 만한 곳</h2>
-          <Link href="/explore">탐색</Link>
-        </div>
-        {places
-          .filter((p) => !records[p.id]?.saved)
-          .slice(0, 2)
-          .map((p) => (
-            <Link key={p.id} href={`/places/${p.id}`} className="ig-nearby">
-              <img src={p.photo?.url} alt="" />
-              <span>
-                <strong>{p.name}</strong>
-                <small>{p.primaryType.name} · 성수</small>
-              </span>
-              <Bookmark size={17} />
-            </Link>
-          ))}
-        <div className="ig-rail-footer">
-          <p>발견하고 · 저장하고 · 나누는 취향</p>
-          <p>좋아하는 곳들이 모여 나만의 지도가 됩니다.</p>
-          <span>© 2026 PLASURF</span>
-        </div>
-      </aside>
+      <HomeSidebar onProfile={setFriend} />
       {friend && (
-        <Modal title={friend.username} onClose={() => setFriend(undefined)}>
-          <div className="friend-profile-preview">
-            <Avatar
-              name={friend.nickname ?? friend.username}
-              photo={friend.photo}
-              index={friends.findIndex((f) => f.id === friend.id)}
-              large
-            />
-            <h2>{friend.nickname}</h2>
-            <span className="muted">@{friend.username}</span>
-            <p>{friend.bio}</p>
-            <div className="friend-profile-stats">
-              <span>
-                팔로워 <b>{friend.followerCount}</b>
-              </span>
-              <span>
-                팔로잉 <b>{friend.followingCount}</b>
-              </span>
-            </div>
-          </div>
-          <h3>장소 기록</h3>
-          {sampleFeed
-            .filter((f) => f.record.author.id === friend.id)
-            .map((f) => (
-              <Link
-                key={f.place.id}
-                href={`/places/${f.place.id}`}
-                className="mini-place-row"
-                onClick={() => setFriend(undefined)}
-              >
-                <img src={f.place.photo?.url} alt="" />
-                <span>
-                  <strong>{f.place.name}</strong>
-                  <small>{f.record.review}</small>
-                </span>
-              </Link>
-            ))}
-        </Modal>
+        <ProfilePreview
+          key={friend.id}
+          profile={friend}
+          onClose={() => setFriend(undefined)}
+        />
       )}
       {story !== undefined && (
         <StoryViewer

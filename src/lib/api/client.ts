@@ -89,6 +89,28 @@ export const api = {
       patch,
     ),
   profile: () => request<Profile>("GET", "/me/profile"),
+  otherProfile: (id: string) =>
+    request<Schema["OtherProfile"]>(
+      "GET",
+      `/profiles/${encodeURIComponent(id)}`,
+    ),
+  profilePlaces: (id: string) =>
+    request<Schema["ProfileSavedPlacePage"]>(
+      "GET",
+      `/profiles/${encodeURIComponent(id)}/saved-places`,
+    ),
+  profileRecord: (profileId: string, placeId: string) =>
+    request<Schema["RepresentativeRecord"]>(
+      "GET",
+      `/profiles/${encodeURIComponent(profileId)}/places/${encodeURIComponent(placeId)}/representative-record`,
+    ),
+  follow: (id: string) =>
+    request<Schema["FollowResult"]>(
+      "POST",
+      `/profiles/${encodeURIComponent(id)}/follow`,
+    ),
+  unfollow: (id: string) =>
+    request<void>("DELETE", `/me/following/${encodeURIComponent(id)}`),
   patchProfile: (patch: Schema["ProfilePatch"]) =>
     request<Profile>("PATCH", "/me/profile", patch),
   feed: () => request<Schema["FeedPage"]>("GET", "/feed"),

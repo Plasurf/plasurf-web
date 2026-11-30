@@ -46,6 +46,8 @@ pnpm -C ../plasurf-web-original dev --port 3001
 
 내 장소는 별도 메뉴 없이 프로필에서 확인한다. **저장한 장소**는 북마크한 곳, **내 기록**은 리뷰·메모·방문 표시가 있는 곳이다. 프로필 안에서 이름 검색, 방문·공개 범위 필터와 사진·지도 보기를 제공한다. 이전 `/saved` 주소는 프로필의 해당 탭으로 이동한다.
 
+홈 우측은 내 계정 요약, **팔로우 추천**, **장소 추천**으로 구성한다. 추천 계정 아래에는 팔로워 수를 표시하고, 바로 팔로우하거나 요약 팝업을 열 수 있다. 팝업의 **프로필 보기**는 `/profiles/{profileId}`로 이동한다. 개별 프로필에서는 큰 아바타·소개·통계와 공개된 저장 장소를 보고, 장소 검색과 사진·지도 전환을 사용한다. 장소 사진을 누르면 해당 회원의 기록을 팝업으로 읽는다. 이미 팔로우한 계정과 내가 저장한 장소는 각각의 추천에서 제외한다. 팔로우·해제는 팔로잉 피드, 지인의 장소와 프로필 통계에 반영되고 새로고침 후에도 유지된다.
+
 ## 실행
 
 Node.js 20.9 이상과 pnpm 10.33.0을 사용한다. `packageManager`로 pnpm 버전을 고정하며 의존성은 `pnpm-lock.yaml`로 관리한다.
@@ -62,17 +64,18 @@ pnpm dev
 
 첫 접속은 예시 장소 4개를 저장한 데모 계정으로 시작한다.
 
-| 화면                  | 경로                                                  | 연결한 API 계약                                                       |
-| --------------------- | ----------------------------------------------------- | --------------------------------------------------------------------- |
-| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후`                    | 로컬 큐레이션, `GET /api/v1/places?query=…`                           |
-| 리뷰 작성             | `/places/p1/review`                                   | `GET /places/{id}`, `PATCH /me/place-records/{id}`                    |
-| 장소 상세             | `/places/p1`                                          | `GET /places/{id}`, `PATCH /me/place-records/{id}`                    |
-| 프로필 장소 / 기록    | `/profile?view=saved`, `/profile?view=recorded`       | `GET /me/place-records?view=saved\|recorded`                          |
-| 탐색의 지도 보기      | `/explore?display=map`, `/explore?display=map&q=오후` | 동일 목록의 좌표 재사용, 지인 장소는 `POST /map/places/query`         |
-| 지인의 발견           | `/feed`                                               | `GET /feed`, 장소별 `following-records`, `saved-by-following`         |
-| 내 프로필             | `/profile`                                            | `GET/PATCH /me/profile`                                               |
-| 로그인 결과           | `/login`, `/auth/result`                              | `POST /auth/kakao/start`, `GET /auth/session`, `DELETE /auth/session` |
-| 가입                  | `/signup`                                             | `GET/POST /signup`, 이메일 코드 발급·검증                             |
+| 화면                  | 경로                                                  | 연결한 API 계약                                                                                                      |
+| --------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후`                    | 로컬 큐레이션, `GET /api/v1/places?query=…`                                                                          |
+| 리뷰 작성             | `/places/p1/review`                                   | `GET /places/{id}`, `PATCH /me/place-records/{id}`                                                                   |
+| 장소 상세             | `/places/p1`                                          | `GET /places/{id}`, `PATCH /me/place-records/{id}`                                                                   |
+| 프로필 장소 / 기록    | `/profile?view=saved`, `/profile?view=recorded`       | `GET /me/place-records?view=saved\|recorded`                                                                         |
+| 탐색의 지도 보기      | `/explore?display=map`, `/explore?display=map&q=오후` | 동일 목록의 좌표 재사용, 지인 장소는 `POST /map/places/query`                                                        |
+| 지인의 발견           | `/feed`                                               | `GET /feed`, 장소별 `following-records`, `saved-by-following`                                                        |
+| 내 프로필             | `/profile`                                            | `GET/PATCH /me/profile`                                                                                              |
+| 다른 회원 프로필      | `/profiles/suggested-hana`                            | `GET /profiles/{id}`, `GET /profiles/{id}/saved-places`, `GET /profiles/{id}/places/{placeId}/representative-record` |
+| 로그인 결과           | `/login`, `/auth/result`                              | `POST /auth/kakao/start`, `GET /auth/session`, `DELETE /auth/session`                                                |
+| 가입                  | `/signup`                                             | `GET/POST /signup`, 이메일 코드 발급·검증                                                                            |
 
 표의 API 경로에는 공통으로 `/api/v1` 접두사가 붙는다. 추천 장소는 화면 예시용 로컬 큐레이션이며, API 계약에 없는 추천 조회 엔드포인트를 만들지 않았다.
 
@@ -94,11 +97,13 @@ pnpm dev
 - `src/lib/api/client.ts`: 화면에서 사용하는 API 어댑터. 실제 API 연결 시 같은 오리진 `fetch`를 사용하는 전송 계층으로 교체한다.
 - `src/lib/mock/engine.ts`: 명세 경로별 응답, 부분 갱신, 오류와 계정별 상태 처리.
 - `src/lib/mock/data.ts`: 가상의 장소, 예시 프로필과 기록.
+- `src/lib/mock/suggestions.ts`: 공개 계정의 로컬 추천 예시와 장소 기록. 추천 전용 API를 가정하지 않으며, 프로필 조회와 팔로우·해제는 명세의 `GET /profiles/{id}`, `POST /profiles/{id}/follow`, `DELETE /me/following/{id}`를 사용한다.
+- 다른 회원의 장소는 `GET /profiles/{id}/saved-places` DTO만 사용하며, 내 메모·공개 범위·아이콘을 섞지 않는다. 기록 조회는 `GET /profiles/{id}/places/{placeId}/representative-record`를 사용한다. 이 페이지는 공개된 저장 목록을 기준으로 하며 저장을 해제한 장소의 기록 전체를 나열하는 별도 API를 만들지 않는다. 북마크는 현재 로그인한 계정의 저장 동작이다.
 - 브라우저 `localStorage`의 `plasurf.prototype.v1` 키에 계정·세션·기록을 보관한다. 사진 업로드는 `POST /api/v1/media` 계약을 따르는 브라우저 mock이며 서버로 전송하지 않는다. 선택 사진은 긴 변 1280px 이하 JPEG로 변환해 보관한다. 리뷰 임시 글은 별도 `plasurf.review-draft.v1:*` 키에 프로필·장소별로 저장하고 리뷰 저장 성공 후 삭제한다. 로그아웃은 세션만 종료한다. 저장 공간을 지우면 데이터가 초기화된다.
 - **체험 안내 → 데모 데이터 초기화**로 처음 상태로 돌아간다.
 - 카카오 인증과 서버 콜백은 mock 안에서 모의 처리한다. 결과 화면은 계약대로 `GET /auth/session`으로 상태를 판단한다. 실제 OAuth, 인증 메일, 세션 쿠키, 서버 권한 검사를 대체하는 구현이 아니다.
 - 지도는 성수 지역의 위치 관계를 보여주는 SVG 예시다. 실제 지도 SDK, 실시간 지리정보와 기기 위치 권한은 사용하지 않는다.
-- 현재 소수의 예시 데이터를 사용하므로 목록의 `nextCursor`는 `null`이다. 사진은 작성기에서 최대 10장까지 첨부할 수 있다. 팔로우 관계 변경, 신고, 탈퇴 및 관리자 기능은 구현 범위에 포함하지 않는다.
+- 현재 소수의 예시 데이터를 사용하므로 목록의 `nextCursor`는 `null`이다. 사진은 작성기에서 최대 10장까지 첨부할 수 있다. 공개 예시 계정의 팔로우·해제만 제공하며 비공개 계정의 요청·승인, 신고, 탈퇴 및 관리자 기능은 구현 범위에 포함하지 않는다. 데모는 지인 3명을 팔로우하며, 기존 저장 데이터의 표시용 팔로잉 수는 실제 mock 관계 수로 맞춘다.
 - 가입 동의 본문과 사진·상호는 화면 검토용 예시다. 실제 서비스 가입이나 법적 동의는 처리하지 않는다. 실제 개인정보 대신 예시 데이터를 사용한다.
 
 ## 확인
@@ -109,6 +114,6 @@ pnpm test
 pnpm build
 ```
 
-테스트는 중복 저장, 재로그인 후 유지, 저장 해제 시 기록 보존, 부분 갱신, 가입 인증·동의, 검색과 세션 만료, 작성 시 장소 설정 유지, 임시 글의 분리, 사진 첨부·순서·삭제·계정 소유권, 저장 실패 시 원본 보존을 검증한다. 데스크톱 및 모바일 레이아웃을 제공한다.
+테스트는 중복 저장, 재로그인 후 유지, 저장 해제 시 기록 보존, 부분 갱신, 가입 인증·동의, 검색과 세션 만료, 작성 시 장소 설정 유지, 임시 글의 분리, 사진 첨부·순서·삭제·계정 소유권, 저장 실패 시 원본 보존을 검증한다. 팔로우 중복·유지·해제, 계정별 피드·지도·지인 기록 분리와 저장 실패 시 관계 복원도 확인한다. 다른 회원의 저장 장소·대표 기록이 내 비공개 데이터와 분리되는지, 저장 여부와 독립된 기록 조회, 빈 목록·404·인증 오류도 확인한다. 데스크톱 및 모바일 레이아웃을 제공한다.
 
 기존 브랜드 디자인은 `main`에 보관한다. 이 브랜치에서는 Plasurf 로고의 흑백 버전과 사이드바·세로 피드·사진 그리드를 사용한다. 사진·글꼴 출처는 [ASSETS.md](ASSETS.md)를 참고한다.

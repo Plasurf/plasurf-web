@@ -16,6 +16,17 @@ import {
   seedRecords,
   types,
 } from "./data";
+import {
+  savedByProfile,
+  suggestedFeed,
+  suggestedProfiles,
+} from "./suggestions";
+
+const allFeed = [...feed, ...suggestedFeed];
+const otherProfiles = [
+  ...friends,
+  ...suggestedProfiles.map((item) => item.profile),
+];
 
 export const STORAGE_KEY = "plasurf.prototype.v1";
 export const DEMO_CODE = "123456";
@@ -46,6 +57,7 @@ type Account = {
   email: string;
   profile: Profile;
   records: Record<string, PlaceRecord>;
+  followingIds: string[];
 };
 type Database = {
   version: 1;
@@ -72,6 +84,7 @@ const initial = (): Database => ({
       email: "surfer@example.com",
       profile: structuredClone(demoProfile),
       records: seedRecords(),
+      followingIds: friends.map((p) => p.id),
     },
   },
   session: memberSession("demo", demoProfile.id),
@@ -94,6 +107,11 @@ export class MockEngine {
       this.db = initial();
     }
     this.db.media ??= {};
+    for (const account of Object.values(this.db.accounts)) {
+      account.followingIds ??=
+        account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
+      account.profile.followingCount = account.followingIds.length;
+    }
     this.persist();
   }
   private persist() {
@@ -165,8 +183,9 @@ export class MockEngine {
     return {
       ...place,
       savedByMe: saved,
-      savedByFollowing:
-        account.profile.followingCount > 0 && place.savedByFollowing,
+      savedByFollowing: account.followingIds.some((id) =>
+        savedByProfile(id, place.id),
+      ),
       savedMemberCount: place.savedMemberCount + (saved ? 1 : 0),
     };
   }
@@ -373,6 +392,7 @@ export class MockEngine {
           email: String(body.email),
           profile,
           records: {},
+          followingIds: [],
         };
         this.db.session = memberSession(this.db.identity, profile.id);
         this.db.challenge = null;
@@ -381,6 +401,105 @@ export class MockEngine {
       }
     }
     const account = this.account();
+    const profilePlacesMatch = path.match(
+      /^\/api\/v1\/profiles\/([^/]+)\/saved-places$/,
+    );
+    const profileRecordMatch = path.match(
+      /^\/api\/v1\/profiles\/([^/]+)\/places\/([^/]+)\/representative-record$/,
+    );
+    if (method === "GET" && (profilePlacesMatch || profileRecordMatch)) {
+      const targetId = decodeURIComponent(
+        (profilePlacesMatch ?? profileRecordMatch)![1],
+      );
+      if (!otherProfiles.some((profile) => profile.id === targetId))
+        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+      if (profilePlacesMatch)
+        return {
+          items: places
+            .filter((place) => savedByProfile(targetId, place.id))
+            .map(
+              ({
+                id,
+                name,
+                address,
+                position,
+                primaryType,
+                businessStatus,
+                photo,
+              }) => ({
+                id,
+                name,
+                address,
+                position,
+                primaryType,
+                businessStatus,
+                photo,
+                effectiveIconCode: primaryType.iconCode,
+              }),
+            ),
+          nextCursor: null,
+        } satisfies Schema["ProfileSavedPlacePage"];
+      const placeId = decodeURIComponent(profileRecordMatch![2]);
+      const entry = allFeed.find(
+        (item) =>
+          item.record.author.id === targetId && item.place.id === placeId,
+      );
+      if (!entry) throw new ApiError("NOT_FOUND", "남긴 기록이 없어요.", 404);
+      return entry.record;
+    }
+    const profileMatch = path.match(
+      /^\/api\/v1\/profiles\/([^/]+)(\/follow)?$/,
+    );
+    const unfollowMatch = path.match(/^\/api\/v1\/me\/following\/([^/]+)$/);
+    if (profileMatch || unfollowMatch) {
+      const targetId = decodeURIComponent((profileMatch ?? unfollowMatch)![1]);
+      if (targetId === account.profile.id)
+        throw new ApiError(
+          "FOLLOW_UNAVAILABLE",
+          "자신을 팔로우할 수 없어요.",
+          409,
+        );
+      const target = otherProfiles.find((p) => p.id === targetId);
+      if (!target)
+        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+      if (profileMatch && !profileMatch[2] && method === "GET")
+        return {
+          profile: {
+            ...target,
+            followerCount:
+              target.followerCount +
+              Object.values(this.db.accounts).filter((a) =>
+                a.followingIds.includes(targetId),
+              ).length,
+          },
+          viewer: {
+            following: account.followingIds.includes(targetId),
+            outgoingRequestId: null,
+          },
+        } satisfies Schema["OtherProfile"];
+      const follow = !!profileMatch?.[2] && method === "POST";
+      const unfollow = !!unfollowMatch && method === "DELETE";
+      if (follow || unfollow) {
+        const previous = account.followingIds;
+        account.followingIds = follow
+          ? [...new Set([...previous, targetId])]
+          : previous.filter((id) => id !== targetId);
+        account.profile.followingCount = account.followingIds.length;
+        try {
+          this.persist();
+        } catch (error) {
+          account.followingIds = previous;
+          account.profile.followingCount = previous.length;
+          throw error;
+        }
+        return follow ? { status: "following" } : undefined;
+      }
+    }
+    if (
+      path === "/api/v1/me/notifications" &&
+      account.profile.id !== demoProfile.id
+    )
+      return { items: [], nextCursor: null };
     if (
       account.profile.followingCount === 0 &&
       (path === "/api/v1/feed" ||
@@ -425,7 +544,7 @@ export class MockEngine {
               p.position.longitude >= bounds.west &&
               p.position.longitude <= bounds.east &&
               (body.view === "following"
-                ? p.savedByFollowing
+                ? account.followingIds.some((id) => savedByProfile(id, p.id))
                 : p.name.includes(String(body.query))),
           )
           .map((p) => this.summary(p, account)),
@@ -609,16 +728,24 @@ export class MockEngine {
         throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
       if (placeMatch[2] === "following-records")
         return {
-          items: feed
-            .filter((f) => f.place.id === place.id)
+          items: allFeed
+            .filter(
+              (f) =>
+                f.place.id === place.id &&
+                account.followingIds.includes(f.record.author.id),
+            )
             .map((f) => f.record),
           nextCursor: null,
         };
       if (placeMatch[2] === "saved-by-following")
         return {
-          items: place.savedByFollowing
-            ? friends.slice(0, 2).map(profileSummary)
-            : [],
+          items: otherProfiles
+            .filter(
+              (p) =>
+                account.followingIds.includes(p.id) &&
+                savedByProfile(p.id, place.id),
+            )
+            .map(profileSummary),
           nextCursor: null,
         };
       const {
@@ -635,10 +762,12 @@ export class MockEngine {
     }
     if (path === "/api/v1/feed")
       return {
-        items: feed.map((f) => ({
-          ...f,
-          place: this.summary(f.place, account),
-        })),
+        items: allFeed
+          .filter((f) => account.followingIds.includes(f.record.author.id))
+          .map((f) => ({
+            ...f,
+            place: this.summary(f.place, account),
+          })),
         nextCursor: null,
       };
     if (path === "/api/v1/me/notifications")
