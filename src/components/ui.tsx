@@ -64,12 +64,14 @@ export function Modal({
   children,
   wide = false,
   side = false,
+  className = "",
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   wide?: boolean;
   side?: boolean;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -80,7 +82,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`modal ${wide ? "modal-wide" : ""} ${side ? "modal-side" : ""}`}
+      className={`modal ${wide ? "modal-wide" : ""} ${side ? "modal-side" : ""} ${className}`}
       aria-label={title}
       onCancel={onClose}
       onClick={(e) => {

@@ -6,6 +6,7 @@ import "./globals.css";
 import "./responsive.css";
 import "./instagram.css";
 import "./plasurf.css";
+import "./place.css";
 import "./post.css";
 
 const pretendard = localFont({

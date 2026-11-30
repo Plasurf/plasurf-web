@@ -28,6 +28,27 @@ function setup() {
 }
 const savedPath = "/api/v1/me/place-records/p1";
 
+test("choosing a custom icon can save an unsaved place while retaining its existing records", async () => {
+  const { engine } = setup();
+  const original = await engine.request<PlaceRecord>("PATCH", savedPath, {
+    memo: "다음엔 창가 자리",
+    visitStatus: "visited",
+    visibility: "private",
+    representativeRecord: { rating: 4.5, review: "기억할 장소" },
+  });
+  assert.equal(original.saved, false);
+  const saved = await engine.request<PlaceRecord>("PATCH", savedPath, {
+    saved: true,
+    savedPlaceIconCode: "heart",
+  });
+  assert.equal(saved.saved, true);
+  assert.equal(saved.savedPlaceIconCode, "heart");
+  assert.equal(saved.memo, original.memo);
+  assert.equal(saved.visitStatus, original.visitStatus);
+  assert.equal(saved.visibility, original.visibility);
+  assert.deepEqual(saved.representativeRecord, original.representativeRecord);
+});
+
 function photoUpload() {
   const form = new FormData();
   const bytes = Uint8Array.from(
