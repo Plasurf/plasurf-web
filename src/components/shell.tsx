@@ -8,7 +8,6 @@ import {
   Bell,
   Home,
   LogOut,
-  Map,
   Menu,
   RotateCcw,
   Route,
@@ -27,7 +26,6 @@ import { PlacePicker } from "./place-picker";
 const navigation = [
   { href: "/", label: "홈", icon: Home },
   { href: "/explore", label: "장소 탐색", icon: Compass },
-  { href: "/map", label: "장소 지도", icon: Map },
 ];
 const flows = [
   {
@@ -45,7 +43,7 @@ const flows = [
   {
     label: "지도에서 살펴보기",
     copy: "내 저장 장소와 지인의 저장 장소",
-    href: "/map",
+    href: "/explore?display=map",
     api: "목록 좌표 재사용 · POST /map/places/query",
   },
   {
@@ -55,6 +53,60 @@ const flows = [
     api: "GET /feed → GET /places/{id}/following-records",
   },
 ];
+
+function ShellTools({
+  searchOpen,
+  creating,
+  notificationsOpen,
+  onSearch,
+  onCreate,
+  onNotifications,
+}: {
+  searchOpen: boolean;
+  creating: boolean;
+  notificationsOpen: boolean;
+  onSearch: () => void;
+  onCreate: () => void;
+  onNotifications: () => void;
+}) {
+  return (
+    <div className="shell-tools" role="group" aria-label="빠른 도구">
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="장소 검색"
+        title="검색"
+        aria-haspopup="dialog"
+        aria-expanded={searchOpen}
+        onClick={onSearch}
+      >
+        <Search size={23} strokeWidth={1.7} />
+      </button>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="리뷰 쓰기"
+        title="리뷰 쓰기"
+        aria-haspopup="dialog"
+        aria-expanded={creating}
+        onClick={onCreate}
+      >
+        <PenLine size={23} strokeWidth={1.7} />
+      </button>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label="알림"
+        title="알림"
+        aria-haspopup="dialog"
+        aria-expanded={notificationsOpen}
+        onClick={onNotifications}
+      >
+        <Bell size={23} strokeWidth={1.7} />
+      </button>
+    </div>
+  );
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -155,6 +207,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             height={30}
           />
         </Link>
+        <div className="sidebar-tools">
+          <ShellTools
+            searchOpen={utility === "search"}
+            creating={creating}
+            notificationsOpen={utility === "notifications"}
+            onSearch={() => setUtility("search")}
+            onCreate={() => setCreating(true)}
+            onNotifications={() => void openNotifications()}
+          />
+        </div>
         <nav className="desktop-nav" aria-label="주요 메뉴">
           <Link
             href="/"
@@ -169,15 +231,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
             <span>홈</span>
           </Link>
-          <button
-            className={`nav-item ${utility === "search" ? "active" : ""}`}
-            onClick={() => setUtility("search")}
-            aria-label="장소 검색"
-          >
-            <Search size={26} strokeWidth={1.7} />
-            <span>검색</span>
-          </button>
-          {navigation.slice(1, 3).map((item) => (
+          {navigation.slice(1).map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -189,22 +243,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span>{item.label}</span>
             </Link>
           ))}
-          <button
-            className={`nav-item ${utility === "notifications" ? "active" : ""}`}
-            onClick={openNotifications}
-            aria-label="알림"
-          >
-            <Bell size={26} strokeWidth={1.7} />
-            <span>알림</span>
-          </button>
-          <button
-            className="nav-item"
-            aria-label="리뷰 쓰기"
-            onClick={() => setCreating(true)}
-          >
-            <PenLine size={26} strokeWidth={1.7} />
-            <span>리뷰 쓰기</span>
-          </button>
           <Link
             href="/profile"
             className={`nav-item ${path === "/profile" ? "active" : ""}`}
@@ -246,26 +284,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               height={38}
             />
           </Link>
-          <div>
-            <button
-              className="icon-button"
-              aria-label="검색 열기"
-              onClick={() => setUtility("search")}
-            >
-              <Search size={25} />
-            </button>
-            <button
-              className="icon-button"
-              aria-label="알림 보기"
-              onClick={openNotifications}
-            >
-              <Bell size={25} />
-            </button>
-          </div>
+          <ShellTools
+            searchOpen={utility === "search"}
+            creating={creating}
+            notificationsOpen={utility === "notifications"}
+            onSearch={() => setUtility("search")}
+            onCreate={() => setCreating(true)}
+            onNotifications={() => void openNotifications()}
+          />
         </header>
         <main
           id="main-content"
-          className={`main-content ${home ? "ig-home-page" : ""} ${path === "/map" ? "map-content" : ""}`}
+          className={`main-content ${home ? "ig-home-page" : ""} `}
         >
           {children}
         </main>
@@ -286,9 +316,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Compass size={26} />
         </Link>
-        <button aria-label="리뷰 쓰기" onClick={() => setCreating(true)}>
-          <PenLine size={26} />
-        </button>
         <Link
           href="/profile"
           aria-label="프로필"

@@ -432,7 +432,10 @@ export function PlaceDetailScreen({
               <div className="place-map-preview">
                 <MapCanvas places={[mapPlace]} selected={id} simple />
               </div>
-              <Link href="/map" className="text-link">
+              <Link
+                href={`/explore?display=map&q=${encodeURIComponent(place.name)}`}
+                className="text-link"
+              >
                 지도에서 보기
                 <ArrowUpRight size={14} />
               </Link>
