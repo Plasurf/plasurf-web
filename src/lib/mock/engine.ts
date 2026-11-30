@@ -1,0 +1,575 @@
+import {
+  ApiError,
+  type PlaceRecord,
+  type Profile,
+  type RecordPatch,
+  type Schema,
+  type Session,
+} from "../api/types";
+import {
+  demoProfile,
+  emptyRecord,
+  feed,
+  friends,
+  places,
+  profileSummary,
+  seedRecords,
+  types,
+} from "./data";
+
+export const STORAGE_KEY = "plasurf.prototype.v1";
+export const DEMO_CODE = "123456";
+export const consents: Schema["ConsentItem"][] = [
+  {
+    key: "termsOfService",
+    version: "2026-11",
+    title: "서비스 이용약관",
+    url: "/legal/terms",
+    required: true,
+  },
+  {
+    key: "privacy",
+    version: "2026-11",
+    title: "개인정보 수집 및 이용",
+    url: "/legal/privacy",
+    required: true,
+  },
+  {
+    key: "locationInformation",
+    version: "2026-11",
+    title: "위치정보 이용약관",
+    url: "/legal/location",
+    required: true,
+  },
+];
+type Account = {
+  email: string;
+  profile: Profile;
+  records: Record<string, PlaceRecord>;
+};
+type Database = {
+  version: 1;
+  accounts: Record<string, Account>;
+  session: Session;
+  identity: string;
+  verifiedEmail: string | null;
+  challenge: { email: string; expiresAt: number; sentAt: number } | null;
+};
+type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
+const expires = () => new Date(Date.now() + 86_400_000).toISOString();
+const memberSession = (id: string, profileId: string): Session => ({
+  state: "authenticated",
+  accountId: id,
+  profileId,
+  expiresAt: expires(),
+});
+const initial = (): Database => ({
+  version: 1,
+  accounts: {
+    demo: {
+      email: "surfer@example.com",
+      profile: structuredClone(demoProfile),
+      records: seedRecords(),
+    },
+  },
+  session: memberSession("demo", demoProfile.id),
+  identity: "demo",
+  verifiedEmail: null,
+  challenge: null,
+});
+
+export class MockEngine {
+  private db: Database;
+  constructor(private storage: Storage) {
+    try {
+      const raw = storage.getItem(STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
+      this.db =
+        saved?.version === 1 && saved.accounts && saved.session
+          ? saved
+          : initial();
+    } catch {
+      this.db = initial();
+    }
+    this.persist();
+  }
+  private persist() {
+    try {
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(this.db));
+    } catch {
+      throw new ApiError(
+        "STORAGE_UNAVAILABLE",
+        "브라우저 저장 공간을 사용할 수 없어요. 저장 공간 설정을 확인해 주세요.",
+        503,
+      );
+    }
+  }
+  private account() {
+    this.expireSession();
+    if (this.db.session.state !== "authenticated")
+      throw new ApiError(
+        "AUTHENTICATION_REQUIRED",
+        "로그인 후 이용할 수 있어요.",
+        401,
+      );
+    const account = this.db.accounts[this.db.session.accountId];
+    if (!account)
+      throw new ApiError(
+        "AUTHENTICATION_REQUIRED",
+        "다시 로그인해 주세요.",
+        401,
+      );
+    return account;
+  }
+  private expireSession() {
+    if (
+      this.db.session.state !== "anonymous" &&
+      new Date(this.db.session.expiresAt).getTime() <= Date.now()
+    ) {
+      this.db.session = { state: "anonymous" };
+      this.persist();
+    }
+  }
+  private signup() {
+    this.expireSession();
+    if (this.db.session.state !== "signupRequired")
+      throw new ApiError(
+        "AUTHENTICATION_REQUIRED",
+        "가입을 다시 시작해 주세요.",
+        401,
+      );
+  }
+  selectIdentity(kind: "existing" | "new") {
+    if (kind === "new") this.db.identity = `surfer-${Date.now()}`;
+    this.db.session = { state: "anonymous" };
+    this.persist();
+  }
+  reset() {
+    this.db = initial();
+    this.persist();
+  }
+  simulateOAuthRedirect() {
+    const account = this.db.accounts[this.db.identity];
+    this.db.session = account
+      ? memberSession(this.db.identity, account.profile.id)
+      : { state: "signupRequired", expiresAt: expires() };
+    this.db.challenge = null;
+    this.db.verifiedEmail = null;
+    this.persist();
+  }
+  private summary(place: (typeof places)[number], account: Account) {
+    const saved = account.records[place.id]?.saved ?? false;
+    return {
+      ...place,
+      savedByMe: saved,
+      savedByFollowing:
+        account.profile.followingCount > 0 && place.savedByFollowing,
+      savedMemberCount: place.savedMemberCount + (saved ? 1 : 0),
+    };
+  }
+  async request<T>(
+    method: string,
+    rawPath: string,
+    body?: unknown,
+  ): Promise<T> {
+    const result = this.handle(
+      method,
+      rawPath,
+      body as Record<string, unknown> | undefined,
+    );
+    return structuredClone(result) as T;
+  }
+  private handle(
+    method: string,
+    rawPath: string,
+    body: Record<string, unknown> = {},
+  ): unknown {
+    const url = new URL(rawPath, "http://mock.local");
+    const path = url.pathname.replace(/\/$/, "");
+    const query = url.searchParams;
+    if (path === "/api/v1/auth/session" && method === "GET") {
+      this.expireSession();
+      return this.db.session;
+    }
+    if (path === "/api/v1/auth/session" && method === "DELETE") {
+      this.db.session = { state: "anonymous" };
+      this.db.verifiedEmail = null;
+      this.db.challenge = null;
+      this.persist();
+      return undefined;
+    }
+    if (path === "/api/v1/auth/kakao/start" && method === "POST")
+      return { authorizationUrl: "/auth/result" };
+    if (path === "/api/v1/auth/kakao/callback" && method === "GET") {
+      this.simulateOAuthRedirect();
+      return undefined;
+    }
+    if (path.startsWith("/api/v1/signup")) {
+      this.signup();
+      if (method === "GET" && path === "/api/v1/signup")
+        return {
+          expiresAt:
+            this.db.session.state !== "anonymous"
+              ? this.db.session.expiresAt
+              : expires(),
+          requiredConsents: consents,
+          verifiedEmail: this.db.verifiedEmail,
+        };
+      if (method === "POST" && path === "/api/v1/signup/email-challenges") {
+        const email = String(body.email ?? "").trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            "이메일 주소를 확인해 주세요.",
+            422,
+          );
+        if (Object.values(this.db.accounts).some((a) => a.email === email))
+          throw new ApiError(
+            "EMAIL_UNAVAILABLE",
+            "이미 가입된 이메일이에요.",
+            409,
+          );
+        if (this.db.challenge && Date.now() - this.db.challenge.sentAt < 60_000)
+          throw new ApiError(
+            "EMAIL_SEND_LIMIT_REACHED",
+            "잠시 후 다시 요청해 주세요.",
+            429,
+          );
+        this.db.challenge = {
+          email,
+          expiresAt: Date.now() + 300_000,
+          sentAt: Date.now(),
+        };
+        this.db.verifiedEmail = null;
+        this.persist();
+        return {
+          expiresAt: new Date(this.db.challenge.expiresAt).toISOString(),
+        };
+      }
+      if (method === "POST" && path === "/api/v1/signup/email-verifications") {
+        if (
+          !this.db.challenge ||
+          this.db.challenge.expiresAt <= Date.now() ||
+          this.db.challenge.email !== body.email ||
+          body.code !== DEMO_CODE
+        )
+          throw new ApiError(
+            "INVALID_OR_EXPIRED_CODE",
+            "인증 코드가 맞지 않거나 만료되었어요.",
+            422,
+          );
+        this.db.verifiedEmail = String(body.email);
+        this.persist();
+        return { verifiedEmail: this.db.verifiedEmail };
+      }
+      if (method === "POST" && path === "/api/v1/signup") {
+        if (!this.db.verifiedEmail || this.db.verifiedEmail !== body.email)
+          throw new ApiError(
+            "EMAIL_NOT_VERIFIED",
+            "먼저 이메일 인증을 완료해 주세요.",
+            409,
+          );
+        const username = String(body.username ?? "");
+        if (
+          !/^[a-z0-9_.]{1,30}$/.test(username) ||
+          String(body.nickname ?? "").length > 20
+        )
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            "프로필 입력 내용을 확인해 주세요.",
+            422,
+          );
+        if (
+          Object.values(this.db.accounts).some(
+            (a) => a.profile.username === username,
+          )
+        )
+          throw new ApiError(
+            "USERNAME_UNAVAILABLE",
+            "이미 사용 중인 사용자명이에요.",
+            409,
+          );
+        const accepted = body.acceptedConsents as
+          Schema["ConsentAcceptance"][] | undefined;
+        if (
+          !accepted ||
+          accepted.length !== 3 ||
+          !consents.every((c) =>
+            accepted.some((a) => a.key === c.key && a.version === c.version),
+          )
+        )
+          throw new ApiError(
+            "CONSENTS_CHANGED",
+            "필수 동의 항목을 다시 확인해 주세요.",
+            409,
+          );
+        const profile: Profile = {
+          ...structuredClone(demoProfile),
+          id: `profile-${this.db.identity}`,
+          username,
+          nickname: body.nickname ? String(body.nickname) : null,
+          bio: null,
+          followerCount: 0,
+          followingCount: 0,
+        };
+        this.db.accounts[this.db.identity] = {
+          email: String(body.email),
+          profile,
+          records: {},
+        };
+        this.db.session = memberSession(this.db.identity, profile.id);
+        this.db.challenge = null;
+        this.persist();
+        return this.db.session;
+      }
+    }
+    const account = this.account();
+    if (
+      account.profile.followingCount === 0 &&
+      (path === "/api/v1/feed" ||
+        path === "/api/v1/me/notifications" ||
+        path.endsWith("/following-records") ||
+        path.endsWith("/saved-by-following") ||
+        (path === "/api/v1/map/places/query" && body.view === "following"))
+    )
+      return { items: [], nextCursor: null };
+    if (path === "/api/v1/places" && method === "GET") {
+      const term = query.get("query")?.trim() ?? "";
+      if (!term || term.length > 200)
+        throw new ApiError(
+          "VALIDATION_FAILED",
+          "장소 이름을 입력해 주세요.",
+          400,
+        );
+      const items = places
+        .filter(
+          (p) => p.businessStatus === "operating" && p.name.includes(term),
+        )
+        .sort((a, b) => Number(b.name === term) - Number(a.name === term));
+      return {
+        items: items.map((p) => this.summary(p, account)),
+        nextCursor: null,
+      };
+    }
+    if (path === "/api/v1/map/places/query" && method === "POST") {
+      const bounds = body.bounds as Schema["MapQuery"]["bounds"];
+      if (!bounds || (body.view === "search" && (!body.query || !body.origin)))
+        throw new ApiError(
+          "VALIDATION_FAILED",
+          "지도 검색 조건을 확인해 주세요.",
+          400,
+        );
+      return {
+        items: places
+          .filter(
+            (p) =>
+              p.position.latitude >= bounds.south &&
+              p.position.latitude <= bounds.north &&
+              p.position.longitude >= bounds.west &&
+              p.position.longitude <= bounds.east &&
+              (body.view === "following"
+                ? p.savedByFollowing
+                : p.name.includes(String(body.query))),
+          )
+          .map((p) => this.summary(p, account)),
+        nextCursor: null,
+      };
+    }
+    if (path === "/api/v1/place-options")
+      return {
+        types,
+        tags: [],
+        savedPlaceIcons: [
+          { code: "coffee", label: "커피" },
+          { code: "heart", label: "하트" },
+          { code: "star", label: "별" },
+          { code: "flag", label: "깃발" },
+        ],
+      };
+    if (path === "/api/v1/me/profile" && method === "GET")
+      return account.profile;
+    if (path === "/api/v1/me/profile" && method === "PATCH") {
+      const patch = body as Schema["ProfilePatch"];
+      if ((patch.nickname?.length ?? 0) > 20 || (patch.bio?.length ?? 0) > 200)
+        throw new ApiError(
+          "VALIDATION_FAILED",
+          "글자 수를 확인해 주세요.",
+          422,
+        );
+      if (patch.nickname !== undefined)
+        account.profile.nickname = patch.nickname;
+      if (patch.bio !== undefined) account.profile.bio = patch.bio;
+      if (patch.visibility) account.profile.visibility = patch.visibility;
+      this.persist();
+      return account.profile;
+    }
+    if (path === "/api/v1/me/place-records" && method === "GET") {
+      const view = query.get("view");
+      if (view !== "saved" && view !== "recorded")
+        throw new ApiError(
+          "VALIDATION_FAILED",
+          "목록 종류를 선택해 주세요.",
+          400,
+        );
+      const visit = query.get("visitStatus");
+      return {
+        items: Object.values(account.records)
+          .filter(
+            (r) =>
+              (view === "saved"
+                ? r.saved
+                : r.memo || r.visitStatus || r.representativeRecord) &&
+              (!visit ||
+                (visit === "unset"
+                  ? r.visitStatus === null
+                  : r.visitStatus === visit)),
+          )
+          .map((record) => ({
+            place: this.summary(
+              places.find((p) => p.id === record.placeId)!,
+              account,
+            ),
+            record,
+          })),
+        nextCursor: null,
+      };
+    }
+    const recordMatch = path.match(/^\/api\/v1\/me\/place-records\/([^/]+)$/);
+    if (recordMatch) {
+      const id = decodeURIComponent(recordMatch[1]);
+      if (!places.some((p) => p.id === id))
+        throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
+      const current = account.records[id] ?? emptyRecord(id);
+      if (method === "GET") return current;
+      if (method === "PATCH") {
+        const patch = body as RecordPatch;
+        if (
+          (patch.memo?.length ?? 0) > 500 ||
+          (patch.representativeRecord?.review?.length ?? 0) > 2000
+        )
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            "글자 수를 확인해 주세요.",
+            422,
+          );
+        const rating = patch.representativeRecord?.rating;
+        if (
+          rating != null &&
+          (rating < 1 || rating > 5 || (rating * 2) % 1 !== 0)
+        )
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            "별점은 1~5점 사이 0.5점 단위로 입력해 주세요.",
+            422,
+          );
+        const next = { ...current };
+        for (const key of [
+          "saved",
+          "memo",
+          "visitStatus",
+          "visibility",
+          "savedPlaceIconCode",
+        ] as const) {
+          if (key in patch) Object.assign(next, { [key]: patch[key] });
+        }
+        if (patch.savedPlaceIconCode && !next.saved)
+          throw new ApiError(
+            "SAVED_PLACE_REQUIRED",
+            "장소를 저장한 후 아이콘을 선택해 주세요.",
+            422,
+          );
+        if (patch.representativeRecord === null)
+          next.representativeRecord = null;
+        else if (patch.representativeRecord) {
+          const old = current.representativeRecord;
+          const rep = patch.representativeRecord;
+          const value = {
+            id: old?.id ?? `own-${id}`,
+            rating:
+              rep.rating === undefined ? (old?.rating ?? null) : rep.rating,
+            review:
+              rep.review === undefined ? (old?.review ?? null) : rep.review,
+            photos: rep.photoIds?.length === 0 ? [] : (old?.photos ?? []),
+            updatedAt: new Date().toISOString(),
+            restricted: false,
+          };
+          next.representativeRecord =
+            value.rating || value.review || value.photos.length ? value : null;
+        }
+        if (!next.saved) next.savedPlaceIconCode = null;
+        if (
+          next.visibility === null &&
+          (next.saved || next.representativeRecord)
+        )
+          next.visibility = "public";
+        account.records[id] = next;
+        this.persist();
+        return next;
+      }
+    }
+    const placeMatch = path.match(
+      /^\/api\/v1\/places\/([^/]+)(?:\/(following-records|saved-by-following))?$/,
+    );
+    if (placeMatch) {
+      const place = places.find(
+        (p) => p.id === decodeURIComponent(placeMatch[1]),
+      );
+      if (!place)
+        throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
+      if (placeMatch[2] === "following-records")
+        return {
+          items: feed
+            .filter((f) => f.place.id === place.id)
+            .map((f) => f.record),
+          nextCursor: null,
+        };
+      if (placeMatch[2] === "saved-by-following")
+        return {
+          items: place.savedByFollowing
+            ? friends.slice(0, 2).map(profileSummary)
+            : [],
+          nextCursor: null,
+        };
+      const {
+        savedByMe: _saved,
+        savedByFollowing: _following,
+        savedMemberCount: _count,
+        ...info
+      } = place;
+      return {
+        place: { ...info, locationDetail: null, additionalTypes: [], tags: [] },
+        savedMemberCount: this.summary(place, account).savedMemberCount,
+        myRecord: account.records[place.id] ?? emptyRecord(place.id),
+      };
+    }
+    if (path === "/api/v1/feed")
+      return {
+        items: feed.map((f) => ({
+          ...f,
+          place: this.summary(f.place, account),
+        })),
+        nextCursor: null,
+      };
+    if (path === "/api/v1/me/notifications")
+      return {
+        items: [
+          {
+            id: "n1",
+            kind: "followerAdded",
+            createdAt: "2026-11-30T04:00:00Z",
+            actor: profileSummary(friends[0]),
+            followRequestId: null,
+          },
+          {
+            id: "n2",
+            kind: "followRequestApproved",
+            createdAt: "2026-11-29T08:00:00Z",
+            actor: profileSummary(friends[1]),
+            followRequestId: null,
+          },
+        ],
+        nextCursor: null,
+      };
+    throw new ApiError("NOT_FOUND", "요청한 화면을 찾을 수 없어요.", 404);
+  }
+}
