@@ -54,7 +54,7 @@ export function SavedPlaces() {
     (r) => r.saved && r.visitStatus === "visited",
   ).length;
   return (
-    <div className="saved-page">
+    <div className="ig-saved">
       <div className="page-heading">
         <div>
           <span className="eyebrow">A COLLECTION OF YOUR TASTE</span>
@@ -215,7 +215,7 @@ export function SavedPlaces() {
           />
         </div>
       ) : (
-        <div className="place-grid saved-grid gallery-grid">
+        <div className="place-grid saved-grid ig-gallery">
           {shown.map((e) => (
             <PlaceCard key={e.place.id} place={e.place} compact />
           ))}

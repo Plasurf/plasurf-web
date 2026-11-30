@@ -3,35 +3,49 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight,
   Bookmark,
-  Compass,
-  MapPin,
+  CheckCircle2,
+  Flag,
   PenLine,
+  MapPin,
+  MessageCircle,
+  MoreHorizontal,
+  Send,
+  Smile,
   Star,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
 import type { FeedEntry, Schema } from "@/lib/api/types";
-import { feed as sampleFeed, friends, places, types } from "@/lib/mock/data";
+import {
+  descriptions,
+  feed as sampleFeed,
+  friends,
+  places,
+} from "@/lib/mock/data";
 import { usePlasurf } from "./provider";
-import { Avatar, EmptyState, Loading, Modal, SaveButton, TypeIcon } from "./ui";
-import { PlacePicker } from "./place-picker";
+import { Avatar, EmptyState, Loading, Modal, SaveButton } from "./ui";
+
+function dateLabel(date: string) {
+  return new Date(date).toLocaleDateString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "long",
+    day: "numeric",
+  });
+}
 
 export function SocialFeed({ following = false }: { following?: boolean }) {
   const { profile, records } = usePlasurf();
-  const [items, setItems] = useState<FeedEntry[]>([]);
-  const [busy, setBusy] = useState(following);
+  const [entries, setEntries] = useState<FeedEntry[]>([]);
+  const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [friend, setFriend] = useState<Schema["ProfileInfo"]>();
-  const [writing, setWriting] = useState(false);
+  const [story, setStory] = useState<number>();
   useEffect(() => {
-    if (!following) return;
     let active = true;
-    setBusy(true);
     api
       .feed()
       .then((p) => {
-        if (active) setItems(p.items);
+        if (active) setEntries(p.items);
       })
       .catch((e) => {
         if (active) setError(e.message);
@@ -42,250 +56,157 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
     return () => {
       active = false;
     };
-  }, [following]);
-  const shown = following ? items : sampleFeed;
-  const saved = places.filter((p) => records[p.id]?.saved);
-  const nextPlaces = saved
-    .filter((p) => records[p.id]?.visitStatus !== "visited")
-    .slice(0, 3);
+  }, []);
+  // A local editorial selection is used for discovery; following uses GET /feed.
+  const shown = following ? entries : sampleFeed;
   return (
-    <div className="journal-page">
-      <div className="discover-heading">
-        <div>
-          <span className="section-kicker">
-            {following
-              ? "FROM PEOPLE YOU KNOW"
-              : "A PLACE FOR YOUR NEXT CHAPTER"}
-          </span>
-          <h1>
-            {following ? (
-              "좋아하는 사람들의, 좋아하는 곳."
-            ) : (
-              <>
-                마음에 남을,
-                <br className="mobile-break" /> 다음 장소.
-              </>
-            )}
-          </h1>
-          <p>
-            {following
-              ? "지인이 먼저 다녀온 곳에서 나의 다음 발걸음을 찾아보세요."
-              : "잠깐 머물고 오래 기억할 곳들을 천천히 둘러보세요."}
-          </p>
-        </div>
-        <Link href="/map" className="neighborhood-link">
-          <MapPin size={17} />
-          서울, 성수
-          <ArrowUpRight size={15} />
-        </Link>
-      </div>
-      <div className="discovery-categories">
-        <Link href="/explore">
-          <Compass size={18} />
-          <span>모든 장소</span>
-        </Link>
-        {types.map((t) => (
-          <Link key={t.code} href={`/explore?type=${t.code}`}>
-            <TypeIcon type={t.code} size={18} />
-            <span>{t.name}</span>
+    <div className="ig-home">
+      <section
+        className="ig-timeline"
+        aria-label={following ? "팔로잉의 장소 기록" : "추천 장소 기록"}
+      >
+        <div className="ig-home-tabs">
+          <Link href="/" className={!following ? "active" : ""}>
+            추천
           </Link>
-        ))}
-      </div>
-      <div className="journal-layout">
-        <section className="journal-main">
-          <div className="journal-section-title">
-            <h2>{following ? "지인의 새로운 리뷰" : "이야기가 있는 장소"}</h2>
-            <span>{shown.length}개의 발견</span>
-          </div>
-          {busy ? (
+          <Link href="/feed" className={following ? "active" : ""}>
+            팔로잉
+          </Link>
+          <span>장소로 이어지는 우리</span>
+        </div>
+        <div className="ig-stories" aria-label="장소 미리보기">
+          <Link href="/profile" className="ig-story own-story">
+            <span className="ig-story-ring">
+              <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
+            </span>
+            <span>내 장소</span>
+          </Link>
+          {places.map((p, i) => (
+            <button className="ig-story" key={p.id} onClick={() => setStory(i)}>
+              <span className="ig-story-ring">
+                <img src={p.photo?.url} alt="" />
+              </span>
+              <span>{p.name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="ig-posts">
+          {following && busy ? (
             <Loading />
-          ) : error ? (
-            <EmptyState title="기록을 불러오지 못했어요" description={error} />
-          ) : shown.length ? (
-            <div className="journal-feed-grid">
-              {shown.map((entry) => (
-                <article className="place-note" key={entry.record.id}>
-                  <div className="place-note-image">
-                    <Link
-                      href={`/places/${entry.place.id}`}
-                      aria-label={`${entry.place.name} 상세 보기`}
-                    >
-                      <img
-                        src={entry.place.photo?.url}
-                        alt={`${entry.place.name} 공간 예시`}
-                      />
-                    </Link>
-                    <span className="photo-type">
-                      <TypeIcon type={entry.place.primaryType.code} size={13} />
-                      {entry.place.primaryType.name}
-                    </span>
-                    <SaveButton id={entry.place.id} />
-                  </div>
-                  <div className="place-note-body">
-                    <span className="place-note-neighborhood">서울 · 성수</span>
-                    <div className="place-note-title">
-                      <Link href={`/places/${entry.place.id}`}>
-                        <h3>{entry.place.name}</h3>
-                      </Link>
-                      {entry.record.rating != null && (
-                        <span>
-                          <Star size={14} fill="currentColor" />
-                          {entry.record.rating.toFixed(1)}
-                        </span>
-                      )}
-                    </div>
-                    <p className="place-note-review">{entry.record.review}</p>
-                    <div className="place-note-author">
-                      <button
-                        onClick={() =>
-                          setFriend(
-                            friends.find(
-                              (f) => f.id === entry.record.author.id,
-                            ),
-                          )
-                        }
-                      >
-                        <Avatar
-                          name={
-                            entry.record.author.nickname ??
-                            entry.record.author.username
-                          }
-                          photo={entry.record.author.photo}
-                        />
-                        <span>
-                          <strong>
-                            {entry.record.author.nickname ??
-                              entry.record.author.username}
-                          </strong>
-                          의 장소 이야기
-                        </span>
-                      </button>
-                      <Link
-                        href={`/places/${entry.place.id}?tab=following`}
-                        aria-label={`${entry.place.name} 리뷰 읽기`}
-                      >
-                        <ArrowUpRight size={18} />
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              ))}
-              <button
-                className="review-invitation"
-                onClick={() => setWriting(true)}
-              >
-                <span className="invitation-icon">
-                  <PenLine size={29} />
-                </span>
-                <span className="section-kicker">YOUR OWN CHAPTER</span>
-                <h3>
-                  당신에게 남은
-                  <br />
-                  장소의 이야기는 뭔가요?
-                </h3>
-                <p>
-                  한 줄의 기록이 누군가에게는
-                  <br />
-                  다음에 가고 싶은 이유가 되니까요.
-                </p>
-                <span className="invitation-action">
-                  나의 리뷰 남기기
-                  <PenLine size={15} />
-                </span>
-              </button>
-            </div>
-          ) : (
+          ) : following && error ? (
+            <EmptyState title="피드를 불러오지 못했어요" description={error} />
+          ) : !shown.length ? (
             <EmptyState
-              title="아직 지인의 리뷰가 없어요"
-              description="발견 페이지에서 취향에 맞는 장소를 먼저 찾아보세요."
+              title="새로운 취향을 만나 보세요"
+              description="팔로우한 지인의 기록이 여기에 모여요. 추천 피드에서 먼저 장소를 둘러보세요."
               action={
-                <Link href="/" className="button secondary">
-                  장소 발견하기
+                <Link href="/" className="button">
+                  추천 피드 보기
                 </Link>
               }
             />
-          )}
-        </section>
-        <aside className="my-shelf">
-          <div className="shelf-heading">
-            <span className="shelf-icon">
-              <Bookmark size={20} />
-            </span>
-            <div>
-              <span>차곡차곡 모으는 취향</span>
-              <h2>{profile?.nickname || profile?.username}님의 장소</h2>
-            </div>
-          </div>
-          <div className="shelf-stats">
-            <Link href="/saved">
-              <strong>{saved.length}</strong>
-              <span>저장한 곳</span>
-            </Link>
-            <Link href="/saved?view=recorded">
-              <strong>
-                {
-                  Object.values(records).filter((r) => r.representativeRecord)
-                    .length
-                }
-              </strong>
-              <span>남긴 리뷰</span>
-            </Link>
-          </div>
-          <div className="shelf-section-label">
-            <h3>다음에 가 볼 곳</h3>
-            <Link href="/saved">전체 보기</Link>
-          </div>
-          {nextPlaces.length ? (
-            nextPlaces.map((p) => (
-              <Link className="shelf-place" href={`/places/${p.id}`} key={p.id}>
-                <img src={p.photo?.url} alt="" />
-                <span>
-                  <strong>{p.name}</strong>
-                  <small>{p.primaryType.name} · 성수</small>
-                </span>
-              </Link>
-            ))
           ) : (
-            <p className="shelf-empty">
-              마음에 드는 장소의 저장 버튼을 눌러 나의 다음 목적지를 모아보세요.
-            </p>
+            shown.map((entry, i) => (
+              <SocialPost
+                entry={entry}
+                key={entry.record.id}
+                index={i}
+                onAuthor={() =>
+                  setFriend(
+                    friends.find((f) => f.id === entry.record.author.id),
+                  )
+                }
+              />
+            ))
           )}
-          <div className="shelf-note">
-            <span>나만의 지도를 만드는 중</span>
-            <p>
-              좋아하는 곳이 하나씩 쌓이면,
-              <br />
-              일상의 반경도 조금씩 넓어져요.
-            </p>
-            <Link href="/map">
-              내 장소 지도 보기
-              <ArrowUpRight size={14} />
+        </div>
+        <div className="ig-feed-end">
+          <CheckCircle2 size={42} strokeWidth={1.2} />
+          <h2>오늘의 취향을 모두 둘러봤어요</h2>
+          <p>다른 장소가 궁금하다면 탐색에서 만나 보세요.</p>
+          <Link href="/explore" className="text-link">
+            더 많은 장소 둘러보기
+          </Link>
+        </div>
+      </section>
+      <aside className="ig-right-rail">
+        <div className="ig-current-user">
+          <Link href="/profile">
+            <Avatar name={profile?.nickname ?? "서퍼"} photo={profile?.photo} />
+          </Link>
+          <Link href="/profile">
+            <strong>{profile?.username}</strong>
+            <span>{profile?.nickname ?? "나의 장소 기록"}</span>
+          </Link>
+          <Link href="/profile" className="text-link">
+            내 프로필
+          </Link>
+        </div>
+        <div className="ig-rail-heading">
+          <h2>친구들의 취향</h2>
+          <Link href="/feed">모두 보기</Link>
+        </div>
+        {friends.map((f, i) => (
+          <button key={f.id} className="ig-person" onClick={() => setFriend(f)}>
+            <Avatar name={f.nickname ?? f.username} photo={f.photo} index={i} />
+            <span>
+              <strong>{f.username}</strong>
+              <small>{f.bio}</small>
+            </span>
+            <em>둘러보기</em>
+          </button>
+        ))}
+        <div className="ig-rail-heading ig-nearby-heading">
+          <h2>다음에 가 볼 만한 곳</h2>
+          <Link href="/explore">탐색</Link>
+        </div>
+        {places
+          .filter((p) => !records[p.id]?.saved)
+          .slice(0, 2)
+          .map((p) => (
+            <Link key={p.id} href={`/places/${p.id}`} className="ig-nearby">
+              <img src={p.photo?.url} alt="" />
+              <span>
+                <strong>{p.name}</strong>
+                <small>{p.primaryType.name} · 성수</small>
+              </span>
+              <Bookmark size={17} />
             </Link>
-          </div>
-        </aside>
-      </div>
-      {writing && <PlacePicker onClose={() => setWriting(false)} />}{" "}
+          ))}
+        <div className="ig-rail-footer">
+          <p>발견하고 · 저장하고 · 나누는 취향</p>
+          <p>좋아하는 곳들이 모여 나만의 지도가 됩니다.</p>
+          <span>© 2026 PLASURF</span>
+        </div>
+      </aside>
       {friend && (
-        <Modal
-          title={`${friend.nickname ?? friend.username}님의 취향`}
-          onClose={() => setFriend(undefined)}
-        >
+        <Modal title={friend.username} onClose={() => setFriend(undefined)}>
           <div className="friend-profile-preview">
             <Avatar
               name={friend.nickname ?? friend.username}
               photo={friend.photo}
+              index={friends.findIndex((f) => f.id === friend.id)}
               large
             />
             <h2>{friend.nickname}</h2>
             <span className="muted">@{friend.username}</span>
             <p>{friend.bio}</p>
+            <div className="friend-profile-stats">
+              <span>
+                팔로워 <b>{friend.followerCount}</b>
+              </span>
+              <span>
+                팔로잉 <b>{friend.followingCount}</b>
+              </span>
+            </div>
           </div>
+          <h3>장소 기록</h3>
           {sampleFeed
             .filter((f) => f.record.author.id === friend.id)
             .map((f) => (
               <Link
-                key={f.record.id}
-                href={`/places/${f.place.id}?tab=following`}
+                key={f.place.id}
+                href={`/places/${f.place.id}`}
                 className="mini-place-row"
                 onClick={() => setFriend(undefined)}
               >
@@ -298,6 +219,305 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
             ))}
         </Modal>
       )}
+      {story !== undefined && (
+        <StoryViewer
+          index={story}
+          onChange={setStory}
+          onClose={() => setStory(undefined)}
+        />
+      )}
     </div>
+  );
+}
+
+function SocialPost({
+  entry,
+  index,
+  onAuthor,
+}: {
+  entry: FeedEntry;
+  index: number;
+  onAuthor: () => void;
+}) {
+  const { records, patchRecord, notify } = usePlasurf();
+  const [expanded, setExpanded] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [share, setShare] = useState(false);
+  const [memo, setMemo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { place, record } = entry;
+  const myRecord = records[place.id];
+  const wanted = myRecord?.visitStatus === "wantToGo";
+  const review = record.review ?? "";
+  async function wantToGo() {
+    setBusy(true);
+    try {
+      await patchRecord(place.id, { visitStatus: wanted ? null : "wantToGo" });
+      notify(
+        wanted
+          ? "가고 싶은 장소 표시를 해제했어요."
+          : "가고 싶은 장소로 표시했어요.",
+      );
+    } catch (e) {
+      notify((e as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/places/${place.id}`,
+      );
+      notify("장소 링크를 복사했어요.");
+      setShare(false);
+      setMenu(false);
+    } catch {
+      notify("링크를 복사하지 못했어요.", true);
+    }
+  }
+  return (
+    <article className="ig-post">
+      <header className="ig-post-header">
+        <button className="ig-post-author" onClick={onAuthor}>
+          <span className="ig-author-ring">
+            <Avatar
+              name={record.author.nickname ?? record.author.username}
+              photo={record.author.photo}
+              index={index}
+            />
+          </span>
+          <span>
+            <strong>{record.author.username}</strong>
+            <small>{place.name} · 서울, 성수</small>
+          </span>
+        </button>
+        <span className="ig-post-date">{dateLabel(record.updatedAt)}</span>
+        <button
+          className="icon-button"
+          aria-label={`${place.name} 게시물 메뉴`}
+          onClick={() => setMenu(true)}
+        >
+          <MoreHorizontal size={23} />
+        </button>
+      </header>
+      <Link href={`/places/${place.id}`} className="ig-post-photo">
+        <img src={place.photo?.url} alt={`${place.name} 공간 예시`} />
+        <span className="ig-photo-location">
+          <MapPin size={13} />
+          {place.name}
+        </span>
+      </Link>
+      <div className="ig-post-actions">
+        <button
+          aria-label={
+            wanted ? "가고 싶은 장소 표시 해제" : "가고 싶은 장소로 표시"
+          }
+          aria-pressed={wanted}
+          className={wanted ? "ig-wanted" : ""}
+          title={wanted ? "가고 싶은 장소 표시 해제" : "가고 싶어요"}
+          onClick={wantToGo}
+          disabled={busy}
+        >
+          <Flag
+            size={25}
+            fill={wanted ? "currentColor" : "none"}
+            strokeWidth={1.8}
+          />
+        </button>
+        <Link
+          href={`/places/${place.id}?tab=following`}
+          aria-label="지인의 장소 기록 보기"
+        >
+          <MessageCircle size={25} strokeWidth={1.8} />
+        </Link>
+        <button aria-label="장소 공유" onClick={() => setShare(true)}>
+          <Send size={25} strokeWidth={1.8} />
+        </button>
+        <SaveButton id={place.id} className="ig-save" />
+      </div>
+      <div className="ig-post-caption">
+        <p className="ig-saved-by">
+          <span className="ig-tiny-avatars">
+            <Avatar name="지윤" photo={friends[0].photo} />
+            <Avatar name="민수" photo={friends[1].photo} />
+          </span>
+          <span>
+            <b>{place.savedMemberCount + (myRecord?.saved ? 1 : 0)}명</b>이 이
+            장소를 저장했어요
+          </span>
+        </p>
+        <p className="ig-caption-copy">
+          <button onClick={onAuthor}>{record.author.username}</button>{" "}
+          {expanded || review.length < 95 ? review : `${review.slice(0, 95)}…`}
+          {!expanded && review.length >= 95 && (
+            <button className="ig-more-text" onClick={() => setExpanded(true)}>
+              더 보기
+            </button>
+          )}
+        </p>
+        <div className="ig-post-tags">
+          <Link href={`/explore?type=${place.primaryType.code}`}>
+            #{place.primaryType.name}
+          </Link>
+          <Link href="/explore">#성수동</Link>
+          <Link href={`/places/${place.id}`}>
+            #{place.name.replaceAll(" ", "")}
+          </Link>
+          {record.rating != null && (
+            <span>
+              <Star size={12} />
+              {record.rating.toFixed(1)}
+            </span>
+          )}
+        </div>
+        <Link
+          className="ig-view-record"
+          href={`/places/${place.id}?tab=following`}
+        >
+          이 장소의 지인 기록 보기
+        </Link>
+        <Link className="ig-write-review" href={`/places/${place.id}/review`}>
+          <PenLine size={14} />
+          {myRecord?.representativeRecord ? "내 리뷰 수정" : "나도 리뷰 남기기"}
+        </Link>
+        {myRecord?.memo && (
+          <p className="ig-own-memo">
+            <span>나의 메모</span> {myRecord.memo}
+          </p>
+        )}
+        <form
+          className="ig-memo-form"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!memo.trim()) return;
+            setBusy(true);
+            try {
+              await patchRecord(place.id, { memo: memo.trim() });
+              setMemo("");
+              notify("나만 보는 메모를 남겼어요.");
+            } catch (e) {
+              notify((e as Error).message, true);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <input
+            aria-label={`${place.name} 개인 메모`}
+            value={memo}
+            maxLength={500}
+            onChange={(e) => setMemo(e.target.value)}
+            placeholder="나만 보는 메모 남기기…"
+          />
+          <button
+            type="submit"
+            aria-label="개인 메모 저장"
+            disabled={busy || !memo.trim()}
+          >
+            {memo.trim() ? "저장" : <Smile size={14} />}
+          </button>
+        </form>
+      </div>
+      {menu && (
+        <Modal title="게시물 메뉴" onClose={() => setMenu(false)}>
+          <div className="ig-action-list">
+            <Link href={`/places/${place.id}`} onClick={() => setMenu(false)}>
+              장소 정보 보기
+            </Link>
+            <Link
+              href={`/places/${place.id}/review`}
+              onClick={() => setMenu(false)}
+            >
+              나도 리뷰 남기기
+            </Link>
+            <button onClick={copy}>장소 링크 복사</button>
+            <button onClick={() => setMenu(false)}>취소</button>
+          </div>
+        </Modal>
+      )}
+      {share && (
+        <Modal title="장소 공유하기" onClose={() => setShare(false)}>
+          <div className="ig-share-place">
+            <img src={place.photo?.url} alt="" />
+            <h3>{place.name}</h3>
+            <p>{place.address}</p>
+          </div>
+          <button className="button full-width" onClick={copy}>
+            장소 링크 복사
+          </button>
+        </Modal>
+      )}
+    </article>
+  );
+}
+
+function StoryViewer({
+  index,
+  onChange,
+  onClose,
+}: {
+  index: number;
+  onChange: (index: number) => void;
+  onClose: () => void;
+}) {
+  const place = places[index];
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") onChange((index + 1) % places.length);
+      if (e.key === "ArrowLeft")
+        onChange((index - 1 + places.length) % places.length);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [index, onChange]);
+  return (
+    <Modal title="장소 미리보기" onClose={onClose}>
+      <div className="ig-story-viewer">
+        <img
+          className="ig-story-background"
+          src={place.photo?.url}
+          alt={`${place.name} 공간 예시`}
+        />
+        <div className="ig-story-progress">
+          {places.map((p, i) => (
+            <span className={i <= index ? "seen" : ""} key={p.id} />
+          ))}
+        </div>
+        <div className="ig-story-top">
+          <img src={place.photo?.url} alt="" />
+          <strong>plasurf.places</strong>
+          <span>장소 미리보기</span>
+        </div>
+        <div className="ig-story-bottom">
+          <span>
+            <MapPin size={15} />
+            서울, 성수
+          </span>
+          <h2>{place.name}</h2>
+          <p>{descriptions[place.id]}</p>
+          <Link
+            className="button secondary"
+            href={`/places/${place.id}`}
+            onClick={onClose}
+          >
+            장소 자세히 보기
+          </Link>
+        </div>
+      </div>
+      <div className="ig-story-controls">
+        <button
+          onClick={() => onChange((index - 1 + places.length) % places.length)}
+        >
+          이전 장소
+        </button>
+        <span>
+          {index + 1} / {places.length}
+        </span>
+        <button onClick={() => onChange((index + 1) % places.length)}>
+          다음 장소
+        </button>
+      </div>
+    </Modal>
   );
 }

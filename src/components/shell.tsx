@@ -4,16 +4,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell,
   Bookmark,
   Compass,
+  Bell,
+  Home,
   LogOut,
   Map,
-  PenLine,
+  Menu,
+  RotateCcw,
+  Route,
   Search,
+  PenLine,
+  SquarePlus,
   UserRound,
   X,
-  RotateCcw,
 } from "lucide-react";
 import { api, mockEngine } from "@/lib/api/client";
 import type { Schema } from "@/lib/api/types";
@@ -21,47 +25,107 @@ import { usePlasurf } from "./provider";
 import { Avatar, Loading, Modal } from "./ui";
 import { PlacePicker } from "./place-picker";
 
-const links = [
-  { href: "/", label: "발견", icon: Compass },
-  { href: "/feed", label: "지인의 기록", icon: UserRound },
-  { href: "/map", label: "지도", icon: Map },
-  { href: "/saved", label: "내 장소", icon: Bookmark },
+const navigation = [
+  { href: "/", label: "홈", icon: Home },
+  { href: "/explore", label: "장소 탐색", icon: Compass },
+  { href: "/map", label: "장소 지도", icon: Map },
+  { href: "/saved", label: "저장됨", icon: Bookmark },
 ];
+const flows = [
+  {
+    label: "장소를 발견하고 저장하기",
+    copy: "검색 · 장소 상세 · 북마크",
+    href: "/explore",
+    api: "GET /places → GET /places/{id} → PATCH /me/place-records/{id}",
+  },
+  {
+    label: "내 장소 다시 찾기",
+    copy: "저장 목록 · 방문 상태 · 내 기록",
+    href: "/saved",
+    api: "GET /me/place-records?view=saved | recorded",
+  },
+  {
+    label: "지도에서 살펴보기",
+    copy: "내 저장 장소와 지인의 저장 장소",
+    href: "/map",
+    api: "목록 좌표 재사용 · POST /map/places/query",
+  },
+  {
+    label: "팔로잉의 기록 읽기",
+    copy: "지인의 대표 기록 · 장소 상세",
+    href: "/feed",
+    api: "GET /feed → GET /places/{id}/following-records",
+  },
+];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const { ready, session, profile, refresh, notify } = usePlasurf();
-  const [panel, setPanel] = useState<
-    "search" | "notifications" | "guide" | null
+  const [utility, setUtility] = useState<
+    "search" | "notifications" | "more" | null
   >(null);
-  const [writing, setWriting] = useState(false);
-  const [search, setSearch] = useState("");
+  const [flowOpen, setFlowOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [notifications, setNotifications] = useState<Schema["Notification"][]>(
     [],
   );
-  const [busy, setBusy] = useState(false);
-  const auth =
+  const [noticeBusy, setNoticeBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const authPage =
     ["/login", "/signup", "/auth/result"].includes(path) ||
     path.startsWith("/legal/");
+  const home = path === "/" || path === "/feed";
   const editor = /^\/places\/[^/]+\/review$/.test(path);
   useEffect(() => {
-    if (ready && !auth && session.state !== "authenticated")
+    if (ready && !authPage && session.state !== "authenticated")
       router.replace(session.state === "signupRequired" ? "/signup" : "/login");
-  }, [ready, auth, session.state, router]);
+  }, [ready, session.state, authPage, router]);
   useEffect(() => {
-    setPanel(null);
+    setUtility(null);
   }, [path]);
   async function logout() {
-    await api.logout();
-    await refresh();
-    setPanel(null);
-    router.push("/login");
+    try {
+      setUtility(null);
+      await api.logout();
+      await refresh();
+      router.push("/login");
+    } catch (e) {
+      notify((e as Error).message, true);
+    }
   }
-  if (auth) return <>{children}</>;
+  async function startSignup() {
+    mockEngine().selectIdentity("new");
+    setUtility(null);
+    await refresh();
+    setFlowOpen(false);
+    router.push("/login?new=1");
+  }
+  async function openNotifications() {
+    setUtility("notifications");
+    setNoticeBusy(true);
+    try {
+      setNotifications((await api.notifications()).items);
+    } catch (e) {
+      notify((e as Error).message, true);
+    } finally {
+      setNoticeBusy(false);
+    }
+  }
+  function isActive(href: string) {
+    return href === "/" ? home : path.startsWith(href);
+  }
+  if (authPage) return <>{children}</>;
   if (!ready || session.state !== "authenticated")
     return (
       <div className="full-loading">
-        <img src="/brand/logo.svg" alt="Plasurf" width={180} />
+        <img
+          className="plasurf-logo"
+          src="/brand/logo-mono.svg"
+          alt="Plasurf"
+          width={150}
+          height={45}
+        />
         <Loading text="나의 장소를 불러오는 중" />
       </div>
     );
@@ -72,132 +136,212 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
     );
   return (
-    <div className="plasurf-app">
+    <div className="app-shell ig-app">
       <a href="#main-content" className="skip-link">
         본문으로 건너뛰기
       </a>
-      <header className="site-header">
-        <div className="site-header-inner">
-          <Link href="/" className="site-brand" aria-label="Plasurf 홈">
-            <img src="/brand/logo.svg" alt="Plasurf" />
+      <aside className="sidebar">
+        <Link href="/" className="ig-brand" aria-label="Plasurf 홈">
+          <img
+            className="plasurf-logo"
+            src="/brand/logo-mono.svg"
+            alt="Plasurf"
+            width={150}
+            height={45}
+          />
+          <img
+            className="ig-compact-logo"
+            src="/brand/symbol-mono.svg"
+            alt=""
+            width={30}
+            height={30}
+          />
+        </Link>
+        <nav className="desktop-nav" aria-label="주요 메뉴">
+          <Link
+            href="/"
+            className={`nav-item ${home ? "active" : ""}`}
+            aria-current={home ? "page" : undefined}
+            aria-label="홈"
+          >
+            <Home
+              size={26}
+              fill={home ? "currentColor" : "none"}
+              strokeWidth={1.7}
+            />
+            <span>홈</span>
           </Link>
-          <nav className="site-nav" aria-label="주요 메뉴">
-            {links.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={
-                  (
-                    l.href === "/"
-                      ? path === "/" ||
-                        path === "/explore" ||
-                        path.startsWith("/places")
-                      : path === l.href
-                  )
-                    ? "active"
-                    : ""
-                }
-              >
-                {l.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="site-header-actions">
-            <button
-              className="header-search"
-              onClick={() => setPanel("search")}
-            >
-              <Search size={17} />
-              <span>어디로 가볼까요?</span>
-            </button>
-            <button
-              className="icon-button header-notification"
-              aria-label="알림"
-              onClick={async () => {
-                setPanel("notifications");
-                setBusy(true);
-                try {
-                  setNotifications((await api.notifications()).items);
-                } catch (e) {
-                  notify((e as Error).message, true);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              <Bell size={21} />
-            </button>
-            <button
-              className="button header-write"
-              onClick={() => setWriting(true)}
-            >
-              <PenLine size={16} />
-              <span>리뷰 쓰기</span>
-            </button>
+          <button
+            className={`nav-item ${utility === "search" ? "active" : ""}`}
+            onClick={() => setUtility("search")}
+            aria-label="장소 검색"
+          >
+            <Search size={26} strokeWidth={1.7} />
+            <span>검색</span>
+          </button>
+          {navigation.slice(1, 3).map((item) => (
             <Link
-              href="/profile"
-              aria-label="내 프로필"
-              className="header-profile"
+              key={item.href}
+              href={item.href}
+              className={`nav-item ${isActive(item.href) ? "active" : ""}`}
+              aria-current={isActive(item.href) ? "page" : undefined}
+              aria-label={item.label}
             >
-              <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
+              <item.icon size={26} strokeWidth={1.7} />
+              <span>{item.label}</span>
             </Link>
-          </div>
+          ))}
+          <button
+            className={`nav-item ${utility === "notifications" ? "active" : ""}`}
+            onClick={openNotifications}
+            aria-label="알림"
+          >
+            <Bell size={26} strokeWidth={1.7} />
+            <span>알림</span>
+          </button>
+          <button
+            className="nav-item"
+            aria-label="리뷰 쓰기"
+            onClick={() => setCreating(true)}
+          >
+            <PenLine size={26} strokeWidth={1.7} />
+            <span>리뷰 쓰기</span>
+          </button>
+          <Link
+            href="/saved"
+            className={`nav-item ${path === "/saved" ? "active" : ""}`}
+            aria-current={path === "/saved" ? "page" : undefined}
+            aria-label="내 장소"
+          >
+            <Bookmark
+              size={26}
+              strokeWidth={1.7}
+              fill={path === "/saved" ? "currentColor" : "none"}
+            />
+            <span>내 장소</span>
+          </Link>
+          <Link
+            href="/profile"
+            className={`nav-item ${path === "/profile" ? "active" : ""}`}
+            aria-current={path === "/profile" ? "page" : undefined}
+            aria-label="프로필"
+          >
+            <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
+            <span>프로필</span>
+          </Link>
+        </nav>
+        <div className="sidebar-bottom">
+          <button
+            className="nav-item ig-more-button"
+            onClick={() => setUtility("more")}
+            aria-label="더 보기"
+          >
+            <Menu size={26} strokeWidth={1.7} />
+            <span>더 보기</span>
+          </button>
+          <button
+            className="ig-sidebar-preview"
+            onClick={() => setFlowOpen(true)}
+          >
+            Plasurf 화면 미리보기
+          </button>
         </div>
-      </header>
-      <main className="site-main" id="main-content">
-        {children}
-      </main>
-      <footer className="site-footer">
-        <span>© 2026 Plasurf</span>
-        <span>장소를 모으다, 취향을 찾다.</span>
-        <button onClick={() => setPanel("guide")}>체험 안내</button>
-      </footer>
-      <nav className="bottom-navigation" aria-label="모바일 주요 메뉴">
-        <Link
-          href="/"
-          className={path === "/" || path === "/explore" ? "active" : ""}
+      </aside>
+      <div className="main-shell">
+        <header className="topbar">
+          <Link
+            href="/"
+            className="plasurf-mobile-brand"
+            aria-label="Plasurf 홈"
+          >
+            <img
+              src="/brand/logo-mono.svg"
+              alt="Plasurf"
+              width={128}
+              height={38}
+            />
+          </Link>
+          <div>
+            <button
+              className="icon-button"
+              aria-label="검색 열기"
+              onClick={() => setUtility("search")}
+            >
+              <Search size={25} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label="알림 보기"
+              onClick={openNotifications}
+            >
+              <Bell size={25} />
+            </button>
+          </div>
+        </header>
+        <main
+          id="main-content"
+          className={`main-content ${home ? "ig-home-page" : ""} ${path === "/map" ? "map-content" : ""}`}
         >
-          <Compass size={21} />
-          <span>발견</span>
+          {children}
+        </main>
+        <footer className="footer">
+          <span>© 2026 PLASURF</span>
+          <span>장소를 모으다, 취향을 찾다.</span>
+          <button onClick={() => setFlowOpen(true)}>화면과 이용 흐름</button>
+        </footer>
+      </div>
+      <nav className="mobile-nav" aria-label="모바일 주요 메뉴">
+        <Link href="/" aria-label="홈" className={home ? "active" : ""}>
+          <Home size={26} fill={home ? "currentColor" : "none"} />
         </Link>
-        <Link href="/map" className={path === "/map" ? "active" : ""}>
-          <Map size={21} />
-          <span>지도</span>
+        <Link
+          href="/explore"
+          aria-label="탐색"
+          className={path === "/explore" ? "active" : ""}
+        >
+          <Compass size={26} />
         </Link>
-        <button onClick={() => setWriting(true)} className="mobile-write">
-          <PenLine size={22} />
-          <span>리뷰 쓰기</span>
+        <button aria-label="리뷰 쓰기" onClick={() => setCreating(true)}>
+          <PenLine size={26} />
         </button>
-        <Link href="/saved" className={path === "/saved" ? "active" : ""}>
-          <Bookmark size={21} />
-          <span>내 장소</span>
+        <Link
+          href="/saved"
+          aria-label="저장됨"
+          className={path === "/saved" ? "active" : ""}
+        >
+          <Bookmark
+            size={25}
+            fill={path === "/saved" ? "currentColor" : "none"}
+          />
         </Link>
-        <Link href="/profile" className={path === "/profile" ? "active" : ""}>
-          <UserRound size={21} />
-          <span>프로필</span>
+        <Link
+          href="/profile"
+          aria-label="프로필"
+          className={path === "/profile" ? "active" : ""}
+        >
+          <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
         </Link>
       </nav>
-      {writing && <PlacePicker onClose={() => setWriting(false)} />}{" "}
-      {panel === "search" && (
-        <Modal title="다음 장소 찾기" onClose={() => setPanel(null)}>
+      {utility === "search" && (
+        <Modal title="검색" side onClose={() => setUtility(null)}>
           <form
-            className="search-input"
+            className="ig-explore-search"
             onSubmit={(e) => {
               e.preventDefault();
               if (search.trim()) {
                 router.push(`/explore?q=${encodeURIComponent(search.trim())}`);
-                setPanel(null);
+                setUtility(null);
               }
             }}
           >
             <Search size={18} />
             <input
               aria-label="장소 이름 검색"
-              value={search}
-              maxLength={200}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="장소 이름으로 검색해 보세요"
+              placeholder="검색"
               autoFocus
+              maxLength={200}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
             />
             {search && (
               <button
@@ -208,117 +352,158 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <X size={16} />
               </button>
             )}
-            <button type="submit" className="text-link">
-              찾기
-            </button>
           </form>
-          <p className="search-suggestion-label">
-            이런 이름으로 찾아볼 수 있어요
-          </p>
-          <div className="search-suggestions">
+          <p className="ig-drawer-caption">마음에 담아 둘 장소를 찾아보세요.</p>
+          <div className="ig-search-suggestions">
+            <h3>이런 장소는 어때요?</h3>
             {["오후", "성수", "서울", "페이지"].map((term) => (
               <button
                 key={term}
                 onClick={() => {
                   setSearch(term);
-                  setPanel(null);
+                  setUtility(null);
                   router.push(`/explore?q=${encodeURIComponent(term)}`);
                 }}
               >
-                {term}
+                <span>
+                  <Search size={18} />
+                </span>
+                <strong>{term}</strong>
+                <small>장소 검색</small>
               </button>
             ))}
           </div>
         </Modal>
-      )}{" "}
-      {panel === "notifications" && (
-        <Modal title="나에게 온 소식" onClose={() => setPanel(null)}>
-          {busy ? (
-            <Loading />
-          ) : notifications.length ? (
-            notifications.map((n, i) => (
-              <div className="notification-item" key={n.id}>
-                <Avatar
-                  name={n.actor?.nickname ?? "회원"}
-                  photo={n.actor?.photo}
-                  index={i}
-                />
-                <p>
-                  <strong>{n.actor?.nickname ?? n.actor?.username}</strong>님이{" "}
-                  {n.kind === "followerAdded"
-                    ? "나를 팔로우하기 시작했어요."
-                    : "팔로우 요청을 수락했어요."}
-                  <small>
-                    {new Date(n.createdAt).toLocaleDateString("ko-KR", {
-                      timeZone: "Asia/Seoul",
-                    })}
-                  </small>
-                </p>
-              </div>
-            ))
+      )}
+      {utility === "notifications" && (
+        <Modal title="알림" side onClose={() => setUtility(null)}>
+          {noticeBusy ? (
+            <Loading text="알림을 불러오는 중" />
+          ) : !notifications.length ? (
+            <p className="muted">아직 새로운 알림이 없어요.</p>
           ) : (
-            <p className="muted">아직 새로운 소식이 없어요.</p>
+            <>
+              <h3 className="ig-notification-title">최근 알림</h3>
+              {notifications.map((n, i) => (
+                <div className="notification-item" key={n.id}>
+                  <Avatar
+                    name={n.actor?.nickname ?? "회원"}
+                    photo={n.actor?.photo}
+                    index={i}
+                  />
+                  <p>
+                    <strong>{n.actor?.username ?? "회원"}</strong>님이{" "}
+                    {n.kind === "followerAdded"
+                      ? "나를 팔로우하기 시작했어요."
+                      : "팔로우 요청을 수락했어요."}
+                    <small>
+                      {new Date(n.createdAt).toLocaleDateString("ko-KR", {
+                        timeZone: "Asia/Seoul",
+                        month: "long",
+                        day: "numeric",
+                      })}
+                    </small>
+                  </p>
+                </div>
+              ))}
+            </>
           )}
         </Modal>
-      )}{" "}
-      {panel === "guide" && (
-        <Modal title="Plasurf 화면 체험" onClose={() => setPanel(null)}>
-          <p className="muted">
-            장소를 둘러보고 저장하거나, 별도 작성 페이지에서 리뷰를 남겨보세요.
-            저장과 메모, 방문 표시, 아이콘은 장소 상세에서 간단하게 바꿀 수
-            있어요.
-          </p>
-          <div className="guide-actions">
-            <Link href="/explore" onClick={() => setPanel(null)}>
-              장소 찾아보기
+      )}
+      {utility === "more" && (
+        <Modal title="더 보기" onClose={() => setUtility(null)}>
+          <div className="ig-action-list">
+            <Link href="/profile" onClick={() => setUtility(null)}>
+              <UserRound size={19} />
+              프로필 설정
             </Link>
             <button
               onClick={() => {
-                setPanel(null);
-                setWriting(true);
+                setUtility(null);
+                setFlowOpen(true);
               }}
             >
-              리뷰 작성해 보기
+              <Route size={19} />
+              화면과 이용 흐름
             </button>
-            <button
-              onClick={async () => {
-                mockEngine().selectIdentity("new");
-                await refresh();
-                setPanel(null);
-                router.push("/login?new=1");
-              }}
-            >
-              신규 가입 체험 · 인증 코드 123456
+            <button onClick={startSignup}>
+              <SquarePlus size={19} />새 계정 가입 체험
             </button>
-            <button
-              onClick={async () => {
-                try {
-                  await logout();
-                } catch (e) {
-                  notify((e as Error).message, true);
-                }
-              }}
-            >
-              <LogOut size={16} />
+            <button onClick={logout}>
+              <LogOut size={19} />
               로그아웃
             </button>
-            <button
-              onClick={async () => {
-                for (const key of Object.keys(window.localStorage)) {
-                  if (key.startsWith("plasurf.review-draft.v1:"))
-                    window.localStorage.removeItem(key);
-                }
-                mockEngine().reset();
-                await refresh();
-                setPanel(null);
-                router.push("/");
-                notify("데모 데이터를 초기화했어요.");
-              }}
-            >
-              <RotateCcw size={16} />
-              데모 데이터 초기화
-            </button>
           </div>
+          <p className="ig-version-note">
+            장소를 모으다, 취향을 찾다 · Plasurf
+          </p>
+        </Modal>
+      )}
+      {creating && <PlacePicker onClose={() => setCreating(false)} />}
+      {flowOpen && (
+        <Modal
+          title="Plasurf 화면 미리보기"
+          onClose={() => setFlowOpen(false)}
+          wide
+        >
+          <p className="muted flow-intro">
+            깃발은 ‘가고 싶어요’, 북마크는 장소 저장, 메모는 나만 보기로
+            연결돼요. 리뷰 쓰기는 별도의 넓은 작성 페이지에서 진행해요.
+          </p>
+          <div className="flow-list">
+            {flows.map((f, i) => (
+              <Link
+                key={f.href}
+                href={f.href}
+                onClick={() => setFlowOpen(false)}
+              >
+                <span className="flow-number">{i + 1}</span>
+                <span>
+                  <strong>{f.label}</strong>
+                  <small>{f.copy}</small>
+                  <code>{f.api}</code>
+                </span>
+              </Link>
+            ))}
+          </div>
+          <div className="flow-auth">
+            <h3>가입과 재로그인도 체험해 보세요</h3>
+            <p>
+              화면 체험용 이메일 인증 코드는 123456이에요. 로그아웃 후 다시
+              로그인하면 저장한 장소가 유지돼요.
+            </p>
+            <div className="flow-buttons">
+              <button className="button secondary" onClick={startSignup}>
+                신규 가입 체험
+              </button>
+              <button
+                className="button secondary"
+                onClick={() => {
+                  setFlowOpen(false);
+                  logout();
+                }}
+              >
+                로그아웃
+              </button>
+            </div>
+          </div>
+          <button
+            className="reset-button"
+            onClick={async () => {
+              for (const key of Object.keys(window.localStorage)) {
+                if (key.startsWith("plasurf.review-draft.v1:"))
+                  window.localStorage.removeItem(key);
+              }
+              mockEngine().reset();
+              await refresh();
+              setFlowOpen(false);
+              router.push("/");
+              notify("처음의 데모 데이터로 돌아왔어요.");
+            }}
+          >
+            <RotateCcw size={14} />
+            데모 데이터 초기화
+          </button>
         </Modal>
       )}
     </div>

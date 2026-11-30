@@ -22,7 +22,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
     <div className="auth-layout">
       <aside className="auth-visual">
         <Link href="/" className="auth-plasurf-brand">
-          <img src="/brand/logo.svg" alt="Plasurf" />
+          <img src="/brand/logo-mono.svg" alt="Plasurf" />
         </Link>
         <div className="auth-place-photo">
           <img src="/images/cafe-1.jpg" alt="좋아하는 장소에서 보내는 오후" />
@@ -36,7 +36,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       </aside>
       <main className="auth-form-side">
         <Link href="/" className="auth-mobile-brand">
-          <img src="/brand/logo.svg" alt="Plasurf" />
+          <img src="/brand/logo-mono.svg" alt="Plasurf" />
         </Link>
         {children}
         <p className="auth-preview-label">

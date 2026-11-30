@@ -141,7 +141,7 @@ export function ReviewEditor({ id }: { id: string }) {
           장소로 돌아가기
         </button>
         <Link href="/" className="review-brand">
-          <img src="/brand/logo.svg" alt="Plasurf" />
+          <img src="/brand/logo-mono.svg" alt="Plasurf" />
         </Link>
         <span
           className={`review-draft-status ${draftStatus === "failed" ? "error" : ""}`}
