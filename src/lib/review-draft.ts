@@ -1,7 +1,10 @@
+import type { Schema } from "./api/types";
+
 export type ReviewDraft = {
   rating: number | null;
   review: string;
   updatedAt: string;
+  photos?: Schema["MediaRef"][];
 };
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const key = (profileId: string, placeId: string) =>
@@ -22,7 +25,23 @@ export function readReviewDraft(
         draft.rating >= 1 &&
         draft.rating <= 5 &&
         Number.isInteger(draft.rating * 2));
+    const validPhotos =
+      draft.photos === undefined ||
+      (Array.isArray(draft.photos) &&
+        draft.photos.length <= 10 &&
+        new Set(draft.photos.map((p) => p?.id)).size === draft.photos.length &&
+        draft.photos.every(
+          (p) =>
+            typeof p?.id === "string" &&
+            p.id.length > 0 &&
+            p.id.length <= 128 &&
+            typeof p.url === "string" &&
+            /^(?:data:image\/(?:jpeg|png|webp|gif);base64,|\/(?!\/)|https:\/\/)/.test(
+              p.url,
+            ),
+        ));
     return validRating &&
+      validPhotos &&
       typeof draft.review === "string" &&
       draft.review.length <= 2000 &&
       typeof draft.updatedAt === "string" &&
@@ -38,7 +57,7 @@ export function saveReviewDraft(
   storage: DraftStorage,
   profileId: string,
   placeId: string,
-  value: Pick<ReviewDraft, "rating" | "review">,
+  value: Pick<ReviewDraft, "rating" | "review" | "photos">,
 ): ReviewDraft {
   const draft = { ...value, updatedAt: new Date().toISOString() };
   storage.setItem(key(profileId, placeId), JSON.stringify(draft));

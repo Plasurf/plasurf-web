@@ -19,8 +19,8 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
   const saved = places.filter((p) => records[p.id]?.saved);
   const shown = results ?? (saved.length ? saved : places);
   return (
-    <Modal title="어느 장소의 리뷰를 쓸까요?" onClose={onClose}>
-      <p className="muted">장소를 고르면 리뷰 작성 페이지로 이동해요.</p>
+    <Modal title="어느 장소의 이야기를 남길까요?" onClose={onClose}>
+      <p className="muted">장소를 고르고 사진과 글을 남겨보세요.</p>
       <form
         className="search-input"
         onSubmit={async (e) => {

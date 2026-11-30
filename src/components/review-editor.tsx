@@ -1,42 +1,63 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Check,
   CheckCheck,
+  ChevronLeft,
+  ChevronRight,
   Globe,
+  ImagePlus,
+  Images,
   LockKeyhole,
   MapPin,
-  PenLine,
-  Star,
+  Plus,
   UsersRound,
+  X,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
-import type { PlaceDetail } from "@/lib/api/types";
+import type { PlaceDetail, Schema } from "@/lib/api/types";
+import { preparePostImage } from "@/lib/post-image";
 import {
   clearReviewDraft,
   readReviewDraft,
   saveReviewDraft,
 } from "@/lib/review-draft";
 import { usePlasurf } from "./provider";
-import { EmptyState, Loading } from "./ui";
+import { Avatar, EmptyState, Loading } from "./ui";
 import { StarRating } from "./star-rating";
+
+type Photo = Schema["MediaRef"];
+type Content = { rating: number | null; review: string; photos: Photo[] };
 
 export function ReviewEditor({ id }: { id: string }) {
   const router = useRouter();
   const { profile, records, patchRecord, notify } = usePlasurf();
   const [detail, setDetail] = useState<PlaceDetail>();
   const [error, setError] = useState("");
-  const [rating, setRating] = useState<number | null>(null);
-  const [review, setReview] = useState("");
+  const [content, setContent] = useState<Content>({
+    rating: null,
+    review: "",
+    photos: [],
+  });
+  const contentRef = useRef(content);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [restored, setRestored] = useState(false);
+  const [textOnly, setTextOnly] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [activePhoto, setActivePhoto] = useState(0);
   const [draftStatus, setDraftStatus] = useState<"none" | "saved" | "failed">(
     "none",
   );
+  const inputRef = useRef<HTMLInputElement>(null);
+  const captionRef = useRef<HTMLTextAreaElement>(null);
+  const uploadLock = useRef(false);
+  const { rating, review, photos } = content;
+
   useEffect(() => {
     if (!profile) return;
     let active = true;
@@ -46,15 +67,17 @@ export function ReviewEditor({ id }: { id: string }) {
         if (!active) return;
         setDetail(d);
         const draft = readReviewDraft(window.localStorage, profile.id, id);
-        setRating(
-          draft
-            ? draft.rating
-            : (d.myRecord.representativeRecord?.rating ?? null),
-        );
-        setReview(
-          draft
-            ? draft.review
-            : (d.myRecord.representativeRecord?.review ?? ""),
+        const existing = d.myRecord.representativeRecord;
+        const next: Content = {
+          rating: draft ? draft.rating : (existing?.rating ?? null),
+          review: draft ? draft.review : (existing?.review ?? ""),
+          photos: draft?.photos ?? existing?.photos ?? [],
+        };
+        contentRef.current = next;
+        setContent(next);
+        setTextOnly(
+          !next.photos.length &&
+            (!!next.review || next.rating !== null || !!existing),
         );
         setRestored(!!draft);
         setDraftStatus(draft ? "saved" : "none");
@@ -66,43 +89,85 @@ export function ReviewEditor({ id }: { id: string }) {
       active = false;
     };
   }, [id, profile?.id]);
-  function update(nextRating: number | null, nextReview: string) {
-    setRating(nextRating);
-    setReview(nextReview);
+
+  function update(patch: Partial<Content>) {
+    const next = { ...contentRef.current, ...patch };
+    contentRef.current = next;
+    setContent(next);
     if (!profile) return;
     try {
-      saveReviewDraft(window.localStorage, profile.id, id, {
-        rating: nextRating,
-        review: nextReview,
-      });
+      saveReviewDraft(window.localStorage, profile.id, id, next);
       setDraftStatus("saved");
     } catch {
       setDraftStatus("failed");
     }
   }
+
+  async function addPhotos(files: File[]) {
+    if (!files.length || uploadLock.current || busy) return;
+    if (files.length + contentRef.current.photos.length > 10) {
+      setError("사진은 최대 10장까지 올릴 수 있어요.");
+      return;
+    }
+    uploadLock.current = true;
+    setUploading(true);
+    setError("");
+    const added: Photo[] = [];
+    try {
+      for (const file of files) {
+        const prepared = await preparePostImage(file);
+        const uploaded = await api.uploadMedia(prepared.file);
+        added.push({ id: uploaded.id, url: prepared.url });
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      if (added.length) {
+        const previous = contentRef.current.photos;
+        update({ photos: [...previous, ...added] });
+        setActivePhoto(previous.length);
+        setTextOnly(false);
+      }
+      setUploading(false);
+      uploadLock.current = false;
+    }
+  }
+
   async function submit() {
-    if (!detail || busy) return;
+    const next = contentRef.current;
+    if (
+      !detail ||
+      busy ||
+      uploadLock.current ||
+      (next.rating === null && !next.review.trim() && !next.photos.length)
+    )
+      return;
     setBusy(true);
     setError("");
     try {
       await patchRecord(id, {
-        representativeRecord: { rating, review: review.trim() || null },
+        representativeRecord: {
+          rating: next.rating,
+          review: next.review.trim() || null,
+          photoIds: next.photos.map((p) => p.id),
+        },
       });
       if (profile) {
         try {
           clearReviewDraft(window.localStorage, profile.id, id);
         } catch {}
       }
-      notify("리뷰를 저장했어요.");
+      notify("장소 이야기를 남겼어요.");
       router.push(`/places/${id}?tab=my`);
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
     }
   }
+
   if (error && !detail)
     return (
-      <div className="review-page">
+      <div className="post-page post-loading">
         <EmptyState
           title="장소를 불러오지 못했어요"
           description={error}
@@ -114,11 +179,15 @@ export function ReviewEditor({ id }: { id: string }) {
         />
       </div>
     );
-  if (!detail) return <Loading text="리뷰를 쓸 공간을 준비하고 있어요" />;
+  if (!detail)
+    return (
+      <div className="post-page post-loading">
+        <Loading text="게시물을 준비하고 있어요" />
+      </div>
+    );
   const record = records[id] ?? detail.myRecord;
   const existing = detail.myRecord.representativeRecord;
-  const hasContent =
-    rating !== null || !!review.trim() || !!existing?.photos.length;
+  const hasContent = rating !== null || !!review.trim() || !!photos.length;
   const visibility = record.visibility ?? "public";
   const VisibilityIcon =
     visibility === "private"
@@ -130,173 +199,292 @@ export function ReviewEditor({ id }: { id: string }) {
     visibility === "private"
       ? "나만 보기"
       : visibility === "closeFriends"
-        ? "친한 친구 공개"
+        ? "친한 친구"
         : "전체 공개";
+  const photoIndex = Math.min(activePhoto, Math.max(0, photos.length - 1));
   const leave = () => router.push(`/places/${id}?tab=my`);
+
   return (
-    <div className="review-page">
-      <header className="review-topbar">
-        <button className="review-back" onClick={leave} disabled={busy}>
-          <ArrowLeft size={20} />
-          장소로 돌아가기
-        </button>
-        <Link href="/" className="review-brand">
-          <img src="/brand/logo-mono.svg" alt="Plasurf" />
-        </Link>
-        <span
-          className={`review-draft-status ${draftStatus === "failed" ? "error" : ""}`}
+    <div className="post-page">
+      <header className="post-topbar">
+        <button
+          type="button"
+          className="post-back"
+          onClick={leave}
+          disabled={busy || uploading}
+          aria-label="작성을 닫고 장소로 돌아가기"
         >
-          {draftStatus === "saved" ? (
-            <>
-              <CheckCheck size={16} />
-              임시저장됨
-            </>
-          ) : draftStatus === "failed" ? (
-            "브라우저 임시저장을 사용할 수 없어요"
-          ) : (
-            "나만의 장소 이야기"
-          )}
-        </span>
+          <ArrowLeft size={23} />
+          <span>닫기</span>
+        </button>
+        <h1>{existing ? "게시물 수정" : "새 게시물"}</h1>
+        <button
+          type="submit"
+          form="post-form"
+          className="post-publish"
+          disabled={busy || uploading || !hasContent}
+        >
+          {busy
+            ? "저장 중…"
+            : existing
+              ? "완료"
+              : visibility === "private"
+                ? "저장하기"
+                : "공유하기"}
+        </button>
       </header>
-      <div className="review-workspace">
-        <div className="review-intro">
-          <span className="section-kicker">YOUR PLACE, YOUR STORY</span>
-          <h1>
-            {existing
-              ? "이곳의 기억을 다듬어 볼까요?"
-              : "이곳에서의 시간을 남겨보세요."}
-          </h1>
-          <p>좋았던 순간도, 아쉬웠던 점도. 나의 경험을 편하게 적어 주세요.</p>
-        </div>
-        <div className="review-place-context">
-          <img src={detail.place.photo?.url} alt="" />
-          <div>
-            <span>{detail.place.primaryType.name}</span>
-            <h2>{detail.place.name}</h2>
-            <p>
-              <MapPin size={13} />
-              {detail.place.address}
-            </p>
-          </div>
-          <span className="review-context-badge">
-            <PenLine size={15} />
-            {existing ? "리뷰 수정" : "리뷰 작성"}
-          </span>
-        </div>
-        {restored && (
-          <div className="review-restored">
-            <span>
-              <Check size={16} />
-              작성하던 내용을 불러왔어요.
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                update(existing?.rating ?? null, existing?.review ?? "");
-                setRestored(false);
-              }}
-            >
-              기존 리뷰로 되돌리기
-            </button>
-          </div>
+      <input
+        ref={inputRef}
+        className="visually-hidden"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        disabled={busy || uploading}
+        aria-label="게시물에 올릴 사진 선택"
+        onChange={(e) => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+          void addPhotos(files);
+        }}
+      />
+      <div className={`post-workspace ${textOnly ? "post-text-only" : ""}`}>
+        {!textOnly && (
+          <section
+            className={`post-media ${dragging ? "is-dragging" : ""}`}
+            aria-label="게시물 사진"
+            onDragOver={(e) => {
+              e.preventDefault();
+              if (!busy && !uploading) setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              void addPhotos(Array.from(e.dataTransfer.files));
+            }}
+          >
+            {photos.length ? (
+              <>
+                <img
+                  className="post-photo"
+                  src={photos[photoIndex].url}
+                  alt={`게시물 사진 ${photoIndex + 1}`}
+                />
+                <span className="post-photo-count">
+                  {photoIndex + 1} / {photos.length}
+                </span>
+                <button
+                  type="button"
+                  className="post-photo-remove"
+                  disabled={busy || uploading}
+                  aria-label={`사진 ${photoIndex + 1} 삭제`}
+                  onClick={() => {
+                    update({
+                      photos: photos.filter((_, i) => i !== photoIndex),
+                    });
+                    setActivePhoto(Math.max(0, photoIndex - 1));
+                  }}
+                >
+                  <X size={19} />
+                </button>
+                {photos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className="post-photo-prev"
+                      aria-label="이전 사진"
+                      onClick={() =>
+                        setActivePhoto(
+                          (photoIndex - 1 + photos.length) % photos.length,
+                        )
+                      }
+                    >
+                      <ChevronLeft size={21} />
+                    </button>
+                    <button
+                      type="button"
+                      className="post-photo-next"
+                      aria-label="다음 사진"
+                      onClick={() =>
+                        setActivePhoto((photoIndex + 1) % photos.length)
+                      }
+                    >
+                      <ChevronRight size={21} />
+                    </button>
+                  </>
+                )}
+                <div className="post-photo-tray">
+                  {photos.map((photo, index) => (
+                    <button
+                      type="button"
+                      key={photo.id}
+                      aria-label={`사진 ${index + 1} 보기`}
+                      aria-pressed={index === photoIndex}
+                      onClick={() => setActivePhoto(index)}
+                    >
+                      <img src={photo.url} alt="" />
+                    </button>
+                  ))}
+                  {photos.length < 10 && (
+                    <button
+                      type="button"
+                      className="post-photo-add"
+                      aria-label="사진 추가"
+                      disabled={busy || uploading}
+                      onClick={() => inputRef.current?.click()}
+                    >
+                      <Plus size={23} />
+                    </button>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="post-media-empty">
+                <Images size={64} strokeWidth={1} />
+                <h2>사진을 여기에 놓으세요</h2>
+                <p>이 장소에서의 순간을 함께 남겨보세요.</p>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || uploading}
+                  onClick={() => inputRef.current?.click()}
+                >
+                  사진 선택
+                </button>
+                <button
+                  type="button"
+                  className="post-write-only"
+                  disabled={busy || uploading}
+                  onClick={() => {
+                    setTextOnly(true);
+                    captionRef.current?.focus();
+                  }}
+                >
+                  사진 없이 글 쓰기
+                </button>
+              </div>
+            )}
+            {uploading && (
+              <div className="post-uploading" role="status">
+                <Loading text="사진을 불러오는 중" />
+              </div>
+            )}
+          </section>
         )}
         <form
-          id="review-form"
+          id="post-form"
+          className="post-caption-panel"
           onSubmit={(e) => {
             e.preventDefault();
-            submit();
+            void submit();
           }}
         >
-          <section className="review-rating-section">
-            <div className="review-section-heading">
-              <h2>이 장소, 어떠셨나요?</h2>
-              <span>선택</span>
+          <div className="post-author">
+            <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
+            <div>
+              <strong>{profile?.username}</strong>
+              <span>{profile?.nickname}</span>
             </div>
-            <StarRating value={rating} onChange={(v) => update(v, review)} />
-          </section>
-          <section className="review-writing-section">
-            <div className="review-section-heading">
-              <label htmlFor="review-body">
-                기억에 남는 이야기를 들려주세요.
-              </label>
-              <span>{review.length.toLocaleString()} / 2,000</span>
+            <span className="post-author-visibility">
+              <VisibilityIcon size={14} />
+              {visibilityLabel}
+            </span>
+          </div>
+          {restored && (
+            <div className="post-draft-restored">
+              <span>
+                <Check size={14} />
+                작성하던 글을 불러왔어요.
+              </span>
+              <button
+                type="button"
+                disabled={busy || uploading}
+                onClick={() => {
+                  update({
+                    rating: existing?.rating ?? null,
+                    review: existing?.review ?? "",
+                    photos: existing?.photos ?? [],
+                  });
+                  setActivePhoto(0);
+                  setRestored(false);
+                }}
+              >
+                되돌리기
+              </button>
             </div>
-            <div className="review-writing-box">
-              <textarea
-                id="review-body"
-                value={review}
-                onChange={(e) => update(rating, e.target.value)}
-                maxLength={2000}
-                placeholder="공간의 분위기는 어땠나요?\n특히 좋았던 점이나, 다음에 들를 사람에게 알려주고 싶은 이야기를 적어 주세요."
-                aria-describedby="review-writing-hint"
-              />
-              <div className="review-writing-bottom">
-                <span id="review-writing-hint">
-                  짧은 한 줄도 좋아요. 별점과 글은 각각 선택할 수 있어요.
-                </span>
-                <PenLine size={17} />
-              </div>
+          )}
+          <label className="visually-hidden" htmlFor="post-caption">
+            게시물 문구
+          </label>
+          <textarea
+            ref={captionRef}
+            id="post-caption"
+            className="post-caption"
+            value={review}
+            disabled={busy}
+            maxLength={2000}
+            onChange={(e) => update({ review: e.target.value })}
+            placeholder="이곳에서의 이야기를 남겨보세요…"
+            aria-describedby="post-caption-count"
+          />
+          <div className="post-caption-tools">
+            <button
+              type="button"
+              className="post-add-media"
+              disabled={busy || uploading || photos.length >= 10}
+              onClick={() => inputRef.current?.click()}
+              aria-label="사진 추가"
+            >
+              <ImagePlus size={22} />
+              <span>
+                {uploading
+                  ? "사진을 불러오는 중…"
+                  : photos.length
+                    ? `사진 ${photos.length}장`
+                    : "사진 추가"}
+              </span>
+            </button>
+            <span id="post-caption-count">
+              {review.length.toLocaleString()} / 2,000
+            </span>
+          </div>
+          <div className="post-location">
+            <MapPin size={20} strokeWidth={1.6} />
+            <div>
+              <strong>{detail.place.name}</strong>
+              <span>{detail.place.address}</span>
             </div>
-            {existing?.photos.length ? (
-              <div className="review-existing-photos">
-                <p>기존 리뷰의 사진도 함께 보관돼요.</p>
-                <div>
-                  {existing.photos.map((p) => (
-                    <img key={p.id} src={p.url} alt="기존 리뷰에 첨부된 사진" />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </section>
+            <Check size={17} />
+          </div>
+          <fieldset className="post-rating" disabled={busy}>
+            <legend className="visually-hidden">별점</legend>
+            <StarRating
+              value={rating}
+              onChange={(value) => update({ rating: value })}
+            />
+          </fieldset>
           {error && (
-            <p className="field-error" role="alert">
+            <p className="field-error post-error" role="alert">
               {error}
             </p>
           )}
-          <div className="review-visibility-note">
-            <VisibilityIcon size={17} />
-            <span>
-              이 리뷰는 <strong>{visibilityLabel}</strong>로 남겨져요.
-              <small>
-                공개 범위와 개인 메모는 장소 상세에서 설정할 수 있어요.
-              </small>
-            </span>
+          <div className="post-draft-footer" role="status">
+            {draftStatus === "saved" ? (
+              <>
+                <CheckCheck size={14} />
+                <span>임시저장됨</span>
+              </>
+            ) : draftStatus === "failed" ? (
+              <span className="field-error">
+                임시저장을 사용할 수 없어요. 페이지를 닫기 전에 게시물을 저장해
+                주세요.
+              </span>
+            ) : (
+              <span>작성 중인 내용은 자동으로 보관돼요.</span>
+            )}
           </div>
         </form>
       </div>
-      <footer className="review-bottom-bar">
-        <div>
-          <span>
-            <Star size={15} />
-            {rating?.toFixed(1) ?? "별점 없이"}
-            {review.trim()
-              ? ` · ${review.trim().length.toLocaleString()}자 작성`
-              : ""}
-          </span>
-          <div>
-            <button
-              type="button"
-              className="button secondary"
-              disabled={busy}
-              onClick={leave}
-            >
-              나중에 쓰기
-            </button>
-            <button
-              type="submit"
-              form="review-form"
-              className="button"
-              disabled={busy || !hasContent}
-            >
-              {busy
-                ? "저장 중…"
-                : existing
-                  ? "리뷰 수정 완료"
-                  : "리뷰 저장하기"}
-            </button>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }

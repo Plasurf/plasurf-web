@@ -97,4 +97,9 @@ export const api = {
   map: (body: Schema["MapQuery"]) =>
     request<Schema["PlaceSearchPage"]>("POST", "/map/places/query", body),
   options: () => request<Schema["PlaceOptions"]>("GET", "/place-options"),
+  uploadMedia: (file: File) => {
+    const body = new FormData();
+    body.set("file", file);
+    return request<Schema["UploadedMedia"]>("POST", "/media", body);
+  },
 };

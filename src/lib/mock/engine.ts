@@ -49,6 +49,7 @@ type Account = {
 };
 type Database = {
   version: 1;
+  media: Record<string, { profileId: string; url: string }>;
   accounts: Record<string, Account>;
   session: Session;
   identity: string;
@@ -65,6 +66,7 @@ const memberSession = (id: string, profileId: string): Session => ({
 });
 const initial = (): Database => ({
   version: 1,
+  media: {},
   accounts: {
     demo: {
       email: "surfer@example.com",
@@ -91,6 +93,7 @@ export class MockEngine {
     } catch {
       this.db = initial();
     }
+    this.db.media ??= {};
     this.persist();
   }
   private persist() {
@@ -172,6 +175,60 @@ export class MockEngine {
     rawPath: string,
     body?: unknown,
   ): Promise<T> {
+    if (method === "POST" && rawPath === "/api/v1/media") {
+      const account = this.account();
+      const file = body instanceof FormData ? body.get("file") : null;
+      if (!(file instanceof Blob) || !file.size)
+        throw new ApiError("IMAGE_INVALID", "사진 파일을 확인해 주세요.", 422);
+      if (
+        !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
+          file.type,
+        )
+      )
+        throw new ApiError(
+          "IMAGE_TYPE_UNSUPPORTED",
+          "지원하지 않는 사진 형식이에요.",
+          415,
+        );
+      if (file.size > 10 * 1024 * 1024)
+        throw new ApiError(
+          "IMAGE_TOO_LARGE",
+          "사진은 한 장당 10MB 이하로 선택해 주세요.",
+          413,
+        );
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const signature = Array.from(bytes.slice(0, 12));
+      const valid =
+        file.type === "image/jpeg"
+          ? signature[0] === 0xff &&
+            signature[1] === 0xd8 &&
+            signature[2] === 0xff
+          : file.type === "image/png"
+            ? signature.slice(0, 8).join() === "137,80,78,71,13,10,26,10"
+            : file.type === "image/gif"
+              ? String.fromCharCode(...signature.slice(0, 6)).match(
+                  /^GIF8[79]a$/,
+                )
+              : String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
+                String.fromCharCode(...signature.slice(8, 12)) === "WEBP";
+      if (!valid)
+        throw new ApiError("IMAGE_INVALID", "사진 파일을 읽지 못했어요.", 422);
+      let binary = "";
+      for (let i = 0; i < bytes.length; i += 8192)
+        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      const id = `media-${crypto.randomUUID()}`;
+      this.db.media[id] = {
+        profileId: account.profile.id,
+        url: `data:${file.type};base64,${btoa(binary)}`,
+      };
+      try {
+        this.persist();
+      } catch (error) {
+        delete this.db.media[id];
+        throw error;
+      }
+      return { id } as T;
+    }
     const result = this.handle(
       method,
       rawPath,
@@ -483,13 +540,40 @@ export class MockEngine {
         else if (patch.representativeRecord) {
           const old = current.representativeRecord;
           const rep = patch.representativeRecord;
+          if (
+            rep.photoIds &&
+            (rep.photoIds.length > 10 ||
+              new Set(rep.photoIds).size !== rep.photoIds.length)
+          )
+            throw new ApiError(
+              "VALIDATION_FAILED",
+              "사진은 중복 없이 최대 10장까지 첨부할 수 있어요.",
+              422,
+            );
+          const photos =
+            rep.photoIds === undefined
+              ? (old?.photos ?? [])
+              : rep.photoIds.map((photoId) => {
+                  const media = this.db.media[photoId];
+                  if (media?.profileId === account.profile.id)
+                    return { id: photoId, url: media.url };
+                  const attached = Object.values(account.records)
+                    .flatMap((r) => r.representativeRecord?.photos ?? [])
+                    .find((photo) => photo.id === photoId);
+                  if (attached) return attached;
+                  throw new ApiError(
+                    "MEDIA_NOT_AVAILABLE",
+                    "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.",
+                    422,
+                  );
+                });
           const value = {
             id: old?.id ?? `own-${id}`,
             rating:
               rep.rating === undefined ? (old?.rating ?? null) : rep.rating,
             review:
               rep.review === undefined ? (old?.review ?? null) : rep.review,
-            photos: rep.photoIds?.length === 0 ? [] : (old?.photos ?? []),
+            photos,
             updatedAt: new Date().toISOString(),
             restricted: false,
           };
@@ -502,8 +586,15 @@ export class MockEngine {
           (next.saved || next.representativeRecord)
         )
           next.visibility = "public";
+        const previous = account.records[id];
         account.records[id] = next;
-        this.persist();
+        try {
+          this.persist();
+        } catch (error) {
+          if (previous) account.records[id] = previous;
+          else delete account.records[id];
+          throw error;
+        }
         return next;
       }
     }

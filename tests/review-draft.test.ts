@@ -73,3 +73,42 @@ test("invalid or damaged draft data is not restored into the editor", () => {
   );
   assert.equal(readReviewDraft(store, "a", "p1"), null);
 });
+
+test("post drafts restore photo selection and preserve an explicitly cleared photo list", () => {
+  const store = storage();
+  const photos = [
+    { id: "photo-a", url: "/images/cafe-1.jpg" },
+    { id: "photo-b", url: "/images/books.jpg" },
+  ];
+  saveReviewDraft(store, "a", "p1", {
+    rating: null,
+    review: "사진과 함께",
+    photos,
+  });
+  assert.deepEqual(readReviewDraft(store, "a", "p1")?.photos, photos);
+  saveReviewDraft(store, "a", "p1", {
+    rating: null,
+    review: "사진을 모두 뺀 글",
+    photos: [],
+  });
+  assert.deepEqual(readReviewDraft(store, "a", "p1")?.photos, []);
+  for (const invalid of [
+    [{ id: "unsafe", url: "javascript:alert(1)" }],
+    [photos[0], photos[0]],
+    Array.from({ length: 11 }, (_, i) => ({
+      id: `photo-${i}`,
+      url: "/images/books.jpg",
+    })),
+  ]) {
+    store.setItem(
+      "plasurf.review-draft.v1:a:p1",
+      JSON.stringify({
+        rating: null,
+        review: "text",
+        photos: invalid,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+    assert.equal(readReviewDraft(store, "a", "p1"), null);
+  }
+});

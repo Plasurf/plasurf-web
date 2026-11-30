@@ -28,6 +28,150 @@ function setup() {
 }
 const savedPath = "/api/v1/me/place-records/p1";
 
+function photoUpload() {
+  const form = new FormData();
+  const bytes = Uint8Array.from(
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  );
+  form.set("file", new Blob([bytes], { type: "image/png" }), "photo.png");
+  return form;
+}
+
+test("photo-only posts retain image order after reload and can remove individual photos", async () => {
+  const { engine, storage } = setup();
+  const first = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  const second = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  await engine.request("PATCH", savedPath, {
+    memo: "나만의 메모",
+    visitStatus: "visited",
+    visibility: "private",
+  });
+  const post = await engine.request<PlaceRecord>("PATCH", savedPath, {
+    representativeRecord: {
+      rating: null,
+      review: null,
+      photoIds: [second.id, first.id],
+    },
+  });
+  assert.deepEqual(
+    post.representativeRecord?.photos.map((p) => p.id),
+    [second.id, first.id],
+  );
+  assert.ok(
+    post.representativeRecord?.photos.every((p) =>
+      p.url.startsWith("data:image/png;base64,"),
+    ),
+  );
+  const reloaded = new MockEngine(storage);
+  const edited = await reloaded.request<PlaceRecord>("PATCH", savedPath, {
+    representativeRecord: { review: "사진에 남긴 한 줄", photoIds: [first.id] },
+  });
+  assert.deepEqual(
+    edited.representativeRecord?.photos.map((p) => p.id),
+    [first.id],
+  );
+  assert.equal(edited.memo, "나만의 메모");
+  assert.equal(edited.visitStatus, "visited");
+  assert.equal(edited.visibility, "private");
+  const cleared = await reloaded.request<PlaceRecord>("PATCH", savedPath, {
+    representativeRecord: { photoIds: [] },
+  });
+  assert.deepEqual(cleared.representativeRecord?.photos, []);
+  assert.equal(cleared.representativeRecord?.review, "사진에 남긴 한 줄");
+});
+
+test("photo attachments reject unknown, duplicate and another account's media", async () => {
+  const { engine, storage } = setup();
+  const uploaded = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  await assert.rejects(
+    engine.request("PATCH", savedPath, {
+      representativeRecord: { photoIds: [uploaded.id, uploaded.id] },
+    }),
+    { code: "VALIDATION_FAILED" },
+  );
+  await assert.rejects(
+    engine.request("PATCH", savedPath, {
+      representativeRecord: { photoIds: ["missing"] },
+    }),
+    { code: "MEDIA_NOT_AVAILABLE" },
+  );
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  snapshot.accounts.other = {
+    email: "other@example.com",
+    profile: { ...snapshot.accounts.demo.profile, id: "other-profile" },
+    records: {},
+  };
+  snapshot.session.accountId = "other";
+  snapshot.session.profileId = "other-profile";
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const other = new MockEngine(storage);
+  await assert.rejects(
+    other.request("PATCH", savedPath, {
+      representativeRecord: { photoIds: [uploaded.id] },
+    }),
+    { code: "MEDIA_NOT_AVAILABLE" },
+  );
+});
+
+test("mock media upload validates file type, size and image signature", async () => {
+  const { engine } = setup();
+  await assert.rejects(
+    engine.request("POST", "/api/v1/media", new FormData()),
+    { code: "IMAGE_INVALID" },
+  );
+  for (const [file, code] of [
+    [new Blob(["text"], { type: "text/plain" }), "IMAGE_TYPE_UNSUPPORTED"],
+    [new Blob(["broken image"], { type: "image/png" }), "IMAGE_INVALID"],
+    [
+      new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: "image/png" }),
+      "IMAGE_TOO_LARGE",
+    ],
+  ] as const) {
+    const form = new FormData();
+    form.set("file", file, "photo");
+    await assert.rejects(engine.request("POST", "/api/v1/media", form), {
+      code,
+    });
+  }
+});
+
+test("a storage failure leaves the original post intact for retry", async () => {
+  const { storage } = setup();
+  let rejectWrites = false;
+  const engine = new MockEngine({
+    ...storage,
+    setItem: (key, value) => {
+      if (rejectWrites) throw new Error("quota");
+      storage.setItem(key, value);
+    },
+  });
+  const before = await engine.request<PlaceDetail>("GET", "/api/v1/places/p3");
+  rejectWrites = true;
+  await assert.rejects(
+    engine.request("PATCH", "/api/v1/me/place-records/p3", {
+      representativeRecord: { review: "저장에 실패할 글" },
+    }),
+    { code: "STORAGE_UNAVAILABLE" },
+  );
+  const after = await engine.request<PlaceDetail>("GET", "/api/v1/places/p3");
+  assert.deepEqual(after.myRecord, before.myRecord);
+});
+
 test("review text updates preserve previously attached photos", async () => {
   const { storage } = setup();
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
