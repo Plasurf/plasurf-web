@@ -28,6 +28,54 @@ function setup() {
 }
 const savedPath = "/api/v1/me/place-records/p1";
 
+test("review text updates preserve previously attached photos", async () => {
+  const { storage } = setup();
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  const photos = [{ id: "old-photo", url: "/images/books.jpg" }];
+  snapshot.accounts.demo.records.p3.representativeRecord.photos = photos;
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const engine = new MockEngine(storage);
+  const updated = await engine.request<PlaceRecord>(
+    "PATCH",
+    "/api/v1/me/place-records/p3",
+    { representativeRecord: { rating: 5, review: "다시 들러도 좋았어요." } },
+  );
+  assert.deepEqual(updated.representativeRecord?.photos, photos);
+});
+
+test("writing and editing a review leaves place shortcuts unchanged", async () => {
+  const { engine } = setup();
+  await engine.request("PATCH", savedPath, {
+    saved: true,
+    memo: "오후 창가",
+    visitStatus: "wantToGo",
+    savedPlaceIconCode: "coffee",
+    visibility: "private",
+  });
+  await engine.request("PATCH", savedPath, {
+    representativeRecord: {
+      rating: 4.5,
+      review: "커피가 좋았어요.\n창가에서 읽는 책도.",
+    },
+  });
+  const edited = await engine.request<PlaceRecord>("PATCH", savedPath, {
+    representativeRecord: {
+      rating: null,
+      review: "글만 남기는 리뷰로 수정했어요.",
+    },
+  });
+  assert.equal(edited.representativeRecord?.rating, null);
+  assert.equal(
+    edited.representativeRecord?.review,
+    "글만 남기는 리뷰로 수정했어요.",
+  );
+  assert.equal(edited.saved, true);
+  assert.equal(edited.memo, "오후 창가");
+  assert.equal(edited.visitStatus, "wantToGo");
+  assert.equal(edited.savedPlaceIconCode, "coffee");
+  assert.equal(edited.visibility, "private");
+});
+
 test("saving twice stays unique across logout, re-login and a new browser engine", async () => {
   const { engine, storage } = setup();
   await engine.request("PATCH", savedPath, { saved: true });

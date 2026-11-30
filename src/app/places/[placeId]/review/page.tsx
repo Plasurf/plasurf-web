@@ -1,0 +1,11 @@
+import type { Metadata } from "next";
+import { ReviewEditor } from "@/components/review-editor";
+export const metadata: Metadata = { title: "장소 리뷰 작성" };
+export default async function ReviewPage({
+  params,
+}: {
+  params: Promise<{ placeId: string }>;
+}) {
+  const { placeId } = await params;
+  return <ReviewEditor key={placeId} id={placeId} />;
+}

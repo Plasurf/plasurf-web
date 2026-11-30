@@ -57,10 +57,10 @@ export default function ProfilePage() {
     { key: "private", name: "나만 보기", image: "books.jpg" },
   ];
   return (
-    <div className="ig-profile">
-      <header className="ig-profile-header">
+    <div className="taste-profile">
+      <header className="taste-profile-header">
         <button
-          className="ig-profile-avatar"
+          className="taste-profile-avatar"
           aria-label="프로필 수정"
           onClick={openEdit}
         >
@@ -70,8 +70,8 @@ export default function ProfilePage() {
             large
           />
         </button>
-        <div className="ig-profile-details">
-          <div className="ig-profile-top">
+        <div className="taste-profile-details">
+          <div className="taste-profile-top">
             <h1>{profile.username}</h1>
             <button className="button secondary" onClick={openEdit}>
               프로필 편집
@@ -87,7 +87,7 @@ export default function ProfilePage() {
               <Settings2 size={24} />
             </button>
           </div>
-          <div className="ig-profile-statline">
+          <div className="taste-profile-statline">
             <button
               onClick={() => {
                 setView("saved");
@@ -103,7 +103,7 @@ export default function ProfilePage() {
               팔로잉 <b>{profile.followingCount}</b>
             </span>
           </div>
-          <div className="ig-profile-description">
+          <div className="taste-profile-description">
             <strong>{profile.nickname || profile.username}</strong>
             <p>{profile.bio || "내가 좋아하는 장소를 모으는 중."}</p>
             <span>
@@ -119,7 +119,7 @@ export default function ProfilePage() {
           </div>
         </div>
       </header>
-      <div className="ig-profile-highlights" aria-label="내 장소 모아보기">
+      <div className="taste-profile-highlights" aria-label="내 장소 모아보기">
         {highlights.map((h) => (
           <button
             key={h.key}
@@ -137,7 +137,7 @@ export default function ProfilePage() {
         ))}
       </div>
       <div
-        className="ig-profile-grid-tabs"
+        className="taste-profile-grid-tabs"
         role="tablist"
         aria-label="프로필 장소 목록"
       >
@@ -167,7 +167,7 @@ export default function ProfilePage() {
         </Link>
       </div>
       {selected.length ? (
-        <div className="place-grid ig-gallery">
+        <div className="place-grid gallery-grid">
           {selected.map((p) => (
             <PlaceCard key={p.id} place={p} />
           ))}

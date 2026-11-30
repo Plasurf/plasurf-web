@@ -59,15 +59,15 @@ export function ExploreScreen() {
     (p) => category === "all" || p.primaryType.code === category,
   );
   return (
-    <div className="ig-explore">
-      <div className="ig-page-title">
+    <div className="explore-page">
+      <div className="explore-heading">
         <h1>{query ? `‘${query}’ 검색 결과` : "탐색"}</h1>
         <Link href="/map" className="text-link">
           지도에서 보기
         </Link>
       </div>
       <form
-        className="ig-explore-search"
+        className="search-input"
         onSubmit={(e) => {
           e.preventDefault();
           router.push(
@@ -98,7 +98,7 @@ export function ExploreScreen() {
           </button>
         )}
       </form>
-      <div className="ig-explore-categories">
+      <div className="explore-categories">
         <button
           onClick={() => setCategory("all")}
           className={category === "all" ? "active" : ""}
@@ -131,7 +131,7 @@ export function ExploreScreen() {
           }
         />
       ) : shown.length ? (
-        <div className="place-grid ig-gallery ig-explore-grid">
+        <div className="place-grid gallery-grid explore-grid">
           {shown.map((p) => (
             <PlaceCard key={p.id} place={p} />
           ))}

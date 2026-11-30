@@ -19,10 +19,10 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
   const saved = places.filter((p) => records[p.id]?.saved);
   const shown = results ?? (saved.length ? saved : places);
   return (
-    <Modal title="새로운 장소 기록" onClose={onClose}>
-      <p className="muted">어떤 장소의 이야기를 남기고 싶나요?</p>
+    <Modal title="어느 장소의 리뷰를 쓸까요?" onClose={onClose}>
+      <p className="muted">장소를 고르면 리뷰 작성 페이지로 이동해요.</p>
       <form
-        className="ig-explore-search"
+        className="search-input"
         onSubmit={async (e) => {
           e.preventDefault();
           setError("");
@@ -42,7 +42,7 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
       >
         <Search size={18} />
         <input
-          aria-label="기록할 장소 이름 검색"
+          aria-label="리뷰를 남길 장소 이름 검색"
           placeholder="장소 이름으로 검색"
           value={query}
           maxLength={200}
@@ -52,12 +52,12 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
           검색
         </button>
       </form>
-      <p className="ig-picker-caption">
+      <p className="picker-caption">
         {results
           ? "검색 결과"
           : saved.length
             ? "내가 저장한 장소"
-            : "기록할 장소를 선택하세요"}
+            : "리뷰를 남길 장소를 선택하세요"}
       </p>
       {busy ? (
         <Loading />
@@ -71,14 +71,14 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
           description="다른 이름으로 검색해 보세요."
         />
       ) : (
-        <div className="ig-picker-list">
+        <div className="picker-list">
           {shown.map((p) => (
             <button
               key={p.id}
               className="mini-place-row"
               onClick={() => {
                 onClose();
-                router.push(`/places/${p.id}?tab=my&write=1`);
+                router.push(`/places/${p.id}/review`);
               }}
             >
               <img src={p.photo?.url} alt="" />
