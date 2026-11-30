@@ -42,6 +42,8 @@ pnpm -C ../plasurf-web-original dev --port 3001
 
 발견 화면과 탐색에서는 사진과 이름으로 장소를 고른다. **리뷰 쓰기**에서 장소를 고르면 `/places/{placeId}/review`의 **새 게시물** 화면으로 이동한다. 사진 선택·드래그 앤드롭과 여러 장 미리보기를 지원하고, 옆에서 문구를 적는다. 사진 없이 글만 쓸 수도 있다. 별점은 작은 별 다섯 개에서 바로 고르고 상단 **공유하기·완료**로 저장한다. 사진·문구·별점은 프로필과 장소별로 임시저장한다. 장소 상세에서는 저장 버튼, 방문 표시, 현재 아이콘, 메모 편집 도구와 공개 범위를 각 위치에서 눌러 관리한다. 내 리뷰는 페이지의 짧은 요약을 누르면 전체가 팝업으로 열린다. 신규 리뷰 쓰기는 내 리뷰가 없을 때 상단 한 곳에서 제공한다.
 
+내 장소는 별도 메뉴 없이 프로필에서 확인한다. **저장한 장소**는 북마크한 곳, **내 기록**은 리뷰·메모·방문 표시가 있는 곳이다. 프로필 안에서 이름 검색, 방문·공개 범위 필터와 사진·지도 보기를 제공한다. 이전 `/saved` 주소는 프로필의 해당 탭으로 이동한다.
+
 ## 실행
 
 Node.js 20.9 이상과 pnpm 10.33.0을 사용한다. `packageManager`로 pnpm 버전을 고정하며 의존성은 `pnpm-lock.yaml`로 관리한다.
@@ -58,17 +60,17 @@ pnpm dev
 
 첫 접속은 예시 장소 4개를 저장한 데모 계정으로 시작한다.
 
-| 화면                  | 경로                               | 연결한 API 계약                                                       |
-| --------------------- | ---------------------------------- | --------------------------------------------------------------------- |
-| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후` | 로컬 큐레이션, `GET /api/v1/places?query=…`                           |
-| 리뷰 작성             | `/places/p1/review`                | `GET /places/{id}`, `PATCH /me/place-records/{id}`                    |
-| 장소 상세             | `/places/p1`                       | `GET /places/{id}`, `PATCH /me/place-records/{id}`                    |
-| 내 장소 / 기록        | `/saved`, `/saved?view=recorded`   | `GET /me/place-records?view=saved\|recorded`                          |
-| 지도                  | `/map`, `/map?q=오후`              | 동일 목록의 좌표 재사용, 지인 장소는 `POST /map/places/query`         |
-| 지인의 발견           | `/feed`                            | `GET /feed`, 장소별 `following-records`, `saved-by-following`         |
-| 내 프로필             | `/profile`                         | `GET/PATCH /me/profile`                                               |
-| 로그인 결과           | `/login`, `/auth/result`           | `POST /auth/kakao/start`, `GET /auth/session`, `DELETE /auth/session` |
-| 가입                  | `/signup`                          | `GET/POST /signup`, 이메일 코드 발급·검증                             |
+| 화면                  | 경로                                            | 연결한 API 계약                                                       |
+| --------------------- | ----------------------------------------------- | --------------------------------------------------------------------- |
+| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후`              | 로컬 큐레이션, `GET /api/v1/places?query=…`                           |
+| 리뷰 작성             | `/places/p1/review`                             | `GET /places/{id}`, `PATCH /me/place-records/{id}`                    |
+| 장소 상세             | `/places/p1`                                    | `GET /places/{id}`, `PATCH /me/place-records/{id}`                    |
+| 프로필 장소 / 기록    | `/profile?view=saved`, `/profile?view=recorded` | `GET /me/place-records?view=saved\|recorded`                          |
+| 지도                  | `/map`, `/map?q=오후`                           | 동일 목록의 좌표 재사용, 지인 장소는 `POST /map/places/query`         |
+| 지인의 발견           | `/feed`                                         | `GET /feed`, 장소별 `following-records`, `saved-by-following`         |
+| 내 프로필             | `/profile`                                      | `GET/PATCH /me/profile`                                               |
+| 로그인 결과           | `/login`, `/auth/result`                        | `POST /auth/kakao/start`, `GET /auth/session`, `DELETE /auth/session` |
+| 가입                  | `/signup`                                       | `GET/POST /signup`, 이메일 코드 발급·검증                             |
 
 표의 API 경로에는 공통으로 `/api/v1` 접두사가 붙는다. 추천 장소는 화면 예시용 로컬 큐레이션이며, API 계약에 없는 추천 조회 엔드포인트를 만들지 않았다.
 
@@ -78,9 +80,9 @@ pnpm dev
 2. **신규 가입 체험** → **카카오로 가입 시작하기**로 들어간다.
 3. 예시 이메일을 입력하고 인증 코드 `123456`으로 확인한다. 실제 메일은 보내지 않는다.
 4. 사용자명, 선택 닉네임과 필수 동의 항목을 입력해 가입한다. 가입 후에는 비어 있는 내 장소 목록으로 시작한다.
-5. `오후`를 검색해 **오후의 여백** 상세로 들어가 **내 장소에 저장**을 누른다.
+5. `오후`를 검색해 **오후의 여백** 상세로 들어가 북마크 아이콘을 누른다.
 6. **내 프로필 → 로그아웃** 후 **카카오로 계속하기**로 같은 계정에 다시 로그인한다.
-7. **내 장소**에서 저장한 장소가 한 번만 표시되는지 확인한다. 페이지를 새로고침해도 유지된다.
+7. **프로필 → 저장한 장소**에서 저장한 장소가 한 번만 표시되는지 확인한다. 페이지를 새로고침해도 유지된다.
 
 가입·로그인 외에 메모, 방문 상태, 공개 범위, 저장 아이콘과 대표 기록 작성·수정을 체험할 수 있다. 저장을 해제하면 확인 창을 거치며, 아이콘은 해제되고 메모·방문 상태·대표 기록은 유지된다. 별점은 1~5점, 0.5점 단위다.
 

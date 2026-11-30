@@ -906,3 +906,95 @@ select:focus-visible {
   color: #737373;
   font-size: 0.75rem;
 }
+
+/* Saved places and personal records share one collection inside the profile. */
+.ig-profile-grid-tabs {
+  gap: 36px;
+}
+.ig-profile-grid-tabs > button {
+  font-size: 0.875rem;
+  gap: 8px;
+}
+.profile-tab-count {
+  font-size: 0.75rem;
+  color: #737373;
+  font-weight: 400;
+}
+.profile-collection-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 0;
+}
+.profile-result-count {
+  margin-right: auto;
+  font-size: 0.8125rem;
+  color: #737373;
+}
+.profile-place-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  width: 180px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #737373;
+}
+.profile-place-search input {
+  border: 0;
+  padding: 0;
+  outline: 0;
+  background: none;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.875rem;
+  color: #262626;
+}
+.profile-place-search:focus-within {
+  border-color: #737373;
+}
+.profile-view-switch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.profile-view-switch > button {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  color: #737373;
+  border-radius: 6px;
+}
+.profile-view-switch > button[aria-pressed="true"] {
+  color: #101010;
+  background: #f3f3f3;
+}
+.profile-places-map {
+  height: 470px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.profile-places-map > .map-canvas {
+  height: 100%;
+}
+@media (max-width: 600px) {
+  .profile-collection-tools {
+    gap: 10px;
+    padding: 15px 0;
+  }
+  .profile-result-count {
+    width: 100%;
+  }
+  .profile-place-search {
+    width: auto;
+    flex: 1;
+  }
+  .profile-places-map {
+    height: 420px;
+  }
+}

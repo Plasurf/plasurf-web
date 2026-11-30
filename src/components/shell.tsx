@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bookmark,
   Compass,
   Bell,
   Home,
@@ -29,7 +28,6 @@ const navigation = [
   { href: "/", label: "홈", icon: Home },
   { href: "/explore", label: "장소 탐색", icon: Compass },
   { href: "/map", label: "장소 지도", icon: Map },
-  { href: "/saved", label: "저장됨", icon: Bookmark },
 ];
 const flows = [
   {
@@ -39,9 +37,9 @@ const flows = [
     api: "GET /places → GET /places/{id} → PATCH /me/place-records/{id}",
   },
   {
-    label: "내 장소 다시 찾기",
-    copy: "저장 목록 · 방문 상태 · 내 기록",
-    href: "/saved",
+    label: "프로필에서 내 장소 다시 찾기",
+    copy: "저장 목록 · 내 기록 · 검색 · 지도",
+    href: "/profile?view=saved",
     api: "GET /me/place-records?view=saved | recorded",
   },
   {
@@ -208,19 +206,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>리뷰 쓰기</span>
           </button>
           <Link
-            href="/saved"
-            className={`nav-item ${path === "/saved" ? "active" : ""}`}
-            aria-current={path === "/saved" ? "page" : undefined}
-            aria-label="내 장소"
-          >
-            <Bookmark
-              size={26}
-              strokeWidth={1.7}
-              fill={path === "/saved" ? "currentColor" : "none"}
-            />
-            <span>내 장소</span>
-          </Link>
-          <Link
             href="/profile"
             className={`nav-item ${path === "/profile" ? "active" : ""}`}
             aria-current={path === "/profile" ? "page" : undefined}
@@ -304,16 +289,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button aria-label="리뷰 쓰기" onClick={() => setCreating(true)}>
           <PenLine size={26} />
         </button>
-        <Link
-          href="/saved"
-          aria-label="저장됨"
-          className={path === "/saved" ? "active" : ""}
-        >
-          <Bookmark
-            size={25}
-            fill={path === "/saved" ? "currentColor" : "none"}
-          />
-        </Link>
         <Link
           href="/profile"
           aria-label="프로필"

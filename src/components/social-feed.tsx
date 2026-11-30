@@ -76,7 +76,7 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
             <span className="ig-story-ring">
               <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
             </span>
-            <span>내 장소</span>
+            <span>내 프로필</span>
           </Link>
           {places.map((p, i) => (
             <button className="ig-story" key={p.id} onClick={() => setStory(i)}>
