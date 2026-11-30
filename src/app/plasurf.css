@@ -722,19 +722,6 @@ body:has(.review-fullscreen) .toast {
 .ig-post-actions > .save-button.is-saved {
   color: var(--accent);
 }
-.ig-write-review {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: fit-content;
-  margin: 12px 0;
-  color: var(--accent);
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-.ig-memo-form {
-  border-color: var(--line);
-}
 .ig-explore-search {
   background: #f6f6f6;
 }
@@ -817,13 +804,8 @@ textarea:focus-visible,
 select:focus-visible {
   outline-color: #737373;
 }
-.ig-post-tags,
-.ig-memo-form > button,
 .ig-person em {
   color: var(--accent);
-}
-.ig-memo-form > button:disabled {
-  color: var(--muted);
 }
 .place-tabs > button.active,
 .review-score,
@@ -848,4 +830,79 @@ select:focus-visible {
 }
 .marker-bookmark {
   color: var(--accent);
+}
+
+/* Author and date form one block; the place link is vertically centered beside it. */
+.ig-post-header {
+  gap: 12px;
+}
+.ig-post-author {
+  flex: 1;
+  min-width: 0;
+}
+.ig-post-author > span:last-child {
+  flex: 1;
+  gap: 2px;
+}
+.ig-post-author strong {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ig-post-author .ig-post-date {
+  display: block;
+  align-self: auto;
+  padding: 0;
+  margin: 0;
+}
+.ig-post-place {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 45%;
+  padding: 7px 0;
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: #262626;
+}
+.ig-post-place > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ig-post-place:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ig-post-review {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  padding-bottom: 2px;
+}
+.ig-post-review .ig-caption-copy {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ig-post-review .ig-caption-copy > .ig-more-text {
+  font-weight: 400;
+  color: #737373;
+  margin: 0;
+  padding: 0 0 0 5px;
+}
+.ig-post-rating {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-top: 4px;
+  color: #737373;
+  font-size: 0.75rem;
 }

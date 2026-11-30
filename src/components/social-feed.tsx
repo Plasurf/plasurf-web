@@ -6,12 +6,9 @@ import {
   Bookmark,
   CheckCircle2,
   Flag,
-  PenLine,
   MapPin,
-  MessageCircle,
   MoreHorizontal,
   Send,
-  Smile,
   Star,
 } from "lucide-react";
 import { api } from "@/lib/api/client";
@@ -243,7 +240,6 @@ function SocialPost({
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState(false);
   const [share, setShare] = useState(false);
-  const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
   const { place, record } = entry;
   const myRecord = records[place.id];
@@ -289,10 +285,20 @@ function SocialPost({
           </span>
           <span>
             <strong>{record.author.username}</strong>
-            <small>{place.name} · 서울, 성수</small>
+            <time className="ig-post-date" dateTime={record.updatedAt}>
+              {dateLabel(record.updatedAt)}
+            </time>
           </span>
         </button>
-        <span className="ig-post-date">{dateLabel(record.updatedAt)}</span>
+        <Link
+          className="ig-post-place"
+          href={`/places/${place.id}`}
+          aria-label={`${place.name} 장소 정보 보기`}
+          title={place.name}
+        >
+          <MapPin size={15} />
+          <span>{place.name}</span>
+        </Link>
         <button
           className="icon-button"
           aria-label={`${place.name} 게시물 메뉴`}
@@ -303,10 +309,6 @@ function SocialPost({
       </header>
       <Link href={`/places/${place.id}`} className="ig-post-photo">
         <img src={place.photo?.url} alt={`${place.name} 공간 예시`} />
-        <span className="ig-photo-location">
-          <MapPin size={13} />
-          {place.name}
-        </span>
       </Link>
       <div className="ig-post-actions">
         <button
@@ -325,111 +327,46 @@ function SocialPost({
             strokeWidth={1.8}
           />
         </button>
-        <Link
-          href={`/places/${place.id}?tab=following`}
-          aria-label="지인의 장소 기록 보기"
-        >
-          <MessageCircle size={25} strokeWidth={1.8} />
-        </Link>
         <button aria-label="장소 공유" onClick={() => setShare(true)}>
           <Send size={25} strokeWidth={1.8} />
         </button>
         <SaveButton id={place.id} className="ig-save" />
       </div>
-      <div className="ig-post-caption">
-        <p className="ig-saved-by">
-          <span className="ig-tiny-avatars">
-            <Avatar name="지윤" photo={friends[0].photo} />
-            <Avatar name="민수" photo={friends[1].photo} />
-          </span>
-          <span>
-            <b>{place.savedMemberCount + (myRecord?.saved ? 1 : 0)}명</b>이 이
-            장소를 저장했어요
-          </span>
-        </p>
-        <p className="ig-caption-copy">
-          <button onClick={onAuthor}>{record.author.username}</button>{" "}
-          {expanded || review.length < 95 ? review : `${review.slice(0, 95)}…`}
-          {!expanded && review.length >= 95 && (
-            <button className="ig-more-text" onClick={() => setExpanded(true)}>
-              더 보기
-            </button>
-          )}
-        </p>
-        <div className="ig-post-tags">
-          <Link href={`/explore?type=${place.primaryType.code}`}>
-            #{place.primaryType.name}
-          </Link>
-          <Link href="/explore">#성수동</Link>
-          <Link href={`/places/${place.id}`}>
-            #{place.name.replaceAll(" ", "")}
-          </Link>
-          {record.rating != null && (
-            <span>
-              <Star size={12} />
-              {record.rating.toFixed(1)}
-            </span>
-          )}
+      {(review || record.rating !== null) && (
+        <div className="ig-post-caption">
+          <div className="ig-post-review">
+            {review && (
+              <p className="ig-caption-copy">
+                {expanded || review.length < 95
+                  ? review
+                  : `${review.slice(0, 95)}…`}
+                {!expanded && review.length >= 95 && (
+                  <button
+                    className="ig-more-text"
+                    onClick={() => setExpanded(true)}
+                  >
+                    더 보기
+                  </button>
+                )}
+              </p>
+            )}
+            {record.rating !== null && (
+              <span
+                className="ig-post-rating"
+                aria-label={`별점 ${record.rating.toFixed(1)}점`}
+              >
+                <Star size={13} fill="currentColor" />
+                {record.rating.toFixed(1)}
+              </span>
+            )}
+          </div>
         </div>
-        <Link
-          className="ig-view-record"
-          href={`/places/${place.id}?tab=following`}
-        >
-          이 장소의 지인 기록 보기
-        </Link>
-        <Link className="ig-write-review" href={`/places/${place.id}/review`}>
-          <PenLine size={14} />
-          {myRecord?.representativeRecord ? "내 리뷰 수정" : "나도 리뷰 남기기"}
-        </Link>
-        {myRecord?.memo && (
-          <p className="ig-own-memo">
-            <span>나의 메모</span> {myRecord.memo}
-          </p>
-        )}
-        <form
-          className="ig-memo-form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!memo.trim()) return;
-            setBusy(true);
-            try {
-              await patchRecord(place.id, { memo: memo.trim() });
-              setMemo("");
-              notify("나만 보는 메모를 남겼어요.");
-            } catch (e) {
-              notify((e as Error).message, true);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <input
-            aria-label={`${place.name} 개인 메모`}
-            value={memo}
-            maxLength={500}
-            onChange={(e) => setMemo(e.target.value)}
-            placeholder="나만 보는 메모 남기기…"
-          />
-          <button
-            type="submit"
-            aria-label="개인 메모 저장"
-            disabled={busy || !memo.trim()}
-          >
-            {memo.trim() ? "저장" : <Smile size={14} />}
-          </button>
-        </form>
-      </div>
+      )}
       {menu && (
         <Modal title="게시물 메뉴" onClose={() => setMenu(false)}>
           <div className="ig-action-list">
             <Link href={`/places/${place.id}`} onClick={() => setMenu(false)}>
               장소 정보 보기
-            </Link>
-            <Link
-              href={`/places/${place.id}/review`}
-              onClick={() => setMenu(false)}
-            >
-              나도 리뷰 남기기
             </Link>
             <button onClick={copy}>장소 링크 복사</button>
             <button onClick={() => setMenu(false)}>취소</button>
