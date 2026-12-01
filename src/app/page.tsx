@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Discover } from "@/components/discover";
+import { Discover } from "@/features/explore/components/discover";
 export default function HomePage() {
   return (
     <Suspense>

@@ -1,4 +1,4 @@
-import { MockEngine } from "../mock/engine";
+import { ensureApiReady } from "./runtime";
 import {
   ApiError,
   type Page,
@@ -11,43 +11,44 @@ import {
   type Session,
 } from "./types";
 
-let engine: MockEngine | undefined;
-export function mockEngine() {
-  if (typeof window === "undefined")
-    throw new Error("Mock API is browser-only.");
-  return (engine ??= new MockEngine(window.localStorage));
-}
-
-// The browser mock uses the same paths and DTOs as plasurf-specs/api/openapi.yaml.
-// Replace this transport with same-origin fetch when the real API is ready.
+// HTTP transport stays identical for MSW and the real same-origin API.
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
 ): Promise<T> {
-  await new Promise((resolve) => setTimeout(resolve, 130));
-  try {
-    return await mockEngine().request<T>(method, `/api/v1${path}`, body);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 401)
+  await ensureApiReady();
+  const multipart = typeof FormData !== "undefined" && body instanceof FormData;
+  const response = await fetch(`/api/v1${path}`, {
+    method,
+    credentials: "same-origin",
+    headers:
+      body !== undefined && !multipart
+        ? { "Content-Type": "application/json" }
+        : undefined,
+    body:
+      body === undefined ? undefined : multipart ? body : JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const error = (await response
+      .json()
+      .catch(() => ({
+        code: "HTTP_ERROR",
+        message: "요청을 처리하지 못했어요.",
+      }))) as Schema["Error"];
+    if (response.status === 401 && typeof window !== "undefined")
       window.dispatchEvent(new Event("plasurf:session-expired"));
-    throw error;
+    throw new ApiError(error.code, error.message, response.status);
   }
+  return response.status === 204
+    ? (undefined as T)
+    : ((await response.json()) as T);
 }
 
 export const api = {
   session: () => request<Session>("GET", "/auth/session"),
   logout: () => request<void>("DELETE", "/auth/session"),
-  startKakao: async () => {
-    const result = await request<Schema["KakaoStart"]>(
-      "POST",
-      "/auth/kakao/start",
-    );
-    // Simulate the external provider + server callback only inside this mock.
-    // The result screen reads GET /auth/session, as required by the contract.
-    mockEngine().simulateOAuthRedirect();
-    return result;
-  },
+  startKakao: () => request<Schema["KakaoStart"]>("POST", "/auth/kakao/start"),
   signupContext: () => request<Schema["SignupContext"]>("GET", "/signup"),
   sendEmail: (email: string) =>
     request<Schema["AcceptedEmail"]>("POST", "/signup/email-challenges", {

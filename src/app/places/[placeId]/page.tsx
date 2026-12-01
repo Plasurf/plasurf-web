@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { PlaceDetailScreen } from "@/components/place-detail";
+import { PlaceDetailScreen } from "@/features/places/components/place-detail";
 export default async function PlacePage({
   params,
   searchParams,

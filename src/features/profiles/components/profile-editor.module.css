@@ -1,0 +1,68 @@
+.fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 28px;
+}
+.phototrigger {
+  position: relative;
+  display: block;
+  width: 160px;
+  height: 160px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.phototrigger > :global(.avatar) {
+  width: 100%;
+  height: 100%;
+  font-size: 3rem;
+  background: #f1f1f1;
+  color: #555;
+}
+.photohint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e5e5e5;
+  border-radius: 50%;
+  color: #404040;
+  background: #fff;
+  pointer-events: none;
+}
+.phototrigger:hover .photohint {
+  color: #101010;
+  border-color: #b8b8b8;
+}
+.photoremove {
+  padding: 3px 8px;
+  font-size: 0.8125rem;
+  color: #737373;
+}
+.photo button:disabled {
+  opacity: 0.5;
+}
+.status,
+.error {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin-top: 12px;
+}
+.status {
+  color: #737373;
+}
+.error {
+  color: #bd3434;
+}

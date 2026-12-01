@@ -1,0 +1,266 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Bookmark, LayoutGrid, Map, Search } from "lucide-react";
+import {
+  useOtherProfile,
+  useProfileCards,
+  useFollowProfile,
+  useProfileRecord,
+} from "@/features/profiles/queries";
+import { ApiError, type Schema } from "@/lib/api/types";
+import { usePlasurf } from "@/shared/session/use-plasurf";
+import {
+  Avatar,
+  EmptyState,
+  Loading,
+  Modal,
+  PlaceCard,
+} from "@/shared/ui/components";
+import { MapCanvas } from "@/features/places/components/map-canvas";
+import { ReviewViewer } from "@/features/reviews/components/review-viewer";
+
+export function OtherProfileScreen({ id }: { id: string }) {
+  const { profile: viewer, notify } = usePlasurf();
+  const router = useRouter();
+  const targetId = viewer?.id === id ? "" : id;
+  const personQuery = useOtherProfile(targetId);
+  const cardsQuery = useProfileCards(targetId);
+  const followMutation = useFollowProfile();
+  const details = personQuery.data;
+  const places = cardsQuery.data ?? [];
+  const busy = personQuery.isPending || cardsQuery.isPending;
+  const followingBusy = followMutation.isPending;
+  const failure = personQuery.error ?? cardsQuery.error;
+  const error = failure?.message ?? "";
+  const missing = failure instanceof ApiError && failure.status === 404;
+  const followError = followMutation.error?.message ?? "";
+  const [query, setQuery] = useState("");
+  const [map, setMap] = useState(false);
+  const [selected, setSelected] = useState<Schema["ProfileSavedPlace"]>();
+  useEffect(() => {
+    if (viewer?.id === id) router.replace("/profile");
+  }, [viewer?.id, id, router]);
+  async function toggleFollow() {
+    if (!details?.viewer || followingBusy) return;
+    const following = details.viewer.following;
+    try {
+      await followMutation.mutateAsync({ profileId: id, follow: !following });
+      notify(following ? "팔로우를 해제했어요." : "팔로우했어요.");
+    } catch {
+      /* The mutation error is rendered near the action. */
+    }
+  }
+  if (busy) return <Loading text="프로필을 불러오는 중…" />;
+  if (error || !details)
+    return (
+      <EmptyState
+        title={
+          missing ? "프로필을 찾을 수 없어요" : "프로필을 불러오지 못했어요"
+        }
+        description={error}
+        action={
+          missing ? (
+            <Link href="/" className="text-link">
+              홈으로
+            </Link>
+          ) : (
+            <button
+              className="button secondary"
+              onClick={() => {
+                void personQuery.refetch();
+                void cardsQuery.refetch();
+              }}
+            >
+              다시 시도
+            </button>
+          )
+        }
+      />
+    );
+  const person = details.profile;
+  const shown = places.filter((place) => place.name.includes(query.trim()));
+
+  return (
+    <div className="ig-profile other-profile">
+      <header className="ig-profile-header">
+        <div className="ig-profile-avatar">
+          <Avatar
+            name={person.nickname ?? person.username}
+            photo={person.photo}
+            large
+          />
+        </div>
+        <div className="ig-profile-details">
+          <div className="ig-profile-top">
+            <h1>{person.username}</h1>
+            {details.viewer && (
+              <button
+                className={`button ${details.viewer.following ? "secondary" : ""}`}
+                disabled={followingBusy}
+                onClick={toggleFollow}
+                aria-label={`${person.username} ${details.viewer.following ? "팔로우 해제" : "팔로우"}`}
+              >
+                {followingBusy
+                  ? "처리 중…"
+                  : details.viewer.following
+                    ? "팔로잉"
+                    : "팔로우"}
+              </button>
+            )}
+          </div>
+          <div className="ig-profile-statline">
+            <span>
+              저장한 장소 <b>{places.length}</b>
+            </span>
+            <span>
+              팔로워 <b>{person.followerCount.toLocaleString("ko-KR")}</b>
+            </span>
+            <span>
+              팔로잉 <b>{person.followingCount.toLocaleString("ko-KR")}</b>
+            </span>
+          </div>
+          <div className="ig-profile-description">
+            <strong>{person.nickname ?? person.username}</strong>
+            {person.bio && <p>{person.bio}</p>}
+          </div>
+          {followError && (
+            <p className="follow-suggestion-feedback" role="alert">
+              {followError}
+            </p>
+          )}
+        </div>
+      </header>
+      <div className="ig-profile-grid-tabs">
+        <h2 className="other-profile-collection-heading">
+          <Bookmark size={15} />
+          저장한 장소
+        </h2>
+      </div>
+      <div className="profile-collection-tools">
+        <span className="profile-result-count" aria-live="polite">
+          {shown.length}곳
+        </span>
+        <label className="profile-place-search">
+          <Search size={16} />
+          <input
+            aria-label={`${person.username}의 장소 이름 검색`}
+            placeholder="장소 찾기"
+            value={query}
+            maxLength={200}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <div className="profile-view-switch">
+          <button
+            aria-label="사진으로 보기"
+            aria-pressed={!map}
+            onClick={() => setMap(false)}
+          >
+            <LayoutGrid size={19} />
+          </button>
+          <button
+            aria-label="지도로 보기"
+            aria-pressed={map}
+            onClick={() => setMap(true)}
+          >
+            <Map size={19} />
+          </button>
+        </div>
+      </div>
+      {!shown.length ? (
+        <EmptyState
+          title={
+            query.trim()
+              ? "조건에 맞는 장소가 없어요"
+              : "공개된 저장 장소가 없어요"
+          }
+          description={
+            query.trim()
+              ? "다른 장소 이름으로 찾아보세요."
+              : "이 프로필이 공개한 장소가 여기에 모여요."
+          }
+        />
+      ) : map ? (
+        <div className="profile-places-map">
+          <MapCanvas places={shown} onSelect={setSelected} />
+        </div>
+      ) : (
+        <div className="place-grid ig-gallery">
+          {shown.map((place) => (
+            <PlaceCard
+              key={place.id}
+              place={place}
+              onOpen={() => setSelected(place)}
+              openLabel={`${place.name}, ${person.nickname ?? person.username}의 기록 보기`}
+            />
+          ))}
+        </div>
+      )}
+      {selected && (
+        <PublicPlaceRecord
+          key={selected.id}
+          profile={person}
+          place={selected}
+          onClose={() => setSelected(undefined)}
+        />
+      )}
+    </div>
+  );
+}
+
+function PublicPlaceRecord({
+  profile,
+  place,
+  onClose,
+}: {
+  profile: Schema["ProfileInfo"];
+  place: Schema["ProfileSavedPlace"];
+  onClose: () => void;
+}) {
+  const recordQuery = useProfileRecord(profile.id, place.id);
+  const record = recordQuery.data;
+  const busy = recordQuery.isPending;
+  const error =
+    recordQuery.error instanceof ApiError && recordQuery.error.status === 404
+      ? ""
+      : (recordQuery.error?.message ?? "");
+  if (!busy && record)
+    return (
+      <ReviewViewer
+        review={record}
+        profile={profile}
+        placeName={place.name}
+        placeHref={`/places/${place.id}`}
+        onClose={onClose}
+      />
+    );
+  return (
+    <Modal title={place.name} onClose={onClose}>
+      {busy ? (
+        <Loading text="장소 기록을 불러오는 중…" />
+      ) : error ? (
+        <div className="follow-suggestion-feedback" role="alert">
+          <p>{error}</p>
+          <button onClick={() => void recordQuery.refetch()}>다시 시도</button>
+        </div>
+      ) : (
+        <div className="public-place-empty">
+          <img src={place.photo?.url} alt={place.name} />
+          <p>공개된 기록이 없어요.</p>
+        </div>
+      )}
+      <div className="modal-actions">
+        <Link
+          href={`/places/${place.id}`}
+          className="button secondary"
+          onClick={onClose}
+        >
+          장소 정보 보기
+        </Link>
+      </div>
+    </Modal>
+  );
+}

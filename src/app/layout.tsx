@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { PlasurfProvider } from "@/components/provider";
-import { AppShell } from "@/components/shell";
+import { PlasurfProvider } from "@/app/providers";
+import { AppShell } from "@/shared/layout/app-shell";
 import "./globals.css";
 import "./responsive.css";
 import "./instagram.css";

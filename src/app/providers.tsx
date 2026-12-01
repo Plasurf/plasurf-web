@@ -1,0 +1,101 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { synchronizeSession } from "@/features/auth/session";
+import { ensureApiReady } from "@/lib/api/runtime";
+import { createQueryClient } from "@/shared/query/client";
+import { keys } from "@/shared/query/keys";
+import { usePlasurf } from "@/shared/session/use-plasurf";
+import { UIStoreProvider, useUIStore } from "@/shared/ui/provider";
+
+export function PlasurfProvider({ children }: { children: ReactNode }) {
+  const [client] = useState(createQueryClient);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setError("");
+    ensureApiReady()
+      .then(() => {
+        if (active) setReady(true);
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [retry]);
+  if (!ready)
+    return (
+      <div className="full-loading">
+        <img
+          className="plasurf-logo"
+          src="/brand/logo-mono.svg"
+          alt="Plasurf"
+          width={150}
+          height={45}
+        />
+        <p role={error ? "alert" : "status"}>
+          {error || "나의 장소를 불러오는 중"}
+        </p>
+        {error && (
+          <button
+            className="button secondary"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            다시 시도
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <QueryClientProvider client={client}>
+      <UIStoreProvider>
+        <SessionLifecycle>{children}</SessionLifecycle>
+      </UIStoreProvider>
+    </QueryClientProvider>
+  );
+}
+
+function SessionLifecycle({ children }: { children: ReactNode }) {
+  const client = useQueryClient();
+  const { error, session } = usePlasurf();
+  const accountId =
+    session.state === "authenticated" ? session.accountId : null;
+  const resetUI = useUIStore((state) => state.reset);
+  useEffect(() => {
+    client.removeQueries({
+      predicate: (query) =>
+        query.queryKey[0] === "account" && query.queryKey[1] !== accountId,
+    });
+  }, [client, accountId]);
+  useEffect(() => {
+    const expired = () => {
+      resetUI();
+      void synchronizeSession(client).catch(() => {
+        client.removeQueries({
+          predicate: (query) => query.queryKey[0] === "account",
+        });
+        client.setQueryData(keys.session, { state: "anonymous" });
+      });
+    };
+    window.addEventListener("plasurf:session-expired", expired);
+    return () => window.removeEventListener("plasurf:session-expired", expired);
+  }, [client, resetUI]);
+  if (error)
+    return (
+      <div className="full-loading">
+        <p role="alert">{error.message}</p>
+        <button
+          className="button secondary"
+          onClick={() => void client.invalidateQueries()}
+        >
+          다시 시도
+        </button>
+      </div>
+    );
+  return children;
+}

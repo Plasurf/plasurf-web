@@ -125,29 +125,29 @@
 
 ## 구현 위치
 
-| 영역                           | 파일                                                            |
-| ------------------------------ | --------------------------------------------------------------- |
-| 사이드바·피드·그리드 기본 배치 | [instagram.css](../../src/app/instagram.css)                    |
-| Plasurf 스타일과 장소 상세     | [plasurf.css](../../src/app/plasurf.css)                        |
-| 사이드바와 작성 화면 분리      | [shell.tsx](../../src/components/shell.tsx)                     |
-| 세로 피드와 장소 미리보기      | [social-feed.tsx](../../src/components/social-feed.tsx)         |
-| 우측 계정 요약과 팔로우 추천   | [home-sidebar.tsx](../../src/components/home-sidebar.tsx)       |
-| 계정 미리보기와 팔로우·해제    | [profile-preview.tsx](../../src/components/profile-preview.tsx) |
-| 다른 회원의 개별 프로필        | [other-profile.tsx](../../src/components/other-profile.tsx)     |
-| 장소 상세와 개별 편집 도구     | [place-detail.tsx](../../src/components/place-detail.tsx)       |
-| 전체 페이지 게시물 작성기      | [review-editor.tsx](../../src/components/review-editor.tsx)     |
-| 별점 입력                      | [star-rating.tsx](../../src/components/star-rating.tsx)         |
-| 프로필별 임시 글 관리          | [review-draft.ts](../../src/lib/review-draft.ts)                |
-| 작성 전 장소 선택              | [place-picker.tsx](../../src/components/place-picker.tsx)       |
+| 영역                           | 파일                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| 사이드바·피드·그리드 기본 배치 | [instagram.css](../../src/app/instagram.css)                                      |
+| Plasurf 스타일과 장소 상세     | [plasurf.css](../../src/app/plasurf.css)                                          |
+| 사이드바와 작성 화면 분리      | [shell.tsx](../../src/shared/layout/app-shell.tsx)                                |
+| 세로 피드와 장소 미리보기      | [social-feed.tsx](../../src/features/feed/components/social-feed.tsx)             |
+| 우측 계정 요약과 팔로우 추천   | [home-sidebar.tsx](../../src/features/feed/components/home-sidebar.tsx)           |
+| 계정 미리보기와 팔로우·해제    | [profile-preview.tsx](../../src/features/profiles/components/profile-preview.tsx) |
+| 다른 회원의 개별 프로필        | [other-profile.tsx](../../src/features/profiles/components/other-profile.tsx)     |
+| 장소 상세와 개별 편집 도구     | [place-detail.tsx](../../src/features/places/components/place-detail.tsx)         |
+| 전체 페이지 게시물 작성기      | [review-editor.tsx](../../src/features/reviews/components/review-editor.tsx)      |
+| 별점 입력                      | [star-rating.tsx](../../src/features/reviews/components/star-rating.tsx)          |
+| 프로필별 임시 글 관리          | [review-draft.ts](../../src/lib/review-draft.ts)                                  |
+| 작성 전 장소 선택              | [place-picker.tsx](../../src/features/reviews/components/place-picker.tsx)        |
 
-통합 탐색은 [discover.tsx](../../src/components/discover.tsx), 지도 표시는 [places-map.tsx](../../src/components/places-map.tsx)에 있다.
+통합 탐색은 [discover.tsx](../../src/features/explore/components/discover.tsx), 지도 표시는 [places-map.tsx](../../src/features/places/components/places-map.tsx)에 있다.
 
-프로필과 통합 목록은 [profile.tsx](../../src/components/profile.tsx), [profile-places.tsx](../../src/components/profile-places.tsx)에 있다.
+프로필과 통합 목록은 [profile.tsx](../../src/features/profiles/components/profile.tsx), [profile-places.tsx](../../src/features/profiles/components/profile-places.tsx)에 있다.
 
-프로필 편집과 사진 선택은 [profile-editor.tsx](../../src/components/profile-editor.tsx)에 있다.
+프로필 편집과 사진 선택은 [profile-editor.tsx](../../src/features/profiles/components/profile-editor.tsx)에 있다.
 
-장소 상세 스타일은 [place.css](../../src/app/place.css), 전체 리뷰 팝업은 [review-viewer.tsx](../../src/components/review-viewer.tsx)에 있다.
+장소 상세 스타일은 [place.css](../../src/app/place.css), 전체 리뷰 팝업은 [review-viewer.tsx](../../src/features/reviews/components/review-viewer.tsx)에 있다.
 
-게시물 작성 전용 스타일은 [post.css](../../src/app/post.css), 사진 준비는 [post-image.ts](../../src/lib/post-image.ts)에 있다.
+게시물 작성 전용 스타일은 [post.css](../../src/app/post.css), 프로필 편집 스타일은 [profile-editor.module.css](../../src/features/profiles/components/profile-editor.module.css), 사진 준비는 [post-image.ts](../../src/lib/post-image.ts)에 있다.
 
 스타일 적용 순서는 `globals.css → responsive.css → instagram.css → plasurf.css → place.css → post.css`다. 기본 배치는 `instagram.css`, 브랜드는 `plasurf.css`, 장소 상세와 편집 창은 `place.css`, 전체 페이지 작성기는 `post.css`에서 적용한다. 데이터와 인증은 기존 mock API 경계를 유지한다.

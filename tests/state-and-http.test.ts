@@ -1,0 +1,245 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setupServer } from "msw/node";
+import { QueryObserver } from "@tanstack/react-query";
+import { MockEngine } from "../src/lib/mock/engine";
+import { createMockHandlers } from "../src/lib/mock/handlers";
+import { api } from "../src/lib/api/client";
+import { createQueryClient } from "../src/shared/query/client";
+import { keys } from "../src/shared/query/keys";
+import { updateRecordCache } from "../src/features/places/cache";
+import { updateFollowCache } from "../src/features/profiles/cache";
+import { synchronizeSession } from "../src/features/auth/session";
+import { createUIStore } from "../src/shared/ui/store";
+import type { PlaceDetail, Session } from "../src/lib/api/types";
+
+function transport() {
+  const data = new Map<string, string>();
+  const engine = new MockEngine({
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+    removeItem: (key) => {
+      data.delete(key);
+    },
+  });
+  const server = setupServer(...createMockHandlers(() => engine, 0));
+  const original = globalThis.fetch;
+  server.listen({ onUnhandledFrame: "error" });
+  const intercepted = globalThis.fetch;
+  globalThis.fetch = (input, init) =>
+    intercepted(
+      typeof input === "string" ? new URL(input, "http://plasurf.test") : input,
+      init,
+    );
+  return {
+    engine,
+    close() {
+      globalThis.fetch = intercepted;
+      server.close();
+      globalThis.fetch = original;
+    },
+  };
+}
+
+test("HTTP transport preserves multipart media, API errors and empty 204 responses", async () => {
+  const fixture = transport();
+  try {
+    assert.equal((await api.session()).state, "authenticated");
+    await api.follow("suggested-hana");
+    assert.equal(await api.unfollow("suggested-hana"), undefined);
+    const bytes = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
+      "base64",
+    );
+    const uploaded = await api.uploadMedia(
+      new File([bytes], "photo.png", { type: "image/png" }),
+    );
+    const profile = await api.patchProfile({ photoId: uploaded.id });
+    assert.equal(profile.photo?.id, uploaded.id);
+    await assert.rejects(api.place("missing"), {
+      code: "NOT_FOUND",
+      status: 404,
+    });
+    await api.logout();
+    await assert.rejects(api.profile(), {
+      code: "AUTHENTICATION_REQUIRED",
+      status: 401,
+    });
+  } finally {
+    fixture.close();
+  }
+});
+
+test("Query shares concurrent reads and refreshes saved collections without changing another account's cache", async () => {
+  const fixture = transport();
+  const client = createQueryClient();
+  let stop = () => {};
+  try {
+    let calls = 0;
+    client.setQueryData(keys.session, await api.session());
+    const options = {
+      queryKey: keys.place("demo", "p1"),
+      queryFn: async () => {
+        calls++;
+        return api.place("p1");
+      },
+    };
+    const [first, second] = await Promise.all([
+      client.fetchQuery(options),
+      client.fetchQuery(options),
+    ]);
+    assert.deepEqual(first, second);
+    assert.equal(calls, 1);
+    const other = { ...first, savedMemberCount: 999 };
+    client.setQueryData(keys.place("other", "p1"), other);
+    const savedOptions = {
+      queryKey: keys.records("demo", "saved"),
+      queryFn: () => api.records("saved"),
+    };
+    await client.fetchQuery(savedOptions);
+    stop = new QueryObserver(client, savedOptions).subscribe(() => {});
+    const record = await api.patchRecord("p1", {
+      saved: true,
+      memo: "남겨 둘 메모",
+    });
+    await updateRecordCache(client, "demo", "p1", record);
+    const saved = client.getQueryData<Awaited<ReturnType<typeof api.records>>>(
+      keys.records("demo", "saved"),
+    )!;
+    assert.equal(
+      saved.items.filter((item) => item.place.id === "p1").length,
+      1,
+    );
+    assert.equal(
+      saved.items.find((item) => item.place.id === "p1")?.record.memo,
+      "남겨 둘 메모",
+    );
+    assert.equal(
+      client.getQueryData<PlaceDetail>(options.queryKey)?.savedMemberCount,
+      first.savedMemberCount + 1,
+    );
+    assert.deepEqual(client.getQueryData(keys.place("other", "p1")), other);
+    assert.equal(
+      client.getQueryState(keys.place("other", "p1"))?.isInvalidated,
+      false,
+    );
+  } finally {
+    stop();
+    client.clear();
+    fixture.close();
+  }
+});
+
+test("follow updates invalidate the current account's feed while preserving unrelated cached data", async () => {
+  const fixture = transport();
+  const client = createQueryClient();
+  try {
+    client.setQueryData(keys.session, await api.session());
+    const feedKey = ["account", "demo", "feed"];
+    await client.fetchQuery({ queryKey: feedKey, queryFn: api.feed });
+    client.setQueryData(["account", "demo", "place-options"], { stable: true });
+    client.setQueryData(["account", "other", "feed"], { items: [] });
+    await api.follow("suggested-hana");
+    const person = await api.otherProfile("suggested-hana");
+    await updateFollowCache(client, "demo", person);
+    assert.equal(client.getQueryState(feedKey)?.isInvalidated, true);
+    const refreshed = await client.fetchQuery({
+      queryKey: feedKey,
+      queryFn: api.feed,
+    });
+    assert.ok(
+      refreshed.items.some(
+        (item) => item.record.author.id === "suggested-hana",
+      ),
+    );
+    assert.deepEqual(
+      client.getQueryData(keys.person("demo", "suggested-hana")),
+      person,
+    );
+    assert.equal(
+      client.getQueryState(["account", "demo", "place-options"])?.isInvalidated,
+      false,
+    );
+    assert.equal(
+      client.getQueryState(["account", "other", "feed"])?.isInvalidated,
+      false,
+    );
+  } finally {
+    client.clear();
+    fixture.close();
+  }
+});
+
+test("a session transition removes private caches, including late in-flight responses", async () => {
+  const fixture = transport();
+  const client = createQueryClient();
+  try {
+    const session = await api.session();
+    client.setQueryData<Session>(keys.session, session);
+    client.setQueryData(keys.records("demo", "saved"), { private: true });
+    let resolve!: (value: object) => void;
+    const oldRequest = client
+      .fetchQuery({
+        queryKey: keys.profile("demo"),
+        queryFn: () =>
+          new Promise<object>((done) => {
+            resolve = done;
+          }),
+      })
+      .catch(() => undefined);
+    fixture.engine.selectIdentity("new");
+    fixture.engine.simulateOAuthRedirect();
+    const current = await synchronizeSession(client);
+    assert.equal(current.state, "signupRequired");
+    resolve({ private: true });
+    await oldRequest;
+    assert.equal(
+      client.getQueryCache().findAll({ queryKey: ["account"] }).length,
+      0,
+    );
+    assert.deepEqual(client.getQueryData(keys.session), current);
+  } finally {
+    client.clear();
+    fixture.close();
+  }
+});
+
+test("UI stores stay isolated and reset dialogs and toast without owning API data", () => {
+  const first = createUIStore();
+  const second = createUIStore();
+  first.getState().setUtility("search");
+  first.getState().setCreating(true);
+  first.getState().notify("첫 알림");
+  first.getState().notify("새 알림");
+  assert.equal(first.getState().toast?.message, "새 알림");
+  assert.equal(second.getState().utility, null);
+  assert.equal(second.getState().toast, null);
+  first.getState().reset();
+  assert.equal(first.getState().utility, null);
+  assert.equal(first.getState().creating, false);
+  assert.equal(first.getState().toast, null);
+});
+
+test("late mutations cannot recreate private caches after logout", async () => {
+  const fixture = transport();
+  const client = createQueryClient();
+  try {
+    const detail = await api.place("p1");
+    const record = await api.patchRecord("p1", { saved: true });
+    const person = await api.otherProfile("suggested-hana");
+    client.setQueryData(keys.place("demo", "p1"), detail);
+    client.setQueryData(keys.session, { state: "anonymous" });
+    client.removeQueries({ queryKey: ["account"] });
+    await updateRecordCache(client, "demo", "p1", record);
+    await updateFollowCache(client, "demo", person);
+    assert.equal(
+      client.getQueryCache().findAll({ queryKey: ["account"] }).length,
+      0,
+    );
+  } finally {
+    client.clear();
+    fixture.close();
+  }
+});

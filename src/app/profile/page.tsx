@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { ProfileScreen } from "@/components/profile";
-import { Loading } from "@/components/ui";
+import { ProfileScreen } from "@/features/profiles/components/profile";
+import { Loading } from "@/shared/ui/components";
 
 export default function ProfilePage() {
   return (

@@ -1,4 +1,4 @@
-import { OtherProfileScreen } from "@/components/other-profile";
+import { OtherProfileScreen } from "@/features/profiles/components/other-profile";
 
 export default async function OtherProfilePage({
   params,

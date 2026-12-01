@@ -52,7 +52,7 @@ pnpm -C ../plasurf-web-original dev --port 3001
 
 ## 실행
 
-Node.js 20.9 이상과 pnpm 10.33.0을 사용한다. `packageManager`로 pnpm 버전을 고정하며 의존성은 `pnpm-lock.yaml`로 관리한다.
+Node.js 22.12 이상과 pnpm 10.33.0을 사용한다. MSW 3의 실행 조건에 맞춘 Node.js 버전이다. `packageManager`로 pnpm 버전을 고정하며 의존성은 `pnpm-lock.yaml`로 관리한다.
 
 ```sh
 cd projects/plasurf-web
@@ -61,6 +61,34 @@ pnpm dev
 ```
 
 <http://127.0.0.1:3000>에서 확인한다. 이미 의존성을 설치했다면 `pnpm dev`만 실행하면 된다.
+
+기본 모드는 MSW를 사용하는 브라우저 mock이다. `.env.example`을 참고해 `NEXT_PUBLIC_API_MODE=real`로 설정하면 같은 오리진의 실제 `/api/v1`로 요청한다. 이 경우 해당 API를 제공하는 서버가 필요하다. 환경 값을 바꾸면 개발 서버를 다시 시작하거나 다시 빌드한다. 데모 전용 초기화·계정 선택은 실제 API 모드에서 실행되지 않는다.
+
+## 코드 구조와 상태 관리
+
+```text
+src/app/                 # 라우트와 Query/UI provider 구성
+src/features/
+  auth/                  # 인증·가입 폼, 세션 동기화
+  places/                # 장소 조회·저장, 지도와 큐레이션
+  profiles/              # 내/다른 프로필, 팔로우, 프로필 편집
+  feed/                  # 피드·추천·알림
+  explore/               # 검색·사진/지도 탐색 화면
+  reviews/               # 작성·임시저장·리뷰 보기
+src/shared/
+  query/                 # QueryClient, 계정별 키와 캐시 갱신 경계
+  session/               # 현재 세션·프로필·기록을 읽는 공통 훅
+  ui/                    # 공통 UI와 Zustand UI store
+  layout/                # 사이드바·상단 도구·앱 셸
+src/lib/api/             # OpenAPI DTO와 fetch 전송 계층
+src/lib/mock/            # MSW HTTP handler, 데모 저장소·fixture
+```
+
+- **TanStack Query**: 세션·프로필·장소·저장 목록·피드·팔로우 관계를 관리한다. 계정별 캐시 키를 사용하고 로그아웃·계정 전환 시 개인 캐시를 취소·제거한다. 늦게 도착한 이전 계정의 요청 결과도 현재 계정에 반영하지 않는다. 저장·팔로우·프로필 수정은 관련 캐시만 갱신한다.
+- **Zustand**: 검색·알림·더 보기, 작성 장소 선택창, 체험 안내와 토스트만 관리한다. 앱 provider마다 store를 만들고 API 데이터와 작성 중인 사진·글은 넣지 않는다. UI 상태는 영구 저장하지 않는다.
+- **React Hook Form + Zod**: 가입 단계별 입력과 프로필 편집의 값·검증·제출 상태를 관리한다. API 계약 타입은 기존 `openapi-typescript` 생성을 유지한다.
+- **URL**: 검색어·필터·사진/지도 전환처럼 링크로 복원할 상태를 관리한다. 작성 중인 리뷰와 이미지 처리는 기능 내부 상태와 기존 계정·장소별 임시저장을 유지한다.
+- **스타일**: 기존 화면을 유지하며 프로필 편집의 스타일을 CSS Module로 분리했다. 기존 공통 배치·브랜드 전역 CSS는 유지한다.
 
 ## 화면과 이용 흐름
 
@@ -96,9 +124,10 @@ pnpm dev
 ## Mock 경계
 
 - `src/lib/api/schema.d.ts`: OpenAPI에서 생성한 DTO. `pnpm api:types`로 동기화한다.
-- `src/lib/api/client.ts`: 화면에서 사용하는 API 어댑터. 실제 API 연결 시 같은 오리진 `fetch`를 사용하는 전송 계층으로 교체한다.
+- `src/lib/api/client.ts`: mock 엔진을 직접 호출하지 않는 같은 오리진 `fetch` 전송 계층. JSON, multipart, 204 응답과 API 오류를 처리한다.
+- `src/lib/mock/browser.ts`, `handlers.ts`: MSW를 초기화하고 HTTP 요청을 mock 엔진으로 전달한다. 첫 API 요청 전에 worker 시작을 기다린다. 같은 handler를 Node.js 통합 테스트에서도 사용한다.
 - `src/lib/mock/engine.ts`: 명세 경로별 응답, 부분 갱신, 오류와 계정별 상태 처리.
-- `src/lib/mock/data.ts`: 가상의 장소, 예시 프로필과 기록.
+- `src/features/places/catalog.ts`: 화면 예시용 장소·유형·설명 큐레이션. `src/lib/mock/data.ts`는 예시 계정과 기록을 관리한다.
 - `src/lib/mock/suggestions.ts`: 공개 계정의 로컬 추천 예시와 장소 기록. 추천 전용 API를 가정하지 않으며, 프로필 조회와 팔로우·해제는 명세의 `GET /profiles/{id}`, `POST /profiles/{id}/follow`, `DELETE /me/following/{id}`를 사용한다.
 - 다른 회원의 장소 목록은 `GET /profiles/{id}/saved-places`를 사용하고, 공통 카드의 저장 인원은 `GET /places/{id}`에서 가져온다. 내 메모·공개 범위·아이콘을 대상 회원의 정보로 섞지 않는다. 두 프로필 모두 같은 카드에서 장소명과 저장 인원을 기본 표시하고, 마우스를 올리면 숨긴다. 기록 조회는 `GET /profiles/{id}/places/{placeId}/representative-record`를 사용한다. 이 페이지는 공개된 저장 목록을 기준으로 하며 저장을 해제한 장소의 기록 전체를 나열하는 별도 API를 만들지 않는다. 북마크는 현재 로그인한 계정의 저장 동작이다.
 - 브라우저 `localStorage`의 `plasurf.prototype.v1` 키에 계정·세션·기록을 보관한다. 사진 업로드는 `POST /api/v1/media` 계약을 따르는 브라우저 mock이며 서버로 전송하지 않는다. 선택 사진은 긴 변 1280px 이하 JPEG로 변환해 보관한다. 리뷰 임시 글은 별도 `plasurf.review-draft.v1:*` 키에 프로필·장소별로 저장하고 리뷰 저장 성공 후 삭제한다. 로그아웃은 세션만 종료한다. 저장 공간을 지우면 데이터가 초기화된다.
@@ -114,8 +143,13 @@ pnpm dev
 pnpm typecheck
 pnpm test
 pnpm build
+# 최초 한 번 테스트 브라우저 설치
+pnpm test:e2e:install
+pnpm test:e2e
 ```
 
 테스트는 중복 저장, 재로그인 후 유지, 저장 해제 시 기록 보존, 부분 갱신, 가입 인증·동의, 검색과 세션 만료, 작성 시 장소 설정 유지, 임시 글의 분리, 사진 첨부·순서·삭제·계정 소유권, 저장 실패 시 원본 보존을 검증한다. 팔로우 중복·유지·해제, 계정별 피드·지도·지인 기록 분리와 저장 실패 시 관계 복원도 확인한다. 다른 회원의 저장 장소·대표 기록이 내 비공개 데이터와 분리되는지, 저장 여부와 독립된 기록 조회, 빈 목록·404·인증 오류도 확인한다. 데스크톱 및 모바일 레이아웃을 제공한다.
+
+HTTP 통합 테스트는 실제 fetch/MSW 경로의 파일 업로드·204·오류 처리, Query 중복 조회 공유·관련 캐시 갱신·계정 전환과 늦은 응답 차단, UI store 분리를 확인한다. Playwright는 저장·메모·게시물·프로필 반영, 팔로우·피드 동기화, 프로필 사진 선택·취소·새로고침 유지, 가입 후 캐시 분리, 두 프로필 카드의 호버와 모바일 도구를 검증한다. Playwright는 빌드 결과를 별도 `3010` 포트에서 실행하고 테스트 서버를 종료한다. 비교용 `3000`·`3001` 개발 서버를 재사용하거나 종료하지 않는다.
 
 기존 브랜드 디자인은 `main`에 보관한다. 이 브랜치에서는 Plasurf 로고의 흑백 버전과 사이드바·세로 피드·사진 그리드를 사용한다. 사진·글꼴 출처는 [ASSETS.md](ASSETS.md)를 참고한다.
