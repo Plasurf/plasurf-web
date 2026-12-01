@@ -1,20 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import {
-  Bookmark,
-  ChevronDown,
-  Globe,
-  LockKeyhole,
-  LogOut,
-  Pencil,
-  Settings2,
-} from "lucide-react";
+import { Bookmark, Globe, LockKeyhole, LogOut, Pencil } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { usePlasurf } from "@/components/provider";
 import { Avatar, Loading, Modal } from "@/components/ui";
 import { ProfilePlaces } from "./profile-places";
+import { ProfileEditor } from "./profile-editor";
 
 export function ProfileScreen() {
   const { profile, records, refresh, notify } = usePlasurf();
@@ -22,9 +15,6 @@ export function ProfileScreen() {
   const params = useSearchParams();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [editing, setEditing] = useState(false);
-  const [nickname, setNickname] = useState("");
-  const [bio, setBio] = useState("");
-  const [visibility, setVisibility] = useState<"public" | "private">("public");
   const [busy, setBusy] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const view = params.get("view") === "recorded" ? "recorded" : "saved";
@@ -51,9 +41,6 @@ export function ProfileScreen() {
     (r) => r.memo || r.visitStatus || r.representativeRecord,
   ).length;
   function openEdit() {
-    setNickname(profile!.nickname ?? "");
-    setBio(profile!.bio ?? "");
-    setVisibility(profile!.visibility);
     setEditing(true);
   }
   const highlights = [
@@ -82,13 +69,6 @@ export function ProfileScreen() {
             <h1>{profile.username}</h1>
             <button className="button secondary" onClick={openEdit}>
               프로필 편집
-            </button>
-            <button
-              className="icon-button"
-              aria-label="프로필 설정"
-              onClick={openEdit}
-            >
-              <Settings2 size={24} />
             </button>
           </div>
           <div className="ig-profile-statline">
@@ -225,83 +205,7 @@ export function ProfileScreen() {
         </Modal>
       )}
       {editing && (
-        <Modal title="나의 취향 소개하기" onClose={() => setEditing(false)}>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              try {
-                await api.patchProfile({
-                  nickname: nickname.trim() || null,
-                  bio: bio.trim() || null,
-                  visibility,
-                });
-                await refresh();
-                setEditing(false);
-                notify("프로필을 수정했어요.");
-              } catch (e) {
-                notify((e as Error).message, true);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <label className="form-field">
-              사용자명
-              <input value={`@${profile.username}`} disabled />
-              <small>사용자명은 가입 후 변경할 수 없어요.</small>
-            </label>
-            <label className="form-field">
-              닉네임
-              <input
-                value={nickname}
-                maxLength={20}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="나를 부르는 이름"
-              />
-              <small className="char-count">{nickname.length}/20</small>
-            </label>
-            <label className="form-field">
-              소개
-              <textarea
-                value={bio}
-                maxLength={200}
-                onChange={(e) => setBio(e.target.value)}
-                placeholder="좋아하는 장소, 나만의 취향을 알려 주세요."
-                rows={3}
-              />
-              <small className="char-count">{bio.length}/200</small>
-            </label>
-            <label className="form-field">
-              프로필 공개 설정
-              <span className="select-wrap">
-                <Globe size={16} />
-                <select
-                  value={visibility}
-                  onChange={(e) =>
-                    setVisibility(e.target.value as "public" | "private")
-                  }
-                >
-                  <option value="public">공개 프로필</option>
-                  <option value="private">비공개 프로필</option>
-                </select>
-                <ChevronDown size={16} />
-              </span>
-            </label>
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="button secondary"
-                onClick={() => setEditing(false)}
-              >
-                취소
-              </button>
-              <button className="button" type="submit" disabled={busy}>
-                {busy ? "저장 중…" : "변경 사항 저장"}
-              </button>
-            </div>
-          </form>
-        </Modal>
+        <ProfileEditor profile={profile} onClose={() => setEditing(false)} />
       )}
     </div>
   );

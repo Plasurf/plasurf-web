@@ -61,6 +61,10 @@
 
 이전 `/saved`와 `/saved?view=recorded` 링크는 각각 프로필의 해당 탭으로 이동한다. 저장 여부와 기록 데이터의 의미는 기존 API 계약을 유지한다.
 
+프로필 상단의 편집 도구는 **프로필 편집** 버튼만 표시하고, 중복된 설정 아이콘은 두지 않는다. 편집 팝업에서 사진 미리보기·사진 변경·사진 삭제와 닉네임·소개·공개 설정을 제공한다. JPG·PNG·WebP, 10MB 이하 파일을 선택할 수 있다. 선택한 사진은 먼저 로컬에서 미리 보고 **변경 사항 저장**을 누를 때 `POST /media`와 `PATCH /me/profile`의 `photoId`로 반영한다. 사진 삭제는 `photoId: null`을 보낸다. 취소하면 기존 프로필을 유지하고, 저장 실패 시 편집 내용과 오류를 팝업 안에 남긴다. 사진을 바꾸지 않은 편집은 `photoId`를 생략한다.
+
+사진 미리보기는 편집창 상단 중앙에 160px 원형으로 크게 배치한다. 사진 자체를 누르면 파일 선택이 열리며, 작은 연필 표시만 사진 안에 겹쳐 편집 가능함을 알린다. 별도 사진 선택 버튼과 형식 안내 문구는 두지 않는다. 사진이 있으면 아래에 작은 **사진 삭제** 도구를 표시한다.
+
 ## 다른 회원 프로필
 
 진입은 **프로필 클릭 → 요약 팝업 → 프로필 보기 → `/profiles/{profileId}`**다. 내 프로필과 같은 큰 아바타·계정명·소개·통계 배치를 사용하고, 편집 도구 대신 팔로우·팔로잉 버튼을 둔다. 아래에는 공개된 저장 장소를 3열 사진 그리드로 표시하며 장소 이름 검색과 사진·지도 전환을 제공한다. 지도는 대상 프로필의 `effectiveIconCode`를 사용한다.
@@ -139,6 +143,8 @@
 통합 탐색은 [discover.tsx](../../src/components/discover.tsx), 지도 표시는 [places-map.tsx](../../src/components/places-map.tsx)에 있다.
 
 프로필과 통합 목록은 [profile.tsx](../../src/components/profile.tsx), [profile-places.tsx](../../src/components/profile-places.tsx)에 있다.
+
+프로필 편집과 사진 선택은 [profile-editor.tsx](../../src/components/profile-editor.tsx)에 있다.
 
 장소 상세 스타일은 [place.css](../../src/app/place.css), 전체 리뷰 팝업은 [review-viewer.tsx](../../src/components/review-viewer.tsx)에 있다.
 

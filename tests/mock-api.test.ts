@@ -344,6 +344,153 @@ function photoUpload() {
   return form;
 }
 
+test("profile photos persist after reload, survive text-only edits and can be removed without changing place records", async () => {
+  const { engine, storage } = setup();
+  const before = await engine.request<Schema["MemberProfile"]>(
+    "GET",
+    "/api/v1/me/profile",
+  );
+  const places = await engine.request(
+    "GET",
+    "/api/v1/me/place-records?view=saved",
+  );
+  const photo = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  const updated = await engine.request<Schema["MemberProfile"]>(
+    "PATCH",
+    "/api/v1/me/profile",
+    { photoId: photo.id, nickname: "사진 있는 서퍼" },
+  );
+  assert.equal(updated.photo?.id, photo.id);
+  assert.ok(updated.photo?.url.startsWith("data:image/png;base64,"));
+  assert.equal(updated.username, before.username);
+  assert.equal(updated.followingCount, before.followingCount);
+  const reloaded = new MockEngine(storage);
+  assert.deepEqual(
+    await reloaded.request("GET", "/api/v1/me/profile"),
+    updated,
+  );
+  const edited = await reloaded.request<Schema["MemberProfile"]>(
+    "PATCH",
+    "/api/v1/me/profile",
+    { bio: "새로운 소개" },
+  );
+  assert.deepEqual(edited.photo, updated.photo);
+  const removed = await reloaded.request<Schema["MemberProfile"]>(
+    "PATCH",
+    "/api/v1/me/profile",
+    { photoId: null },
+  );
+  assert.equal(removed.photo, null);
+  assert.equal(removed.bio, "새로운 소개");
+  assert.equal(removed.nickname, "사진 있는 서퍼");
+  assert.deepEqual(
+    await reloaded.request("GET", "/api/v1/me/place-records?view=saved"),
+    places,
+  );
+  assert.equal(
+    (
+      await new MockEngine(storage).request<Schema["MemberProfile"]>(
+        "GET",
+        "/api/v1/me/profile",
+      )
+    ).photo,
+    null,
+  );
+});
+
+test("invalid or another account's profile photo leaves all profile fields unchanged", async () => {
+  const { engine, storage } = setup();
+  const before = await engine.request("GET", "/api/v1/me/profile");
+  await assert.rejects(
+    engine.request("PATCH", "/api/v1/me/profile", {
+      photoId: "missing",
+      nickname: "반영되면 안 되는 이름",
+    }),
+    { code: "MEDIA_NOT_AVAILABLE" },
+  );
+  assert.deepEqual(await engine.request("GET", "/api/v1/me/profile"), before);
+  const photo = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  snapshot.accounts.other = {
+    email: "other@example.com",
+    profile: {
+      ...snapshot.accounts.demo.profile,
+      id: "other-profile",
+      photo: null,
+    },
+    records: {},
+    followingIds: [],
+  };
+  snapshot.session.accountId = "other";
+  snapshot.session.profileId = "other-profile";
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const other = new MockEngine(storage);
+  const original = await other.request("GET", "/api/v1/me/profile");
+  await assert.rejects(
+    other.request("PATCH", "/api/v1/me/profile", {
+      photoId: photo.id,
+      bio: "반영되면 안 되는 소개",
+    }),
+    { code: "MEDIA_NOT_AVAILABLE" },
+  );
+  assert.deepEqual(await other.request("GET", "/api/v1/me/profile"), original);
+});
+
+test("a failed profile write preserves the previous photo and text for retry", async () => {
+  const { storage } = setup();
+  let rejectWrites = false;
+  const engine = new MockEngine({
+    ...storage,
+    setItem: (key, value) => {
+      if (rejectWrites) throw new Error("quota");
+      storage.setItem(key, value);
+    },
+  });
+  const first = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  const second = await engine.request<Schema["UploadedMedia"]>(
+    "POST",
+    "/api/v1/media",
+    photoUpload(),
+  );
+  const before = await engine.request<Schema["MemberProfile"]>(
+    "PATCH",
+    "/api/v1/me/profile",
+    { photoId: first.id },
+  );
+  rejectWrites = true;
+  await assert.rejects(
+    engine.request("PATCH", "/api/v1/me/profile", {
+      photoId: second.id,
+      nickname: "저장에 실패할 이름",
+    }),
+    { code: "STORAGE_UNAVAILABLE" },
+  );
+  assert.deepEqual(await engine.request("GET", "/api/v1/me/profile"), before);
+  assert.deepEqual(
+    await new MockEngine(storage).request("GET", "/api/v1/me/profile"),
+    before,
+  );
+  rejectWrites = false;
+  const retried = await engine.request<Schema["MemberProfile"]>(
+    "PATCH",
+    "/api/v1/me/profile",
+    { photoId: second.id },
+  );
+  assert.equal(retried.photo?.id, second.id);
+});
+
 test("photo-only posts retain image order after reload and can remove individual photos", async () => {
   const { engine, storage } = setup();
   const first = await engine.request<Schema["UploadedMedia"]>(

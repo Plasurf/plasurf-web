@@ -572,11 +572,31 @@ export class MockEngine {
           "글자 수를 확인해 주세요.",
           422,
         );
-      if (patch.nickname !== undefined)
-        account.profile.nickname = patch.nickname;
-      if (patch.bio !== undefined) account.profile.bio = patch.bio;
-      if (patch.visibility) account.profile.visibility = patch.visibility;
-      this.persist();
+      const next = structuredClone(account.profile);
+      if (patch.photoId !== undefined) {
+        if (patch.photoId === null) next.photo = null;
+        else {
+          const media = this.db.media[patch.photoId];
+          if (!media || media.profileId !== account.profile.id)
+            throw new ApiError(
+              "MEDIA_NOT_AVAILABLE",
+              "사용할 수 없는 사진이에요. 사진을 다시 선택해 주세요.",
+              422,
+            );
+          next.photo = { id: patch.photoId, url: media.url };
+        }
+      }
+      if (patch.nickname !== undefined) next.nickname = patch.nickname;
+      if (patch.bio !== undefined) next.bio = patch.bio;
+      if (patch.visibility) next.visibility = patch.visibility;
+      const previous = account.profile;
+      account.profile = next;
+      try {
+        this.persist();
+      } catch (error) {
+        account.profile = previous;
+        throw error;
+      }
       return account.profile;
     }
     if (path === "/api/v1/me/place-records" && method === "GET") {
