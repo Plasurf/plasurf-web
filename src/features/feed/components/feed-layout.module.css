@@ -329,7 +329,11 @@
   color: var(--accent);
 }
 @media (max-width: 767px) {
+  /* Inset from the screen edges, in line with the caption and actions. */
   :global(.ig-post-photo):where(.root, .root *) {
+    width: auto;
+    margin-inline: 14px;
+    border: 1px solid #efefef;
     border-radius: 8px;
   }
 }

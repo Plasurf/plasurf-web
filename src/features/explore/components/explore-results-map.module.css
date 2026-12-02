@@ -41,7 +41,8 @@
   position: fixed;
   inset: auto 0 calc(53px + env(safe-area-inset-bottom) + 8px);
   z-index: 36;
-  padding-inline: 16px;
+  /* Clear of the map's own edges (the map sits 16px in from the screen). */
+  padding-inline: 28px;
 }
 
 @media (max-width: 767px) {

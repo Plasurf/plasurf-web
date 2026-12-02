@@ -1,6 +1,8 @@
 .navigation {
   display: flex;
-  gap: 24px;
+  /* Tabs are at least 68px with centred content, so they bring their own
+     space; a small gap keeps the two labels close. */
+  gap: 4px;
   margin: 0 0 24px;
   border-bottom: 1px solid var(--line);
 }
@@ -8,11 +10,12 @@
 .navigation a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   min-width: 68px;
   min-height: 44px;
   margin-bottom: -1px;
-  padding: 0 4px 2px 0;
+  padding: 0 4px 2px;
   border-bottom: 2px solid transparent;
   color: var(--muted);
   font-size: 0.9375rem;
@@ -280,7 +283,9 @@
   }
 
   .homeMap {
-    --map-height: max(330px, calc(100dvh - 200px));
+    /* Fit between the chips (~200px from the top) and the bottom
+       navigation (53px), with a small gap: no scrolling to see the map. */
+    --map-height: max(300px, calc(100dvh - 265px - env(safe-area-inset-bottom)));
     padding-inline: 16px;
   }
 
@@ -425,6 +430,7 @@
   position: fixed;
   inset: auto 0 calc(53px + env(safe-area-inset-bottom) + 8px);
   z-index: 36;
-  padding-inline: 16px;
+  /* Clear of the map's own edges (the map sits 16px in from the screen). */
+  padding-inline: 28px;
 }
 
