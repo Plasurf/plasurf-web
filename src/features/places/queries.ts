@@ -32,8 +32,11 @@ export { MAP_PAGE_LIMIT, type MapArea } from "./map-area";
 export function useAreaPlaces(area: MapArea | undefined, query: string) {
   const accountId = useAccountId();
   const snapped = area && snapArea(area);
+  // Only a keyword search orders by distance from the centre; without one the
+  // centre would only split the cache for the same bounds.
+  const keyArea = snapped && (query ? snapped : snapped.bounds);
   return useQuery({
-    queryKey: [...keys.account(accountId), "explore", "area", query, snapped],
+    queryKey: [...keys.account(accountId), "explore", "area", query, keyArea],
     enabled: !!accountId && !!snapped,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {

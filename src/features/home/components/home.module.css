@@ -370,42 +370,11 @@
   border-top: 1px solid #f1f1f1;
 }
 
-.savers li > button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 0;
-  color: var(--ink);
-  text-align: left;
-}
 
-.savers li > button:hover {
-  opacity: 0.7;
-}
 
-.savers li :global(.avatar) {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-}
 
-.savers li span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
 
-.savers strong {
-  font-size: 0.875rem;
-  font-weight: 600;
-}
 
-.savers small {
-  color: var(--muted);
-  font-size: 0.75rem;
-}
 
 @media (max-width: 767px) {
   .mapHeading {
@@ -456,29 +425,15 @@
   width: min(380px, calc(100% - 96px));
 }
 
-/* Mobile cards stay above the bottom navigation wherever the page is
-   scrolled, so the map behind them remains visible. */
+/* The mobile card stays above the bottom navigation wherever the page is
+   scrolled, so the map behind it remains visible. */
 .previewDock {
   position: fixed;
   inset: auto 0 calc(53px + env(safe-area-inset-bottom) + 8px);
   z-index: 36;
+  padding-inline: 16px;
 }
 
-.carousel {
-  display: flex;
-  gap: 10px;
-  padding: 4px 16px 8px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-}
 
-.carousel::-webkit-scrollbar {
-  display: none;
-}
 
-.carouselItem {
-  flex: 0 0 calc(100% - 40px);
-  scroll-snap-align: center;
-}
+

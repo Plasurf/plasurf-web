@@ -18,7 +18,14 @@ export interface KakaoMap {
   setMinLevel(level: number): void;
   setMaxLevel(level: number): void;
   panTo(position: KakaoLatLng): void;
+  /** Smoothly moves the view by a pixel offset. */
+  panBy(dx: number, dy: number): void;
+  getProjection(): KakaoProjection;
   relayout(): void;
+}
+export interface KakaoProjection {
+  /** Pixel position inside the map container for a coordinate. */
+  containerPointFromCoords(position: KakaoLatLng): { x: number; y: number };
 }
 export interface KakaoOverlay {
   setMap(map: KakaoMap | null): void;

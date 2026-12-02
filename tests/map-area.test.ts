@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { containsPosition, snapArea } from "../src/features/places/map-area";
+import { containsPosition, revealOffset, snapArea } from "../src/features/places/map-area";
 
 const view = (south: number, west: number, north: number, east: number) => ({
   bounds: { south, west, north, east },
@@ -30,4 +30,13 @@ test("snapping stays inside the world", () => {
   const world = snapArea(view(-89.9, -179.9, 89.9, 179.9));
   assert.ok(world.bounds.south >= -90 && world.bounds.north <= 90);
   assert.ok(world.bounds.west >= -180 && world.bounds.east <= 180);
+});
+
+test("reveal moves only a hidden point, and centres it in the visible part", () => {
+  const safe = { top: 48, bottom: 330, left: 48, right: 310 };
+  assert.equal(revealOffset({ x: 150, y: 200 }, safe), null, "already visible: the map stays");
+  // Under a card row below y=330: move the map so the pin lands mid-way.
+  assert.deepEqual(revealOffset({ x: 179, y: 450 }, safe), { dx: 0, dy: 261 });
+  assert.deepEqual(revealOffset({ x: -20, y: 189 }, safe), { dx: -199, dy: 0 });
+  assert.equal(revealOffset({ x: 10, y: 10 }, { top: 100, bottom: 90, left: 0, right: 10 }), null, "no visible area");
 });

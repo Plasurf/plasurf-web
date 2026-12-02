@@ -7,9 +7,10 @@ import { ChevronRight, X } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
 import type { FeedItem } from "@/features/feed/timeline";
 import { useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
+import { ProfileListPerson } from "@/features/profiles/components/profile-list-person";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import type { Place, Schema } from "@/lib/api/types";
-import { Avatar, Loading } from "@/shared/ui/components";
+import { Loading } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./home.module.css";
 
@@ -116,13 +117,8 @@ function PlaceSavers({
       <ul>
         {people.map((profile, index) => (
           <li key={profile.id}>
-            <button type="button" onClick={() => onPerson(profile)}>
-              <Avatar name={profile.nickname ?? profile.username} photo={profile.photo} index={index} />
-              <span>
-                <strong>{profile.nickname ?? profile.username}</strong>
-                <small>@{profile.username}</small>
-              </span>
-            </button>
+            {/* Savers are people I follow, never me. */}
+            <ProfileListPerson profile={profile} index={index} own={false} onOpen={() => onPerson(profile)} onNavigate={() => {}} />
           </li>
         ))}
       </ul>

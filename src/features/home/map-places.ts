@@ -1,7 +1,6 @@
 import { containsPosition, type MapArea } from "@/features/places/map-area";
 import type { MapHighlight } from "@/lib/discovery/source";
 import type { Place, PlaceDetail, ReviewFeedEntry } from "@/lib/api/types";
-import { RECENT_DAYS } from "./recent-places";
 
 /** Why a place is on the home map, strongest signal first. */
 export type MapReason =
@@ -22,6 +21,9 @@ export const REASON_BADGE: Partial<Record<MapReasonKind, string>> = {
   opened: "OPEN",
 };
 
+/** A following review this recent makes a place NEW. */
+export const RECENT_DAYS = 7;
+/** A place opened this recently is OPEN. */
 export const OPENED_DAYS = 14;
 
 export type HomeMapFilter = "all" | "review" | "trending" | "opened";
@@ -59,6 +61,8 @@ export type HomeMapPlaces = {
   all: Place[];
   /** Reasons per place id, sorted by REASON_PRIORITY. */
   reasons: Map<string, MapReason[]>;
+  /** The strongest reason for a place (what its pin badge and card lead with). */
+  primary: (id: string) => MapReason | undefined;
   counts: Record<HomeMapFilter, number>;
 };
 
@@ -118,7 +122,8 @@ export function buildHomeMap(
   const matching = filter === "all" ? all : all.filter(has(filter));
   const places = matching.slice(0, maxPins);
   for (const place of matching.slice(maxPins)) if (kept.has(place.id)) places.push(place);
-  return { places, hidden: matching.length - places.length, all, reasons, counts };
+  const primary = (id: string) => reasons.get(id)?.[0];
+  return { places, hidden: matching.length - places.length, all, reasons, primary, counts };
 }
 
 function compareReasons(a: MapReason, b: MapReason) {

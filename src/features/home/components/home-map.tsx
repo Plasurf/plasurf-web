@@ -1,28 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { useFollowingReviewFeed } from "@/features/feed/queries";
-import { MapCanvas } from "@/features/places/components/map-canvas";
+import { MapCanvas, type RevealRequest } from "@/features/places/components/map-canvas";
 import { useAreaPlaces, usePlace, type MapArea } from "@/features/places/queries";
-import type { Place } from "@/lib/api/types";
 import { Loading } from "@/shared/ui/components";
 import {
   REASON_BADGE,
   buildHomeMap,
   distanceMeters,
-  homeMapFilterParam,
   parseHomeMapFilter,
   recentReviews,
   summaryFromDetail,
-  type HomeMapFilter,
 } from "../map-places";
 import { useMapHighlights } from "../queries";
-import { RECENT_DAYS } from "../recent-places";
 import { useCurrentLocation } from "../use-current-location";
+import { MapFilters, MapStatus, setFilterParam, type MapLoadState } from "./home-map-chrome";
 import { HomePlaceFeed } from "./home-place-feed";
-import { MapCardCarousel } from "./map-card-carousel";
 import { MapPlaceCard } from "./map-place-card";
 import { PlaceFeedScreen } from "./place-feed-screen";
 import styles from "./home.module.css";
@@ -32,13 +28,6 @@ const mobileQuery = "(max-width: 767px)";
 const AREA_DELAY = 250;
 // Zoom level (Kakao: larger is farther) from which plain pins become dots.
 const COMPACT_LEVEL = 6;
-
-const FILTERS: { id: HomeMapFilter; label: string }[] = [
-  { id: "all", label: "전체" },
-  { id: "review", label: "지인 새 기록" },
-  { id: "trending", label: "인기" },
-  { id: "opened", label: "새로 오픈" },
-];
 
 function subscribeToViewport(onChange: () => void) {
   const media = window.matchMedia(mobileQuery);
@@ -52,17 +41,6 @@ function isMobileViewport() {
 
 function isMobileOnServer() {
   return false;
-}
-
-function setFilterParam(filter: HomeMapFilter) {
-  const url = new URL(window.location.href);
-  const value = homeMapFilterParam(filter);
-  if (value) url.searchParams.set("layer", value);
-  else url.searchParams.delete("layer");
-  // Keep only our own history marker: passing Next's internal state through
-  // makes the router treat this as its own navigation and skip the update.
-  const placeFeed = window.history.state?.homePlaceFeed;
-  window.history.replaceState(placeFeed ? { homePlaceFeed: placeFeed } : null, "", url);
 }
 
 export function HomeMap({
@@ -87,6 +65,10 @@ export function HomeMap({
   const [area, setArea] = useState<MapArea>();
   const areaTimer = useRef<number>(undefined);
   const mapHeading = useRef<HTMLHeadingElement>(null);
+  // Mobile: the card docks at the bottom and may cover the tapped pin; each
+  // tap asks the map (once) to bring the previewed pin above it.
+  const [revealSeq, setRevealSeq] = useState(0);
+  const dock = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.clearTimeout(areaTimer.current), []);
 
   const areaPlaces = useAreaPlaces(area, "");
@@ -114,7 +96,18 @@ export function HomeMap({
   const feedPlace = listed ?? (linked.data ? summaryFromDetail(linked.data) : undefined);
   const selected = feedId ?? preview?.id;
 
-  const selectPin = useCallback((id: string) => setPreviewId(id), []);
+  function tapPin(id: string) {
+    setPreviewId(id);
+    if (mobile) setRevealSeq((seq) => seq + 1);
+  }
+
+  function closePreview() {
+    setPreviewId(undefined);
+  }
+
+  const revealRequest: RevealRequest | undefined = revealSeq && preview
+    ? { position: preview.position, seq: revealSeq, safeBottom: () => dock.current?.getBoundingClientRect().top }
+    : undefined;
 
   function openFeed(id: string) {
     if (mobile) onOpenPlaceFeed(id);
@@ -127,14 +120,14 @@ export function HomeMap({
     if (!mobile) mapHeading.current?.focus({ preventScroll: true });
   }
 
-  const card = (place: Place, onClose?: () => void) => (
+  const previewCard = preview && (
     <MapPlaceCard
-      place={place}
-      reasons={map.reasons.get(place.id) ?? [{ kind: "saved" }]}
-      distance={location.position ? distanceMeters(location.position, place.position) : undefined}
+      place={preview}
+      reasons={map.reasons.get(preview.id) ?? [{ kind: "saved" }]}
+      distance={location.position ? distanceMeters(location.position, preview.position) : undefined}
       now={now}
-      onOpenFeed={() => openFeed(place.id)}
-      onClose={onClose}
+      onOpenFeed={() => openFeed(preview.id)}
+      onClose={closePreview}
     />
   );
 
@@ -149,50 +142,46 @@ export function HomeMap({
     </div>
   );
 
-  const loadFailed = feed.isError || areaPlaces.isError;
-  const empty = {
-    all: "이 지역에는 표시할 장소가 없어요. 지도를 옮겨 보세요.",
-    review: `최근 ${RECENT_DAYS}일 동안 지인이 남긴 새 기록이 없어요.`,
-    trending: "지금 인기 있는 장소가 없어요.",
-    opened: "최근 새로 문을 연 장소가 없어요.",
-  }[filter];
+  const load: MapLoadState = feed.isError || areaPlaces.isError
+    ? {
+        kind: "failed",
+        retrying: feed.isFetching || areaPlaces.isFetching,
+        onRetry: () => {
+          if (feed.isError) void feed.refetch();
+          if (areaPlaces.isError) void areaPlaces.refetch();
+        },
+      }
+    : feed.isPending || (filter === "all" && areaPlaces.isPending)
+      ? { kind: "loading" }
+      : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated };
 
   return (
     <>
       <section className={styles.homeMap} aria-labelledby="home-map-heading">
         <header className={styles.mapHeading}>
           <h1 id="home-map-heading" ref={mapHeading} tabIndex={-1}>주변 지인의 장소</h1>
-          <div className={styles.mapFilters} role="group" aria-label="지도에 표시할 장소">
-            {/* Always show every chip so the row doesn't shift as the map moves; counts may be 0. */}
-            {FILTERS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={filter === id}
-                onClick={() => {
-                  setPreviewId(undefined);
-                  setFilterParam(id);
-                }}
-              >
-                {id !== "all" && <span className={styles.chipBadge} aria-hidden="true">{badgeFor(id)}</span>}
-                {label}
-                <span className={styles.filterCount}>{map.counts[id]}</span>
-              </button>
-            ))}
-          </div>
+          <MapFilters
+            filter={filter}
+            counts={map.counts}
+            onChange={(next) => {
+              closePreview();
+              setFilterParam(next);
+            }}
+          />
         </header>
         <div className={styles.mapStage}>
           <div className={styles.mapFrame}>
             <MapCanvas
               places={map.places}
               selected={selected}
-              onSelect={({ id }) => selectPin(id)}
+              onSelect={({ id }) => tapPin(id)}
               markerBadge={({ id }) => {
-                const [primary] = map.reasons.get(id) ?? [];
-                return primary ? REASON_BADGE[primary.kind] : undefined;
+                const reason = map.primary(id);
+                return reason && REASON_BADGE[reason.kind];
               }}
               fit={feed.isPending || highlights.isPending ? false : "once"}
               compactFromLevel={COMPACT_LEVEL}
+              reveal={revealRequest}
               onIdle={(next) => {
                 window.clearTimeout(areaTimer.current);
                 areaTimer.current = window.setTimeout(() => setArea(next), AREA_DELAY);
@@ -210,7 +199,7 @@ export function HomeMap({
                 <HomePlaceFeed
                   key={feedPlace.id}
                   place={feedPlace}
-                  recent={map.reasons.get(feedPlace.id)?.[0]?.kind === "review"}
+                  recent={map.primary(feedPlace.id)?.kind === "review"}
                   onClose={closeFeed}
                 />
               ) : (
@@ -223,67 +212,21 @@ export function HomeMap({
               )}
             </aside>
           ) : !mobile && preview ? (
-            <div className={styles.previewCard}>{card(preview, () => setPreviewId(undefined))}</div>
+            <div className={styles.previewCard}>{previewCard}</div>
           ) : null}
           {mobile && preview && !placeFeedId && (
-            <div className={styles.previewDock}>
-              <MapCardCarousel
-                places={map.places}
-                selected={preview.id}
-                onSelect={selectPin}
-                renderCard={(place) => card(place, () => setPreviewId(undefined))}
-              />
-            </div>
+            <div className={styles.previewDock} ref={dock}>{previewCard}</div>
           )}
         </div>
-        {loadFailed ? (
-          <div className={styles.feedback} role="alert">
-            <span>지인의 장소를 불러오지 못했어요.</span>
-            <button
-              type="button"
-              className="text-link"
-              disabled={feed.isFetching || areaPlaces.isFetching}
-              onClick={() => {
-                if (feed.isError) void feed.refetch();
-                if (areaPlaces.isError) void areaPlaces.refetch();
-              }}
-            >
-              다시 시도
-            </button>
-          </div>
-        ) : feed.isPending || (filter === "all" && areaPlaces.isPending) ? (
-          <p className={styles.feedback} role="status">지인의 장소를 불러오는 중…</p>
-        ) : map.places.length === 0 ? (
-          <p className={styles.feedback} role="status">{empty}</p>
-        ) : map.hidden > 0 || areaPlaces.data?.truncated ? (
-          <p className={styles.feedback} role="status">
-            이 지역의 장소가 많아 눈여겨볼 {map.places.length}곳을 먼저 보여드려요. 지도를 확대하면 더 보여요.
-          </p>
-        ) : (
-          <p className={`${styles.feedback} ${styles.legend}`}>
-            <span><b>NEW</b> 최근 {RECENT_DAYS}일 지인 리뷰</span>
-            <span><b>HOT</b> 이번 주 인기</span>
-            <span><b>OPEN</b> 최근 문을 연 곳</span>
-          </p>
-        )}
-        {location.status === "denied" && (
-          <p className={styles.feedback} role="status">브라우저에서 위치 접근을 허용하면 현재 위치와 거리를 볼 수 있어요.</p>
-        )}
-        {location.status === "unavailable" && (
-          <p className={styles.feedback} role="status">현재 위치를 확인하지 못했어요.</p>
-        )}
+        <MapStatus load={load} filter={filter} location={location.status} />
       </section>
       {mobile && placeFeedId && (
         <PlaceFeedScreen key={placeFeedId} onBack={closeFeed}>
           {feedPlace ? (
-            <HomePlaceFeed place={feedPlace} recent={map.reasons.get(feedPlace.id)?.[0]?.kind === "review"} />
+            <HomePlaceFeed place={feedPlace} recent={map.primary(feedPlace.id)?.kind === "review"} />
           ) : unavailable}
         </PlaceFeedScreen>
       )}
     </>
   );
-}
-
-function badgeFor(filter: HomeMapFilter) {
-  return filter === "review" ? "NEW" : filter === "trending" ? "HOT" : "OPEN";
 }

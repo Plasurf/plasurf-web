@@ -1,22 +1,30 @@
 "use client";
 import { useMyRecordIndex } from "@/features/places/hooks";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Bookmark, LocateFixed, Minus, Plus, Scan } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
 import type { Place } from "@/lib/api/types";
-import type { KakaoOverlay } from "@/lib/kakao-maps";
-import type { MapArea } from "@/features/places/queries";
-import { TypeIcon } from "@/shared/ui/components";
-import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap, type KakaoMapRuntime } from "../use-kakao-map";
+import { revealOffset, type MapArea } from "@/features/places/map-area";
+import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap } from "../use-kakao-map";
+import { PlaceMarker, type MapPlace } from "./place-marker";
 import styles from "./map-canvas.module.css";
 
-// A press that moves further than this is a map drag, not a pin tap.
-const TAP_SLOP = 8;
+// Keep a revealed pin this far from the edges of the unobstructed area.
+const REVEAL_MARGIN = 48;
 
-type MapPlace = Pick<Place, "id" | "name" | "position" | "primaryType"> & {
-  effectiveIconCode?: string;
+/** Ask the map to bring a position into the unobstructed view. */
+export type RevealRequest = {
+  position: Place["position"];
+  /** Changes for every request, so repeating the same place still works. */
+  seq: number;
+  /**
+   * Viewport y (px) below which the map is covered, e.g. by a card row.
+   * Read when the reveal runs (after render), so a row opening in the same
+   * update is measured.
+   */
+  safeBottom?: () => number | undefined;
 };
+
 type CurrentLocation = {
   position?: Place["position"];
   locating: boolean;
@@ -31,7 +39,7 @@ function validPosition(place: MapPlace) {
 
 export function MapCanvas<T extends MapPlace>({
   places, selected, onSelect, simple = false, currentLocation, markerBadge,
-  fit = true, initialCenter, onIdle, compactFromLevel,
+  fit = true, initialCenter, onIdle, compactFromLevel, reveal,
 }: {
   places: T[];
   selected?: string;
@@ -48,6 +56,7 @@ export function MapCanvas<T extends MapPlace>({
   initialCenter?: Place["position"];
   /** Called with the visible area after the map settles (load, pan, zoom). */
   onIdle?: (area: MapArea) => void;
+  reveal?: RevealRequest;
   /**
    * From this zoom level outward, names are hidden and pins without a badge
    * shrink to dots so dense areas stay readable. The selected pin stays full.
@@ -59,6 +68,14 @@ export function MapCanvas<T extends MapPlace>({
   const position = currentLocation?.position;
   const compact = compactFromLevel !== undefined && level >= compactFromLevel;
   const validPlaces = places.filter(validPosition);
+  // Pins are memoised; hand them one stable callback that reads the latest
+  // props, so a parent re-render doesn't re-render every pin.
+  const latest = useRef({ places, onSelect });
+  useLayoutEffect(() => { latest.current = { places, onSelect }; });
+  const selectPin = useCallback((id: string) => {
+    const place = latest.current.places.find((item) => item.id === id);
+    if (place) latest.current.onSelect?.(place);
+  }, []);
   // Selection and saved-state changes must not reset a map the user has moved.
   const coordinates = JSON.stringify(validPlaces.map((place) => [place.position.latitude, place.position.longitude]));
 
@@ -146,8 +163,33 @@ export function MapCanvas<T extends MapPlace>({
   useEffect(() => {
     if (!runtime || !selected || selectedLatitude === undefined || selectedLongitude === undefined) return;
     const point = new runtime.maps.LatLng(selectedLatitude, selectedLongitude);
-    if (!runtime.map.getBounds().contain(point)) runtime.map.panTo(point);
+    if (runtime.map.getBounds().contain(point)) return;
+    runtime.map.panTo(point);
   }, [runtime, selected, selectedLatitude, selectedLongitude]);
+
+  // Reveal: if the position is off screen or under something covering the
+  // map (page edges, a card row), pan just enough to centre it in the part
+  // of the map that is actually visible. The zoom level is kept.
+  const revealSeq = reveal?.seq;
+  const revealTarget = useEffectEvent(() => reveal);
+  useEffect(() => {
+    const request = revealTarget();
+    const element = surface.current;
+    if (!runtime || !request || !element) return;
+    const box = element.getBoundingClientRect();
+    const point = runtime.map.getProjection().containerPointFromCoords(
+      new runtime.maps.LatLng(request.position.latitude, request.position.longitude),
+    );
+    // The visible part of the map, in container pixels.
+    const offset = revealOffset(point, {
+      top: Math.max(0, -box.top) + REVEAL_MARGIN,
+      bottom: Math.min(box.height, (request.safeBottom?.() ?? window.innerHeight) - box.top) - REVEAL_MARGIN,
+      left: REVEAL_MARGIN,
+      right: box.width - REVEAL_MARGIN,
+    });
+    if (!offset) return;
+    runtime.map.panBy(offset.dx, offset.dy);
+  }, [runtime, revealSeq, surface]);
 
   return (
     <div
@@ -175,7 +217,7 @@ export function MapCanvas<T extends MapPlace>({
             simple={simple || (compact && !isSelected)}
             dot={compact && !isSelected && !badge}
             badge={badge}
-            onSelect={() => onSelect?.(place)}
+            onSelect={selectPin}
           />
         );
       })}
@@ -205,67 +247,5 @@ export function MapCanvas<T extends MapPlace>({
         </div>
       )}
     </div>
-  );
-}
-
-function PlaceMarker({ runtime, place, selected, saved, iconCode, simple, dot = false, badge, onSelect }: {
-  runtime: KakaoMapRuntime;
-  place: MapPlace;
-  selected: boolean;
-  saved: boolean;
-  iconCode: string;
-  simple: boolean;
-  /** Render as a small dot (dense, zoomed-out areas). */
-  dot?: boolean;
-  badge?: string;
-  onSelect: () => void;
-}) {
-  const [container, setContainer] = useState<HTMLDivElement>();
-  const overlay = useRef<KakaoOverlay | null>(null);
-  const press = useRef<{ id: number; x: number; y: number } | null>(null);
-  const { latitude, longitude } = place.position;
-  useEffect(() => {
-    const content = document.createElement("div");
-    content.className = styles.overlay;
-    const marker = new runtime.maps.CustomOverlay({
-      map: runtime.map, content,
-      position: new runtime.maps.LatLng(latitude, longitude),
-      // Not "clickable": the map must still receive a drag that starts on a
-      // pin (dense areas are mostly pins under a finger). Taps are detected
-      // below from pointer movement instead.
-      clickable: false, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5,
-    });
-    overlay.current = marker;
-    setContainer(content);
-    return () => { marker.setMap(null); overlay.current = null; };
-  }, [runtime, latitude, longitude]);
-  useEffect(() => { overlay.current?.setZIndex(selected ? 20 : badge ? 10 : 5); }, [selected, badge, container]);
-  if (!container) return null;
-  return createPortal(
-    <button
-      type="button"
-      className={`map-marker ${styles.marker} ${dot ? styles.dot : ""} ${selected ? "marker-selected" : ""} ${saved ? "marker-saved" : ""}`}
-      aria-label={[place.name, badge, saved && "저장됨"].filter(Boolean).join(", ")} aria-pressed={selected}
-      onPointerDown={(event) => { press.current = { id: event.pointerId, x: event.clientX, y: event.clientY }; }}
-      onPointerCancel={() => { press.current = null; }}
-      onPointerUp={(event) => {
-        const start = press.current;
-        press.current = null;
-        if (!start || start.id !== event.pointerId) return;
-        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP) return;
-        event.stopPropagation();
-        onSelect();
-      }}
-      // Pointer taps are handled above; this keeps Enter/Space working.
-      onClick={(event) => { event.stopPropagation(); if (event.detail === 0) onSelect(); }}
-    >
-      {badge && <span className={styles.markerBadge} aria-hidden="true">{badge}</span>}
-      {dot ? <span className={styles.dotMark} aria-hidden="true" /> : <span className="marker-icon">
-        <TypeIcon type={iconCode} size={20} />
-        {saved && <Bookmark className="marker-bookmark" size={10} fill="currentColor" />}
-      </span>}
-      {!simple && <span className={`marker-name ${styles.markerName}`}>{place.name}</span>}
-    </button>,
-    container,
   );
 }

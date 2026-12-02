@@ -35,3 +35,15 @@ export function containsPosition(area: MapArea, { latitude, longitude }: Schema[
   const { south, west, north, east } = area.bounds;
   return latitude >= south && latitude <= north && longitude >= west && longitude <= east;
 }
+
+export type ScreenRect = { top: number; bottom: number; left: number; right: number };
+
+/**
+ * Pixel offset that brings `point` to the middle of `safe`, or null when the
+ * point is already inside it (no camera move).
+ */
+export function revealOffset(point: { x: number; y: number }, safe: ScreenRect): { dx: number; dy: number } | null {
+  if (safe.bottom <= safe.top || safe.right <= safe.left) return null;
+  if (point.x >= safe.left && point.x <= safe.right && point.y >= safe.top && point.y <= safe.bottom) return null;
+  return { dx: point.x - (safe.left + safe.right) / 2, dy: point.y - (safe.top + safe.bottom) / 2 };
+}

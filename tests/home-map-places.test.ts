@@ -21,6 +21,13 @@ test("recent reviews keep the last seven days, newest first", () => {
   assert.deepEqual(recent.map(({ record }) => record.id), ["r8", "r1", "r2", "r3", "r5", "r6"]);
 });
 
+test("recent reviews skip future and unparseable dates", () => {
+  const future = { ...feed[0], record: { ...feed[0].record, id: "future", updatedAt: "2026-12-03T00:00:00Z" } };
+  const invalid = { ...feed[0], record: { ...feed[0].record, id: "invalid", updatedAt: "not a date" } };
+  const ids = recentReviews([future, invalid, ...feed], now).map(({ record }) => record.id);
+  assert.ok(!ids.includes("future") && !ids.includes("invalid"));
+});
+
 test("reasons follow priority and places are ordered by their strongest reason", () => {
   const map = buildHomeMap([place("p2"), place("p6")], recentReviews(feed, now), mapHighlights(now), "all", now);
   // p5 has a new review and is trending: the review wins, HOT stays as a secondary reason.
