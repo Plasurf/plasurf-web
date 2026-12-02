@@ -85,14 +85,22 @@
 }
 /* Zoomed-out plain pins: a small dot that keeps the 44px hit area. */
 .dotMark {
-  width: 12px;
-  height: 12px;
-  border: 2px solid white;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid white;
   border-radius: 50%;
   background: var(--ink);
   box-shadow: 0 1px 3px #0005;
 }
-.marker.dot:global(.marker-saved) .dotMark {
-  outline: 2px solid var(--ink);
-  outline-offset: 1px;
+/* The selected place stays a dot when zoomed out, just a little larger. */
+.marker.dot:global(.marker-selected) .dotMark {
+  transform: scale(1.35);
+}
+/* A place with a badge (NEW/HOT/OPEN) stays a little more visible: a larger
+   rounded square, the same for every badge. */
+.marker.dot[data-badge] .dotMark {
+  width: 13px;
+  height: 13px;
+  border-width: 2px;
+  border-radius: 4px;
 }

@@ -59,6 +59,7 @@ export const PlaceMarker = memo(function PlaceMarker({ runtime, place, selected,
       className={`map-marker ${styles.marker} ${dot ? styles.dot : ""} ${selected ? "marker-selected" : ""} ${saved ? "marker-saved" : ""}`}
       aria-label={[place.name, badge, saved && "저장됨"].filter(Boolean).join(", ")} aria-pressed={selected}
       data-place-id={place.id}
+      data-badge={badge}
       onPointerDown={(event) => { press.current = { id: event.pointerId, x: event.clientX, y: event.clientY }; }}
       onPointerCancel={() => { press.current = null; }}
       onPointerUp={(event) => {
@@ -81,9 +82,9 @@ export const PlaceMarker = memo(function PlaceMarker({ runtime, place, selected,
       // Pointer taps are handled above; this keeps Enter/Space working.
       onClick={(event) => { event.stopPropagation(); if (event.detail === 0) onSelect(place.id); }}
     >
-      {badge && <span className={styles.markerBadge} aria-hidden="true">{badge}</span>}
+      {badge && !dot && <span className={styles.markerBadge} aria-hidden="true">{badge}</span>}
       {dot ? <span className={styles.dotMark} aria-hidden="true" /> : <span className="marker-icon">
-        <TypeIcon type={iconCode} size={20} />
+        <TypeIcon type={iconCode} size={18} />
         {saved && <Bookmark className="marker-bookmark" size={10} fill="currentColor" />}
       </span>}
       {!simple && <span className={`marker-name ${styles.markerName}`}>{place.name}</span>}

@@ -50,7 +50,7 @@ function validPosition(place: MapPlace) {
 
 export function MapCanvas<T extends MapPlace>({
   places, selected, onSelect, simple = false, currentLocation, markerBadge,
-  fit = true, initialCenter, camera, onIdle, compactFromLevel, reveal,
+  fit = true, initialCenter, camera, onIdle, compactFromLevel, compactBadges = false, reveal,
 }: {
   places: T[];
   selected?: string;
@@ -71,9 +71,11 @@ export function MapCanvas<T extends MapPlace>({
   reveal?: RevealRequest;
   /**
    * From this zoom level outward, names are hidden and pins without a badge
-   * shrink to dots so dense areas stay readable. The selected pin stays full.
+   * shrink to dots so dense areas stay readable (a selected dot stays a dot).
    */
   compactFromLevel?: number;
+  /** Shrink badged pins to dots too (by default they stay full). */
+  compactBadges?: boolean;
 }) {
   const records = useMyRecordIndex();
   const { surface, runtime, error, level, retry } = useKakaoMap();
@@ -245,8 +247,8 @@ export function MapCanvas<T extends MapPlace>({
             key={place.id} runtime={runtime} place={place}
             selected={isSelected} saved={!!records[place.id]?.saved}
             iconCode={place.effectiveIconCode ?? records[place.id]?.savedPlaceIconCode ?? place.primaryType.code}
-            simple={simple || (compact && !isSelected)}
-            dot={compact && !isSelected && !badge}
+            simple={simple || compact}
+            dot={compact && (compactBadges || !badge)}
             badge={badge}
             onSelect={selectPin}
           />
