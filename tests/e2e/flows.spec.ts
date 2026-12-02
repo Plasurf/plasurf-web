@@ -227,7 +227,7 @@ test("place save, memo and review stay consistent across detail, profile and rel
 test("follow updates recommendation, profile summary and following feed together", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/feed");
   await expect(page.locator(".ig-home-tabs")).toHaveCount(0);
   await page
     .getByRole("button", { name: "하나 프로필 보기", exact: true })
@@ -249,7 +249,7 @@ test("follow updates recommendation, profile summary and following feed together
   await page.keyboard.press("Escape");
   await expect(unfollow).toBeHidden();
   await expect(following).toBeFocused();
-  await page.goto("/");
+  await page.goto("/feed");
   await expect(
     page.getByRole("heading", { name: "팔로우 추천", exact: true }),
   ).toBeVisible();
@@ -267,6 +267,70 @@ test("follow updates recommendation, profile summary and following feed together
   await expect(
     page.locator(".ig-post-author").filter({ hasText: "hana.coffee" }),
   ).toHaveCount(0);
+});
+
+test("home opens on the following feed and switches to the map", async ({ page }) => {
+  await page.goto("/");
+  const navigation = page.getByRole("navigation", { name: "홈 보기" });
+  const map = navigation.getByRole("link", { name: "지도", exact: true });
+  const feed = navigation.getByRole("link", { name: "피드", exact: true });
+
+  await expect(navigation.getByRole("link")).toHaveText(["피드", "지도"]);
+  await expect(feed).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".ig-post")).toHaveCount(7);
+  const textOnly = page.locator(".ig-post").filter({ hasText: "평일 오전이라 한산했어요." });
+  await expect(textOnly).toHaveCount(1);
+  await expect(textOnly.locator(".ig-post-photo")).toHaveCount(0);
+  await expect(page.locator(".ig-post-photo")).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "팔로우 추천", exact: true })).toBeVisible();
+  const feedNavigation = (await navigation.boundingBox())!;
+  await map.click();
+  await expect(page).toHaveURL(/\/\?view=map$/);
+  await expect(map).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "장소 지도" })).toBeVisible();
+  const mapNavigation = (await navigation.boundingBox())!;
+  expect(mapNavigation.x).toBeCloseTo(feedNavigation.x, 0);
+  expect(mapNavigation.width).toBeCloseTo(feedNavigation.width, 0);
+  expect((await feed.boundingBox())?.x).toBeCloseTo(mapNavigation.x, 0);
+  await expect(page.locator(".ig-post")).toHaveCount(0);
+  await feed.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(feed).toHaveAttribute("aria-current", "page");
+});
+
+test("an open place feed moves between the mobile screen and desktop map overlay", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?placeFeed=p1");
+  const screen = page.getByRole("main", { name: "장소 피드", exact: true });
+  await expect(screen.getByRole("heading", { name: "오후의 여백" })).toBeVisible();
+  await expect(screen.getByRole("article")).toHaveCount(2);
+  await expect(screen.locator(".ig-post-photo")).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "장소 피드" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "모바일 주요 메뉴" })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const mapSection = page.getByRole("region", { name: "지인의 새 장소", exact: true });
+  const overlay = mapSection.getByRole("complementary", { name: "선택한 장소 피드", exact: true });
+  await expect(screen).toHaveCount(0);
+  await expect(mapSection).toBeVisible();
+  await expect(overlay.getByRole("heading", { name: "오후의 여백" })).toBeVisible();
+  await expect(overlay.getByRole("article")).toHaveCount(2);
+  const map = mapSection.getByRole("region", { name: "장소 지도" });
+  const mapBounds = (await map.boundingBox())!;
+  const overlayBounds = (await overlay.boundingBox())!;
+  expect(overlayBounds.x).toBeGreaterThan(mapBounds.x);
+  expect(overlayBounds.x + overlayBounds.width).toBeLessThan(mapBounds.x + mapBounds.width);
+  expect(overlayBounds.y).toBeGreaterThan(mapBounds.y);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(overlay).toHaveCount(0);
+  await expect(screen.getByRole("article")).toHaveCount(2);
+  await screen.getByRole("button", { name: "지도로 돌아가기", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?view=map$/);
+  await expect(screen).toHaveCount(0);
+  await expect(map).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  expect((await map.boundingBox())?.width).toBeCloseTo(mapBounds.width, 0);
 });
 
 test("profile photo preview, cancel and persisted save keep the centered design", async ({

@@ -184,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
     );
   return (
-    <div className={`app-shell ig-app ${styles.root}`}>
+    <div id="app-shell" className={`app-shell ig-app ${styles.root}`}>
       <a href="#main-content" className="skip-link">
         본문으로 건너뛰기
       </a>

@@ -92,6 +92,54 @@ export const feed: FeedEntry[] = [
       updatedAt: "2026-11-27T04:00:00Z",
     },
   },
+  {
+    place: places[2],
+    record: {
+      id: "r5",
+      placeId: "p3",
+      author: profileSummary(friends[0]),
+      rating: 4.5,
+      review: "창가에 놓인 독립출판물이 좋았어요. 다음에는 산문집을 한 권 골라 오려고요.",
+      photos: [],
+      updatedAt: "2026-11-26T07:00:00Z",
+    },
+  },
+  {
+    place: places[4],
+    record: {
+      id: "r6",
+      placeId: "p5",
+      author: profileSummary(friends[1]),
+      rating: 4,
+      review: "평일 오전이라 한산했어요. 연못에서 은행나무 길까지 걸으니 30분 정도 걸렸어요.",
+      photos: [],
+      updatedAt: "2026-11-26T03:00:00Z",
+    },
+  },
+  {
+    place: places[7],
+    record: {
+      id: "r7",
+      placeId: "p8",
+      author: profileSummary(friends[2]),
+      rating: 4.5,
+      review: "늦은 저녁에 갔는데 조용해서 대화하기 좋았어요. 따뜻한 수프가 기억에 남아요.",
+      photos: [],
+      updatedAt: "2026-11-25T07:00:00Z",
+    },
+  },
+  {
+    place: places[0],
+    record: {
+      id: "r4",
+      placeId: "p1",
+      author: profileSummary(friends[1]),
+      rating: 4,
+      review: "서울숲을 걷고 들렀어요. 창가에 앉아 골목을 바라보기 좋은 곳이에요.",
+      photos: [],
+      updatedAt: "2026-11-23T06:00:00Z",
+    },
+  },
 ];
 
 export function emptyRecord(placeId: string): PlaceRecord {

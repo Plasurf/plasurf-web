@@ -1,0 +1,299 @@
+.navigation {
+  display: flex;
+  gap: 24px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.navigation a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 68px;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 0 4px 2px 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.navigation a[aria-current="page"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+.homeMap {
+  --map-height: max(400px, calc(100dvh - 160px));
+  padding-bottom: 20px;
+}
+
+:global(.main-content.ig-home-page):has(.navigation) {
+  max-width: none;
+}
+
+.mapHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding-bottom: 10px;
+}
+
+.mapHeading h1 {
+  margin: 0;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+
+.mapHeading > span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.mapStage {
+  position: relative;
+  isolation: isolate;
+}
+
+.mapFrame {
+  isolation: isolate;
+  height: var(--map-height);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.feedOverlay {
+  position: absolute;
+  inset: 14px 14px 14px auto;
+  z-index: 1;
+  width: clamp(280px, 40%, 410px);
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 4px 20px #0002;
+}
+
+.mapStage:has(.feedOverlay) :global(.map-controls) {
+  right: auto;
+  left: 16px;
+}
+
+.closeOverlay {
+  margin-left: auto;
+}
+
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.placeFeed {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.placeFeed:focus,
+.mapHeading h1:focus {
+  outline: none;
+}
+
+.stackScreen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  overflow: hidden;
+  background: white;
+  color: var(--ink);
+}
+
+:global(body):has(.stackScreen) {
+  overflow: hidden;
+}
+
+.stackHeader {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 56px;
+  padding-inline: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.stackHeader > button {
+  width: 44px;
+  height: 44px;
+}
+
+.stackHeader h1 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.stackHeader h1:focus {
+  outline: none;
+}
+
+.stackContent {
+  flex: 1;
+  min-height: 0;
+  width: min(100%, 502px);
+  margin: 0 auto;
+  padding: 16px 16px max(18px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.screenFeed .feedBody {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stackScreen {
+    animation: stack-enter 200ms ease-out;
+  }
+}
+
+@keyframes stack-enter {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.feedBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+
+.placeSummary {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.placeFeed .placeSummary {
+  grid-template-columns: 58px minmax(0, 1fr) auto;
+  gap: 10px;
+  padding: 10px;
+}
+
+.placeFeed .placeSummary > button {
+  align-self: start;
+  width: 30px;
+  height: 30px;
+}
+
+.placePhoto {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.placePhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.placeInfo h2 {
+  margin: 2px 0 3px;
+  font-size: 1rem;
+}
+
+.placeInfo > span,
+.placeInfo p,
+.feedHeading > span {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.placeLink {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  color: var(--ink);
+}
+
+.placeLink:is(:focus-visible, :hover) {
+  text-decoration: underline;
+}
+
+.placeLink svg {
+  flex-shrink: 0;
+}
+
+.feedHeading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 24px 0 14px;
+}
+
+.feedHeading h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+@media (min-width: 768px) {
+  :global(html):has(.navigation) {
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (max-width: 1150px) {
+  .homeMap {
+    --map-height: max(360px, calc(100dvh - 224px));
+  }
+}
+
+@media (max-width: 767px) {
+  .navigation {
+    margin: 0 16px 14px;
+  }
+
+  .homeMap {
+    --map-height: max(330px, calc(100dvh - 200px));
+    padding-inline: 16px;
+  }
+
+  .mapHeading {
+    min-height: 36px;
+  }
+
+  .mapFrame {
+    border-radius: 11px;
+  }
+}

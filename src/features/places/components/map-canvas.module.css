@@ -27,6 +27,22 @@
 .controls:global(.map-controls) {
   z-index: 2;
 }
+.locationControls button {
+  width: 44px;
+  height: 44px;
+}
+.currentMarker {
+  width: 18px;
+  height: 18px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #2865c8;
+  box-shadow: 0 0 0 5px #2865c826, 0 2px 5px #0004;
+  pointer-events: none;
+}
+.surface div:has(> .currentMarker) {
+  pointer-events: none;
+}
 .overlay {
   width: 44px;
   height: 44px;
@@ -49,5 +65,21 @@
   top: calc(100% + 4px);
   left: 50%;
   transform: translateX(-50%);
+  pointer-events: none;
+}
+.markerBadge {
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 5px;
+  border: 1px solid white;
+  border-radius: 7px;
+  background: var(--ink);
+  color: white;
+  font-size: 0.625rem;
+  font-weight: 700;
+  line-height: 1.05;
   pointer-events: none;
 }

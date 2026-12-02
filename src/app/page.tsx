@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import { Discover } from "@/features/explore/components/discover";
+import { Home } from "@/features/home/components/home";
 export default function HomePage() {
   return (
     <Suspense>
-      <Discover />
+      <Home />
     </Suspense>
   );
 }

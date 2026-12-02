@@ -6,15 +6,9 @@ import { LayoutGrid, Map, Search, X } from "lucide-react";
 import { useExplorePlaces } from "@/features/places/queries";
 import { usePlaceOptions } from "@/features/places/queries";
 import { EmptyState, Loading } from "@/shared/ui/components";
-import { SocialFeed } from "@/features/feed/components/social-feed";
 import { PlacesMap } from "@/features/places/components/places-map";
 import { ExplorePlaceCard } from "./explore-place-card";
 import styles from "./explore-place-card.module.css";
-
-export function Discover() {
-  const params = useSearchParams();
-  return params.get("q")?.trim() ? <ExploreScreen /> : <SocialFeed />;
-}
 
 export function ExploreScreen() {
   const params = useSearchParams();

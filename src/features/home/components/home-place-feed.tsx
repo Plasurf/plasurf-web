@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronRight, X } from "lucide-react";
+import { SocialPosts } from "@/features/feed/components/social-posts";
+import { useFollowingRecords } from "@/features/places/queries";
+import { ProfilePreview } from "@/features/profiles/components/profile-preview";
+import type { Place, Schema } from "@/lib/api/types";
+import { Loading } from "@/shared/ui/components";
+import { PlaceImage } from "@/shared/ui/place-image";
+import styles from "./home.module.css";
+
+export function HomePlaceFeed({
+  place,
+  onClose,
+}: {
+  place: Place;
+  onClose?: () => void;
+}) {
+  const inPane = !!onClose;
+  const panel = useRef<HTMLElement>(null);
+  const query = useFollowingRecords(place.id);
+  const [author, setAuthor] = useState<Schema["ProfileSummary"]>();
+  const entries = [...(query.data?.items ?? [])]
+    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+    .map((record) => ({ place, record }));
+
+  useEffect(() => {
+    if (inPane) panel.current?.focus({ preventScroll: true });
+  }, [inPane]);
+
+  return (
+    <section
+      className={inPane ? styles.placeFeed : styles.screenFeed}
+      ref={panel}
+      tabIndex={inPane ? -1 : undefined}
+      aria-labelledby="home-place-name"
+    >
+      <header className={styles.placeSummary}>
+        <div className={styles.placePhoto}>
+          <PlaceImage src={place.photo?.url} />
+        </div>
+        <div className={styles.placeInfo}>
+          <span>{place.primaryType.name}</span>
+          <h2 id="home-place-name">
+            <Link href={`/places/${encodeURIComponent(place.id)}`} className={styles.placeLink}>
+              {place.name}
+              <ChevronRight size={17} aria-hidden="true" />
+            </Link>
+          </h2>
+          <p>{place.address}</p>
+        </div>
+        {onClose && (
+          <button type="button" className="icon-button" aria-label="장소 피드 닫기" onClick={onClose}>
+            <X size={19} />
+          </button>
+        )}
+      </header>
+      <div className={styles.feedBody}>
+        <div className={styles.feedHeading}>
+          <h3>지인의 기록</h3>
+          {entries.length > 0 && <span>{entries.length}개 · 최신순</span>}
+        </div>
+        {query.isError ? (
+          <div className={styles.feedback} role="alert">
+            <span>이 장소의 기록을 불러오지 못했어요.</span>
+            <button type="button" className="text-link" disabled={query.isFetching} onClick={() => void query.refetch()}>
+              다시 시도
+            </button>
+          </div>
+        ) : query.isPending ? (
+          <Loading text="장소 기록을 불러오는 중…" />
+        ) : entries.length ? (
+          <SocialPosts entries={entries} onAuthor={setAuthor} />
+        ) : (
+          <p className={styles.feedback}>이 장소에 남은 지인의 기록이 없어요.</p>
+        )}
+      </div>
+      {author && <ProfilePreview profile={author} onClose={() => setAuthor(undefined)} />}
+    </section>
+  );
+}
