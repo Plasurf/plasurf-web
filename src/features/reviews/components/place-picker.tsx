@@ -1,16 +1,19 @@
 "use client";
 
+import { PlaceImage } from "@/shared/ui/place-image";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { useExplorePlaces } from "@/features/places/queries";
-import { places } from "@/features/places/catalog";
-import { usePlasurf } from "@/shared/session/use-plasurf";
+import { useMyRecords } from "@/features/places/queries";
+import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
 
 export function PlacePicker({ onClose }: { onClose: () => void }) {
   const router = useRouter();
-  const { records } = usePlasurf();
+  const collection = useMyRecords("saved");
+  const places = useDiscoveryPlaces().data ?? [];
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const search = useExplorePlaces({
@@ -21,7 +24,7 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
   const results = submitted === null ? null : (search.data ?? []);
   const busy = submitted !== null && search.isPending;
   const error = submitted !== null ? (search.error?.message ?? "") : "";
-  const saved = places.filter((p) => records[p.id]?.saved);
+  const saved = collection.data?.items.map(({ place }) => place) ?? [];
   const shown = results ?? (saved.length ? saved : places);
   return (
     <Modal title="어느 장소의 이야기를 남길까요?" onClose={onClose}>
@@ -76,7 +79,7 @@ export function PlacePicker({ onClose }: { onClose: () => void }) {
                 router.push(`/places/${p.id}/review`);
               }}
             >
-              <img src={p.photo?.url} alt="" />
+              <PlaceImage src={p.photo?.url} />
               <span>
                 <strong>{p.name}</strong>
                 <small>{p.address}</small>

@@ -1,33 +1,38 @@
 "use client";
+import { SaveButton } from "@/features/places/components/save-button";
+import { useMyRecordIndex } from "@/features/places/hooks";
+import { useUIStore } from "@/shared/ui/provider";
+
+import { PlaceImage } from "@/shared/ui/place-image";
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  useSuggestedProfiles,
-  useFollowProfile,
-} from "@/features/profiles/queries";
+import { useSuggestedProfiles, useFollowProfile } from "@/features/profiles/queries";
 import type { Schema } from "@/lib/api/types";
-import { suggestedProfiles } from "@/lib/mock/suggestions";
-import { places } from "@/lib/mock/data";
-import { usePlasurf } from "@/shared/session/use-plasurf";
-import { Avatar, Modal, SaveButton } from "@/shared/ui/components";
+import type { ProfileSuggestion } from "@/lib/discovery/source";
+import { useDiscoveryPlaces } from "../queries";
+
+import { Avatar, Modal } from "@/shared/ui/components";
 
 export function HomeSidebar({
   onProfile,
 }: {
   onProfile: (profile: Schema["ProfileInfo"]) => void;
 }) {
-  const { profile, records, notify } = usePlasurf();
-  const suggestions = useSuggestedProfiles();
+  const records = useMyRecordIndex();
+  const notify = useUIStore((state) => state.notify);
+  const { candidates, profiles: suggestions } = useSuggestedProfiles();
+  const places = useDiscoveryPlaces().data ?? [];
+  const suggestedProfiles = candidates.data ?? [];
   const followMutation = useFollowProfile();
   const profiles = Object.fromEntries(
     suggestions.flatMap((query) =>
       query.data ? [[query.data.profile.id, query.data]] : [],
     ),
   );
-  const loaded = suggestions.every((query) => query.isSuccess);
+  const loaded = candidates.isSuccess && suggestions.every((query) => query.isSuccess);
   const error =
-    (suggestions.find((query) => query.error)?.error ?? followMutation.error)
+    (candidates.error ?? suggestions.find((query) => query.error)?.error ?? followMutation.error)
       ?.message ?? "";
   const busyId = followMutation.isPending
     ? followMutation.variables?.profileId
@@ -50,7 +55,7 @@ export function HomeSidebar({
       /* The mutation error is shown in the current surface. */
     }
   }
-  function recommendation(item: (typeof suggestedProfiles)[number]) {
+  function recommendation(item: ProfileSuggestion) {
     const candidate = item.profile;
     return (
       <div className="follow-suggestion" key={candidate.id}>
@@ -106,16 +111,7 @@ export function HomeSidebar({
 
   return (
     <>
-      <aside className="ig-right-rail" aria-label="내 계정과 추천">
-        <div className="ig-current-user">
-          <Link href="/profile" aria-label="내 프로필 보기">
-            <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
-          </Link>
-          <Link href="/profile">
-            <strong>{profile?.username}</strong>
-            <span>{profile?.nickname}</span>
-          </Link>
-        </div>
+      <aside className="ig-right-rail" aria-label="팔로우와 장소 추천">
         <div className="ig-rail-heading">
           <h2>팔로우 추천</h2>
           {available.length > 3 && (
@@ -123,7 +119,7 @@ export function HomeSidebar({
           )}
         </div>
         {feedback}
-        {!loaded || !profile ? (
+        {!loaded ? (
           !error && (
             <p className="follow-suggestion-status" role="status">
               불러오는 중…
@@ -142,7 +138,7 @@ export function HomeSidebar({
           recommendedPlaces.map((place) => (
             <div className="home-place-recommendation" key={place.id}>
               <Link href={`/places/${place.id}`} className="ig-nearby">
-                <img src={place.photo?.url} alt="" />
+                <PlaceImage src={place.photo?.url} />
                 <span>
                   <strong>{place.name}</strong>
                   <small>{place.primaryType.name}</small>

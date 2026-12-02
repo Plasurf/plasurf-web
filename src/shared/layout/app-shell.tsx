@@ -1,29 +1,20 @@
 "use client";
+import styles from "./app-shell.module.css";
+import { useAuthState } from "@/features/auth/hooks";
+import { useMyProfile } from "@/features/profiles/queries";
+import { useRefreshSession } from "@/features/auth/hooks";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  Compass,
-  Bell,
-  Home,
-  LogOut,
-  Menu,
-  RotateCcw,
-  Route,
-  Search,
-  PenLine,
-  SquarePlus,
-  UserRound,
-  X,
-} from "lucide-react";
+import { Compass, Bell, Home, LogOut, Menu, RotateCcw, Route, Search, PenLine, SquarePlus, UserRound } from "lucide-react";
 import { api } from "@/lib/api/client";
-import { demoControls } from "@/lib/mock/controls";
+import { demoControls } from "@/lib/demo";
 import { useNotifications } from "@/features/feed/queries";
 import { useUIStore } from "@/shared/ui/provider";
-import { usePlasurf } from "@/shared/session/use-plasurf";
 import { Avatar, Loading, Modal } from "@/shared/ui/components";
 import { PlacePicker } from "@/features/reviews/components/place-picker";
+import { SearchDrawer } from "./search-drawer";
 
 const navigation = [
   { href: "/", label: "홈", icon: Home },
@@ -76,7 +67,7 @@ function ShellTools({
       <button
         type="button"
         className="icon-button"
-        aria-label="장소 검색"
+        aria-label="검색"
         title="검색"
         aria-haspopup="dialog"
         aria-expanded={searchOpen}
@@ -113,7 +104,11 @@ function ShellTools({
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { ready, session, profile, refresh, notify } = usePlasurf();
+  const profileQuery = useMyProfile();
+  const profile = profileQuery.data;
+  const refresh = useRefreshSession();
+  const notify = useUIStore((state) => state.notify);
+  const { ready, session } = useAuthState();
   const utility = useUIStore((state) => state.utility);
   const setUtility = useUIStore((state) => state.setUtility);
   const creating = useUIStore((state) => state.creating);
@@ -123,7 +118,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const notices = useNotifications(utility === "notifications");
   const notifications = notices.data?.items ?? [];
   const noticeBusy = notices.isPending;
-  const [search, setSearch] = useState("");
+  const [placeSearch, setPlaceSearch] = useState("");
   const authPage =
     ["/login", "/signup", "/auth/result"].includes(path) ||
     path.startsWith("/legal/");
@@ -160,7 +155,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return href === "/" ? home : path.startsWith(href);
   }
   if (authPage) return <>{children}</>;
-  if (!ready || session.state !== "authenticated")
+  if (profileQuery.error && session.state === "authenticated")
+    return (
+      <div className="full-loading">
+        <p role="alert">{profileQuery.error.message}</p>
+        <button className="button secondary" onClick={() => void profileQuery.refetch()}>
+          다시 시도
+        </button>
+      </div>
+    );
+  if (!ready || session.state !== "authenticated" || !profile)
     return (
       <div className="full-loading">
         <img
@@ -180,7 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
     );
   return (
-    <div className="app-shell ig-app">
+    <div className={`app-shell ig-app ${styles.root}`}>
       <a href="#main-content" className="skip-link">
         본문으로 건너뛰기
       </a>
@@ -319,57 +323,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
       </nav>
       {utility === "search" && (
-        <Modal title="검색" side onClose={() => setUtility(null)}>
-          <form
-            className="ig-explore-search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (search.trim()) {
-                router.push(`/explore?q=${encodeURIComponent(search.trim())}`);
-                setUtility(null);
-              }
-            }}
-          >
-            <Search size={18} />
-            <input
-              aria-label="장소 이름 검색"
-              placeholder="검색"
-              autoFocus
-              maxLength={200}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="검색어 지우기"
-                onClick={() => setSearch("")}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </form>
-          <p className="ig-drawer-caption">마음에 담아 둘 장소를 찾아보세요.</p>
-          <div className="ig-search-suggestions">
-            <h3>이런 장소는 어때요?</h3>
-            {["오후", "성수", "서울", "페이지"].map((term) => (
-              <button
-                key={term}
-                onClick={() => {
-                  setSearch(term);
-                  setUtility(null);
-                  router.push(`/explore?q=${encodeURIComponent(term)}`);
-                }}
-              >
-                <span>
-                  <Search size={18} />
-                </span>
-                <strong>{term}</strong>
-                <small>장소 검색</small>
-              </button>
-            ))}
-          </div>
-        </Modal>
+        <SearchDrawer
+          viewerId={profile.id}
+          placeSearch={placeSearch}
+          onPlaceSearchChange={setPlaceSearch}
+          onClose={() => setUtility(null)}
+        />
       )}
       {utility === "notifications" && (
         <Modal title="알림" side onClose={() => setUtility(null)}>

@@ -1,0 +1,59 @@
+.modal:global(.modal) {
+  width: min(440px, calc(100% - 32px));
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li + li {
+  border-top: 1px solid #f3f3f3;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 12px;
+}
+
+.followAction {
+  min-height: 44px;
+  padding: 4px 0 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.followAction:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.actionError {
+  grid-column: 1 / -1;
+  margin: 0 0 10px;
+  color: var(--red);
+  font-size: 0.8125rem;
+}
+
+.empty,
+.feedback {
+  padding: 24px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+.feedback > p {
+  margin: 0 0 14px;
+}
+
+.more {
+  width: 100%;
+  margin-top: 14px;
+}

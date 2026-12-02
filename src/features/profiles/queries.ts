@@ -1,18 +1,30 @@
 "use client";
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMemo } from "react";
+import { useMutation, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api/client";
-import type { Schema } from "../../lib/api/types";
-import { suggestedProfiles } from "../../lib/mock/suggestions";
+import type { ConnectionDirection, Schema } from "../../lib/api/types";
+import { discoverySource } from "@/lib/discovery/source";
+import { readAllPages } from "@/lib/api/pagination";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
-import { placeOptions } from "../places/queries";
 import { updateFollowCache } from "./cache";
 import { isCurrentAccount } from "../../shared/query/account";
+import { useMyRecords } from "../places/queries";
+import { mergeProfileEntries } from "./collection";
+
+export function useProfileCollection() {
+  const saved = useMyRecords("saved");
+  const recorded = useMyRecords("recorded");
+  const entries = useMemo(
+    () => mergeProfileEntries(saved.data?.items ?? [], recorded.data?.items ?? []),
+    [saved.data, recorded.data],
+  );
+  return {
+    entries,
+    busy: saved.isPending || recorded.isPending,
+    error: (saved.error ?? recorded.error)?.message ?? "",
+  };
+}
 
 export function useMyProfile() {
   const accountId = useAccountId();
@@ -30,35 +42,41 @@ const personOptions = (accountId: string | null, id: string) => ({
 export function useOtherProfile(id: string) {
   return useQuery(personOptions(useAccountId(), id));
 }
+export function useProfileSearch(query: string) {
+  const accountId = useAccountId();
+  return useInfiniteQuery({
+    queryKey: [...keys.account(accountId), "profile-search", query],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam, signal }) => api.searchProfiles(query, { cursor: pageParam ?? undefined, signal }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: !!accountId && !!query,
+  });
+}
+export function useProfileConnections(id: string, direction: ConnectionDirection) {
+  const accountId = useAccountId();
+  return useInfiniteQuery({
+    queryKey: [...keys.account(accountId), "connections", id, direction],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => api.connections(id, direction, pageParam ?? undefined),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: !!accountId && !!id,
+  });
+}
 export function useSuggestedProfiles() {
   const accountId = useAccountId();
-  return useQueries({
-    queries: suggestedProfiles.map(({ profile }) =>
-      personOptions(accountId, profile.id),
-    ),
-  });
+  const candidates = useQuery({ queryKey: [...keys.account(accountId), "suggested-profiles"], queryFn: discoverySource.profiles, enabled: !!accountId });
+  const profiles = useQueries({ queries: (candidates.data ?? []).map(({ profile }) => personOptions(accountId, profile.id)) });
+  return { candidates, profiles };
 }
 export function useProfileCards(id: string) {
   const accountId = useAccountId();
-  const client = useQueryClient();
   return useQuery({
     queryKey: [...keys.account(accountId), "profile-cards", id],
     enabled: !!accountId && !!id,
     queryFn: async ({ signal }) => {
-      const collection = await api.profilePlaces(id);
+      const collection = await readAllPages((options) => api.profilePlaces(id, options), signal);
       signal.throwIfAborted();
-      return Promise.all(
-        collection.items.map(async (place) => {
-          const detail = await client.ensureQueryData(
-            placeOptions(accountId, place.id),
-          );
-          return {
-            ...place,
-            savedMemberCount: detail.savedMemberCount,
-            savedByMe: detail.myRecord.saved,
-          };
-        }),
-      );
+      return collection.items;
     },
   });
 }

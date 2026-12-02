@@ -3,9 +3,13 @@ import { ApiError } from "../api/types";
 import type { MockEngine } from "./engine";
 
 // The same HTTP handlers run in the browser and in transport integration tests.
-export function createMockHandlers(getEngine: () => MockEngine, latency = 80) {
+export function createMockHandlers(
+  getEngine: () => MockEngine,
+  latency = 80,
+  origin = typeof window === "undefined" ? "http://plasurf.test" : window.location.origin,
+) {
   return [
-    http.all("*/api/v1/*", async ({ request }) => {
+    http.all(`${origin}/api/v1/*`, async ({ request }) => {
       await delay(latency);
       try {
         const url = new URL(request.url);
@@ -43,7 +47,7 @@ export function createMockHandlers(getEngine: () => MockEngine, latency = 80) {
         );
       }
     }),
-    http.post("*/__plasurf_demo/:action", async ({ request, params }) => {
+    http.post(`${origin}/__plasurf_demo/:action`, async ({ request, params }) => {
       try {
         const engine = getEngine();
         if (params.action === "identity") {

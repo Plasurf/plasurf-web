@@ -1,0 +1,625 @@
+:global(.skip-link):where(.root, .root *) {
+  position: fixed;
+  top: -80px;
+  left: 20px;
+  z-index: 100;
+  background: white;
+  padding: 10px 20px;
+  box-shadow: 0 2px 10px #0002;
+}
+:global(.skip-link:focus):where(.root, .root *) {
+  top: 12px;
+}
+:global(.sidebar):where(.root, .root *) {
+  position: fixed;
+  inset: 0 auto 0 0;
+  background: white;
+  border-right: 1px solid var(--line);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+}
+:global(.desktop-nav):where(.root, .root *) {
+  display: flex;
+  flex-direction: column;
+}
+:global(.nav-item):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  transition: background 0.15s;
+}
+:global(.sidebar-bottom):where(.root, .root *) {
+  margin-top: auto;
+}
+:global(.main-shell):where(.root, .root *) {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+:global(.topbar):where(.root, .root *) {
+  height: 78px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  padding: 0 42px;
+  background: rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid var(--line);
+  z-index: 25;
+  position: sticky;
+  top: 0;
+}
+:global(.main-content):where(.root, .root *) {
+  flex: 1;
+  width: 100%;
+  margin: 0 auto;
+}
+:global(.footer):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 35px auto 0;
+  border-top: 1px solid var(--line);
+}
+:global(.mobile-nav):where(.root, .root *) {
+  display: none;
+}
+@media (max-width: 1250px) {
+  :global(.sidebar):where(.root, .root *) {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+@media (max-width: 1250px) {
+  :global(.topbar):where(.root, .root *) {
+    padding: 0 30px;
+  }
+}
+@media (max-width: 1250px) {
+  :global(.main-content):where(.root, .root *) {
+    padding: 30px 30px 0;
+  }
+}
+@media (max-width: 1250px) {
+  :global(.footer):where(.root, .root *) {
+    padding: 25px 30px;
+  }
+}
+@media (max-width: 900px) {
+  :global(.sidebar):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  :global(.main-shell):where(.root, .root *) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 900px) {
+  :global(.topbar):where(.root, .root *) {
+    padding: 0 28px;
+    height: 70px;
+  }
+}
+@media (max-width: 900px) {
+  :global(.main-content):where(.root, .root *) {
+    padding: 29px 28px 0;
+  }
+}
+@media (max-width: 900px) {
+  :global(.footer):where(.root, .root *) {
+    padding: 24px 28px 100px;
+    margin-top: 30px;
+  }
+}
+@media (max-width: 900px) {
+  :global(.mobile-nav):where(.root, .root *) {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 70px;
+    padding: 10px 15px max(10px, env(safe-area-inset-bottom));
+    align-items: center;
+    justify-content: space-around;
+    background: #fffffff5;
+    backdrop-filter: blur(15px);
+    border-top: 1px solid #e6eaf0;
+    z-index: 35;
+  }
+}
+@media (max-width: 900px) {
+  :global(.mobile-nav > a):where(.root, .root *) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 62px;
+    font-size: 11px;
+    color: #9ca7b6;
+  }
+}
+@media (max-width: 900px) {
+  :global(.mobile-nav > a.active):where(.root, .root *) {
+    color: var(--deep-blue);
+    font-weight: 650;
+  }
+}
+@media (max-width: 900px) {
+  :global(.mobile-nav > a.active > svg):where(.root, .root *) {
+    stroke-width: 2.3;
+  }
+}
+@media (max-width: 650px) {
+  :global(.topbar):where(.root, .root *) {
+    height: 63px;
+    padding: 0 20px;
+    gap: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.topbar .icon-button):where(.root, .root *) {
+    width: 31px;
+    height: 31px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.main-content):where(.root, .root *) {
+    padding: 25px 20px 0;
+  }
+}
+@media (max-width: 650px) {
+  :global(.footer):where(.root, .root *) {
+    padding: 23px 20px 95px;
+    font-size: 11px;
+    gap: 13px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 650px) {
+  :global(.footer span:nth-child(2)):where(.root, .root *) {
+    font-size: 11px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.footer button):where(.root, .root *) {
+    font-size: 11px;
+  }
+}
+:global(.ig-brand):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  height: 87px;
+  padding: 7px 12px 19px;
+}
+:global(.ig-compact-logo):where(.root, .root *) {
+  display: none;
+}
+:global(.sidebar):where(.root, .root *) {
+  width: var(--sidebar);
+  padding: 18px 12px 20px;
+  border-color: #dbdbdb;
+}
+:global(.desktop-nav):where(.root, .root *) {
+  gap: 7px;
+}
+:global(.nav-item):where(.root, .root *) {
+  width: 100%;
+  text-align: left;
+  height: 49px;
+  padding: 10px 13px;
+  gap: 16px;
+  font-size: 1rem;
+  font-weight: 400;
+}
+:global(.nav-item:hover > svg):where(.root, .root *) {
+  transform: scale(1.06);
+}
+:global(.nav-item:nth-child(4)):where(.root, .root *) {
+  margin-top: 0;
+}
+:global(.nav-item > svg):where(.root, .root *) {
+  transition: transform 0.15s;
+}
+:global(.nav-item .avatar):where(.root, .root *) {
+  width: 25px;
+  height: 25px;
+  font-size: 0.75rem;
+}
+:global(.nav-item.active .avatar):where(.root, .root *) {
+  outline: 2px solid #101010;
+  outline-offset: 2px;
+}
+:global(.sidebar-bottom):where(.root, .root *) {
+  padding-top: 24px;
+}
+:global(.ig-sidebar-preview):where(.root, .root *) {
+  display: block;
+  font-size: 0.75rem;
+  color: #737373;
+  padding: 12px 13px 0;
+  text-align: left;
+}
+:global(.topbar):where(.root, .root *) {
+  display: none;
+}
+:global(.main-shell):where(.root, .root *) {
+  margin-left: var(--sidebar);
+}
+:global(.main-content):where(.root, .root *) {
+  max-width: 1120px;
+  padding: 35px 42px 0;
+}
+:global(.footer):where(.root, .root *) {
+  max-width: 1020px;
+  margin-top: 40px;
+  border: 0;
+  justify-content: center;
+  gap: 16px;
+  color: #737373;
+  font-size: 0.75rem;
+  padding: 24px;
+}
+:global(.footer button):where(.root, .root *) {
+  margin-left: 0;
+  font-size: 0.75rem;
+  color: #737373;
+}
+@media (max-width: 1150px) {
+  :global(.sidebar):where(.root, .root *) {
+    display: flex;
+    width: 72px;
+    padding: 18px 11px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.ig-brand):where(.root, .root *) {
+    padding: 3px 9px 20px;
+    justify-content: center;
+    height: 84px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.ig-compact-logo):where(.root, .root *) {
+    display: block;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.nav-item):where(.root, .root *) {
+    justify-content: center;
+    padding: 10px;
+    width: 50px;
+    height: 50px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.nav-item > span:not(.avatar)):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.desktop-nav):where(.root, .root *) {
+    gap: 9px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.ig-sidebar-preview):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.main-shell):where(.root, .root *) {
+    margin-left: 72px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.main-content):where(.root, .root *) {
+    padding: 30px 32px 0;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.mobile-nav):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.footer):where(.root, .root *) {
+    padding-bottom: 30px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.sidebar):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  :global(.main-shell):where(.root, .root *) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(.topbar):where(.root, .root *) {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #dbdbdb;
+    background: #fffffff7;
+    backdrop-filter: blur(10px);
+  }
+}
+@media (max-width: 767px) {
+  :global(.topbar > div):where(.root, .root *) {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.topbar .icon-button):where(.root, .root *) {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav):where(.root, .root *) {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: calc(53px + env(safe-area-inset-bottom));
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    border-top: 1px solid #dbdbdb;
+    background: #fffffff5;
+    backdrop-filter: blur(10px);
+    z-index: 35;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > a):where(.root, .root *) {
+    min-width: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0;
+    color: #000;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > button):where(.root, .root *) {
+    min-width: 45px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0;
+    color: #000;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > a.active):where(.root, .root *) {
+    color: #000;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav .avatar):where(.root, .root *) {
+    width: 25px;
+    height: 25px;
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > a.active .avatar):where(.root, .root *) {
+    outline: 1.5px solid #101010;
+    outline-offset: 2px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.main-content):where(.root, .root *) {
+    padding: 25px 16px 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(.footer):where(.root, .root *) {
+    padding: 25px 16px 85px;
+    margin-top: 15px;
+    font-size: 0.75rem;
+    gap: 8px 15px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 767px) {
+  :global(.footer > span:nth-child(2)):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.footer > button):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.footer > span:nth-child(2)):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(.nav-item > svg):where(.root, .root *) {
+    transition: none;
+  }
+}
+:global(.sidebar):where(.root, .root *) {
+  border-color: var(--line);
+}
+:global(.topbar):where(.root, .root *) {
+  border-color: var(--line);
+}
+:global(.mobile-nav):where(.root, .root *) {
+  border-color: var(--line);
+}
+:global(.ig-brand .plasurf-logo):where(.root, .root *) {
+  display: block;
+  width: 150px;
+  height: 45px;
+  object-fit: contain;
+}
+:global(.ig-brand .ig-compact-logo):where(.root, .root *) {
+  display: none;
+  flex-shrink: 0;
+}
+:global(.plasurf-mobile-brand):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+}
+:global(.plasurf-mobile-brand img):where(.root, .root *) {
+  object-fit: contain;
+}
+:global(.nav-item):where(.root, .root *) {
+  color: var(--ink);
+  border-radius: 12px;
+}
+:global(.nav-item:hover):where(.root, .root *) {
+  color: var(--ink);
+  background: #f7f7f7;
+}
+:global(.nav-item.active):where(.root, .root *) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
+}
+:global(.nav-item.active .avatar):where(.root, .root *) {
+  outline-color: var(--accent);
+}
+:global(body:has(.ig-app) .toast):where(.root, .root *) {
+  left: calc(50% + var(--sidebar) / 2);
+}
+@media (max-width: 1150px) {
+  :global(.ig-brand .plasurf-logo):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.ig-brand .ig-compact-logo):where(.root, .root *) {
+    display: block;
+    width: 30px;
+    height: 30px;
+    max-width: none;
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > a.active):where(.root, .root *) {
+    color: var(--accent);
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > button):where(.root, .root *) {
+    color: var(--accent);
+  }
+}
+@media (max-width: 767px) {
+  :global(.mobile-nav > a.active .avatar):where(.root, .root *) {
+    outline-color: var(--accent);
+  }
+}
+:global(.shell-tools):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+:global(.shell-tools > .icon-button):where(.root, .root *) {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  color: #262626;
+}
+:global(.shell-tools > .icon-button[aria-expanded="true"]):where(.root, .root *) {
+  color: #101010;
+  background: #f0f0f0;
+}
+:global(.sidebar-tools):where(.root, .root *) {
+  margin: 0 12px 22px;
+}
+:global(.sidebar-tools > .shell-tools):where(.root, .root *) {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  gap: 16px;
+  width: max-content;
+}
+:global(.sidebar-tools .icon-button):where(.root, .root *) {
+  width: 40px;
+  height: 40px;
+}
+@media (max-width: 1150px) {
+  :global(.sidebar-tools):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.topbar):where(.root, .root *) {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 64px;
+    padding: 0 26px;
+    border-bottom: 1px solid var(--line);
+    background: #fffffff5;
+    backdrop-filter: blur(10px);
+    z-index: 35;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.topbar > .shell-tools):where(.root, .root *) {
+    gap: 14px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.topbar .icon-button):where(.root, .root *) {
+    width: 32px;
+    height: 32px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.topbar):where(.root, .root *) {
+    padding: 0 16px;
+    height: 61px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.topbar > .shell-tools):where(.root, .root *) {
+    gap: 12px;
+  }
+}
+:global(.main-content.ig-home-page):where(.root, .root *) {
+  max-width: 1100px;
+  padding: 28px 40px 0;
+}
+@media (min-width: 1700px) {
+  :global(.main-content.ig-home-page):where(.root, .root *) {
+    max-width: 1135px;
+    padding-top: 35px;
+  }
+}
+@media (max-width: 1300px) {
+  :global(.main-content.ig-home-page):where(.root, .root *) {
+    padding-left: 30px;
+    padding-right: 30px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.main-content.ig-home-page):where(.root, .root *) {
+    padding: 24px 35px 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(.main-content.ig-home-page):where(.root, .root *) {
+    padding: 0;
+    max-width: 630px;
+  }
+}

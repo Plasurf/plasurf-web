@@ -1,0 +1,43 @@
+.person {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 0;
+  color: var(--ink);
+  text-align: left;
+}
+
+.person:hover {
+  opacity: 0.7;
+}
+
+.person :global(.avatar) {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+}
+
+.person > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.person strong,
+.person small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.person small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

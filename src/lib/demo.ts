@@ -1,4 +1,6 @@
-import { ensureApiReady, mockMode } from "../api/runtime";
+// Display-only prototype configuration, independent of the mock engine.
+export const DEMO_CODE = "123456";
+import { ensureApiReady, mockMode } from "./api/runtime";
 
 async function control(action: string, body = {}) {
   if (!mockMode) throw new Error("데모 모드에서만 사용할 수 있어요.");

@@ -1,4 +1,5 @@
 "use client";
+import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe, Pencil } from "lucide-react";
@@ -7,23 +8,21 @@ import type { Profile } from "@/lib/api/types";
 import { preparePostImage } from "@/lib/post-image";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  profileFormSchema,
-  type ProfileFormValues,
-} from "@/features/profiles/forms";
+import { profileFormSchema, type ProfileFormValues } from "@/features/profiles/forms";
 import { useUpdateProfile } from "@/features/profiles/queries";
-import { usePlasurf } from "@/shared/session/use-plasurf";
-import { Avatar, Modal } from "@/shared/ui/components";
+import { Avatar } from "@/shared/ui/components";
 import styles from "@/features/profiles/components/profile-editor.module.css";
 
 export function ProfileEditor({
   profile,
   onClose,
+  onBusyChange,
 }: {
   profile: Profile;
   onClose: () => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
-  const { notify } = usePlasurf();
+  const notify = useUIStore((state) => state.notify);
   const inputRef = useRef<HTMLInputElement>(null);
   const selection = useRef(0);
   const [photo, setPhoto] = useState(profile.photo);
@@ -42,6 +41,9 @@ export function ProfileEditor({
   const busy = form.formState.isSubmitting;
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
   useEffect(
     () => () => {
       selection.current++;
@@ -94,121 +96,114 @@ export function ProfileEditor({
   }
 
   return (
-    <Modal
-      title="프로필 편집"
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
-      <form onSubmit={form.handleSubmit(save)}>
-        <fieldset className={styles.fields} disabled={busy || processing}>
-          <div className={styles.photo}>
-            <button
-              type="button"
-              className={styles.phototrigger}
-              onClick={() => inputRef.current?.click()}
-              aria-label="프로필 사진 변경"
-              title="사진을 눌러 변경"
-            >
-              <Avatar name={nickname || profile.username} photo={photo} large />
-              <span className={styles.photohint} aria-hidden="true">
-                <Pencil size={14} />
-              </span>
-            </button>
-            {photo && (
-              <button
-                className={styles.photoremove}
-                type="button"
-                onClick={() => {
-                  setPhoto(null);
-                  setFile(null);
-                  setError("");
-                }}
-              >
-                사진 삭제
-              </button>
-            )}
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-              aria-label="프로필 사진 파일 선택"
-              onChange={(e) => {
-                const selected = e.target.files?.[0];
-                e.target.value = "";
-                if (selected) void choosePhoto(selected);
-              }}
-            />
-          </div>
-          <label className="form-field">
-            사용자명
-            <input value={`@${profile.username}`} disabled />
-            <small>사용자명은 가입 후 변경할 수 없어요.</small>
-          </label>
-          <label className="form-field">
-            닉네임
-            <input
-              {...form.register("nickname")}
-              maxLength={20}
-              placeholder="나를 부르는 이름"
-            />
-            <small className="char-count">{nickname.length}/20</small>
-          </label>
-          <label className="form-field">
-            소개
-            <textarea
-              {...form.register("bio")}
-              maxLength={200}
-              placeholder="좋아하는 장소, 나만의 취향을 알려 주세요."
-              rows={3}
-            />
-            <small className="char-count">{bio.length}/200</small>
-          </label>
-          <label className="form-field">
-            프로필 공개 설정
-            <span className="select-wrap">
-              <Globe size={16} />
-              <select {...form.register("visibility")}>
-                <option value="public">공개 프로필</option>
-                <option value="private">비공개 프로필</option>
-              </select>
-              <ChevronDown size={16} />
+    <form onSubmit={form.handleSubmit(save)}>
+      <fieldset className={styles.fields} disabled={busy || processing}>
+        <div className={styles.photo}>
+          <button
+            type="button"
+            className={styles.phototrigger}
+            onClick={() => inputRef.current?.click()}
+            aria-label="프로필 사진 변경"
+            title="사진을 눌러 변경"
+          >
+            <Avatar name={nickname || profile.username} photo={photo} large />
+            <span className={styles.photohint} aria-hidden="true">
+              <Pencil size={14} />
             </span>
-          </label>
-        </fieldset>
-        {processing && (
-          <p className={styles.status} role="status">
-            사진을 준비하는 중…
-          </p>
-        )}
-        {(error ||
-          form.formState.errors.nickname ||
-          form.formState.errors.bio) && (
+          </button>
+          {photo && (
+            <button
+              className={styles.photoremove}
+              type="button"
+              onClick={() => {
+                setPhoto(null);
+                setFile(null);
+                setError("");
+              }}
+            >
+              사진 삭제
+            </button>
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            aria-label="프로필 사진 파일 선택"
+            onChange={(e) => {
+              const selected = e.target.files?.[0];
+              e.target.value = "";
+              if (selected) void choosePhoto(selected);
+            }}
+          />
+        </div>
+        <label className="form-field">
+          사용자명
+          <input value={`@${profile.username}`} disabled />
+          <small>사용자명은 가입 후 변경할 수 없어요.</small>
+        </label>
+        <label className="form-field">
+          닉네임
+          <input
+            {...form.register("nickname")}
+            maxLength={20}
+            placeholder="나를 부르는 이름"
+          />
+          <small className="char-count">{nickname.length}/20</small>
+        </label>
+        <label className="form-field">
+          소개
+          <textarea
+            {...form.register("bio")}
+            maxLength={200}
+            placeholder="좋아하는 장소, 나만의 취향을 알려 주세요."
+            rows={3}
+          />
+          <small className="char-count">{bio.length}/200</small>
+        </label>
+        <label className="form-field">
+          프로필 공개 설정
+          <span className="select-wrap">
+            <Globe size={16} />
+            <select {...form.register("visibility")}>
+              <option value="public">공개 프로필</option>
+              <option value="private">비공개 프로필</option>
+            </select>
+            <ChevronDown size={16} />
+          </span>
+        </label>
+      </fieldset>
+      {processing && (
+        <p className={styles.status} role="status">
+          사진을 준비하는 중…
+        </p>
+      )}
+      {(error ||
+        form.formState.errors.nickname ||
+        form.formState.errors.bio) && (
           <p className={styles.error} role="alert">
             {error ||
               form.formState.errors.nickname?.message ||
               form.formState.errors.bio?.message}
           </p>
         )}
-        <div className="modal-actions">
-          <button
-            type="button"
-            className="button secondary"
-            disabled={busy}
-            onClick={onClose}
-          >
-            취소
-          </button>
-          <button
-            className="button"
-            type="submit"
-            disabled={busy || processing}
-          >
-            {busy ? "저장 중…" : "변경 사항 저장"}
-          </button>
-        </div>
-      </form>
-    </Modal>
+      <div className="modal-actions">
+        <button
+          type="button"
+          className="button secondary"
+          disabled={busy}
+          onClick={onClose}
+        >
+          취소
+        </button>
+        <button
+          className="button"
+          type="submit"
+          disabled={busy || processing}
+        >
+          {busy ? "저장 중…" : "변경 사항 저장"}
+        </button>
+      </div>
+    </form>
   );
 }

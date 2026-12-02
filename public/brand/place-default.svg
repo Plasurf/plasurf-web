@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000" fill="none">
+  <defs>
+    <linearGradient id="background" x1="80" y1="0" x2="720" y2="1000" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#505353"/>
+      <stop offset="1" stop-color="#292B2B"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#FFFFFF" stop-opacity=".055"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#background)" d="M0 0h800v1000H0z"/>
+  <ellipse cx="380" cy="430" rx="450" ry="450" fill="url(#light)"/>
+  <g stroke="#FFFFFF" stroke-opacity=".045" stroke-width="2">
+    <path d="M-140 680c210-170 340-15 540-130s365-110 540-20"/>
+    <path d="M-140 715c210-170 340-15 540-130s365-110 540-20"/>
+    <path d="M-140 750c210-170 340-15 540-130s365-110 540-20"/>
+  </g>
+  <g transform="translate(310 390) scale(2)" fill="#D6D9D7" opacity=".75">
+    <path d="M.5 65.7C12.4 63.4 22.1 60.5 30.6 58c1.5 3.7 3.3 7 8.2 7 4.7 0 8.9-4 13-7.5 14-2.1 28.3-5.3 38.8-9C94 53.3 78 63.3 61.6 69.8c-14.7 5.8-34.8 8.2-48.5 6.6C5.3 75.5-.8 72.9.5 65.7Z"/>
+    <path fill-rule="evenodd" d="M25.372 31c-.02 8.409 2.92 16.36 6.046 24 1.459 3.568 3.076 7.483 7.582 7.234 4.24-.234 7.969-5.107 11-7.589C60.391 46.139 72.551 34.432 72.64 20 72.71 8.63 64.365.345 53 .227 36.723.059 25.408 15.797 25.372 31Zm14.55-5c-.145 4.14 2.734 8.222 7.078 8.49 6.004.37 10.842-7.192 10.827-12.49-.013-4.071-2.558-7.578-6.827-7.612-5.762-.046-10.884 6.05-11.078 11.612Z"/>
+  </g>
+</svg>

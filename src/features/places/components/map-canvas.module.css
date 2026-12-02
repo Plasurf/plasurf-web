@@ -1,0 +1,53 @@
+.canvas {
+  background: #f3f3f3;
+}
+.surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.feedback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  background: #f6f6f6;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.feedback > p {
+  margin: 0;
+}
+.controls:global(.map-controls) {
+  z-index: 2;
+}
+.overlay {
+  width: 44px;
+  height: 44px;
+}
+.canvas :global(.marker-icon) {
+  border: 1px solid #101010;
+}
+.marker:global(.map-marker) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  transform: none;
+}
+.markerName:global(.marker-name) {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}

@@ -1,6 +1,7 @@
 import type { components } from "./schema";
 
 export type Schema = components["schemas"];
+export type ConnectionDirection = "followers" | "following";
 export type Place = Schema["PlaceSummary"];
 export type PlaceDetail = Schema["PlaceDetail"];
 export type PlaceRecord = Schema["MyPlaceRecord"];

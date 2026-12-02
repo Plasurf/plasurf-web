@@ -1,11 +1,13 @@
 "use client";
+import { SaveButton } from "@/features/places/components/save-button";
+import { useMyRecordIndex } from "@/features/places/hooks";
 
 import Link from "next/link";
 import { Bookmark, ChevronRight, MapPin, RefreshCw } from "lucide-react";
 import type { Place } from "@/lib/api/types";
-import { usePlasurf } from "@/shared/session/use-plasurf";
-import { SaveButton, TypeIcon } from "@/shared/ui/components";
+import { TypeIcon } from "@/shared/ui/components";
 import { MapCanvas } from "@/features/places/components/map-canvas";
+import { PlaceImage } from "@/shared/ui/place-image";
 
 export function PlacesMap({
   places,
@@ -20,7 +22,7 @@ export function PlacesMap({
   label: string;
   onRefresh?: () => void;
 }) {
-  const { records } = usePlasurf();
+  const records = useMyRecordIndex();
   const active = places.find((place) => place.id === selected) ?? places[0];
   return (
     <div className="map-layout explore-map-layout">
@@ -40,7 +42,7 @@ export function PlacesMap({
               aria-pressed={active?.id === place.id}
               onClick={() => onSelect(place)}
             >
-              <img src={place.photo?.url} alt="" />
+              <PlaceImage src={place.photo?.url} />
               <span>
                 <small>
                   <TypeIcon type={place.primaryType.code} size={12} />
@@ -69,7 +71,7 @@ export function PlacesMap({
         )}
         {active && (
           <div className="map-selected-card">
-            <img src={active.photo?.url} alt="" />
+            <PlaceImage src={active.photo?.url} />
             <div>
               <small>{active.primaryType.name}</small>
               <Link href={`/places/${active.id}`}>

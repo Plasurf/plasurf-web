@@ -1,4 +1,4 @@
-import type { Place, Schema } from "../../lib/api/types";
+import type { Place, Schema } from "../api/types";
 
 export const types: Schema["PlaceType"][] = [
   { code: "cafe", name: "카페", iconCode: "coffee" },
@@ -87,7 +87,7 @@ const samples = [
     37.5454,
     127.0553,
     "restaurant",
-    "table.jpg",
+    null,
     115,
   ],
 ] as const;
@@ -100,7 +100,7 @@ export const places: Place[] = samples.map(
     position: { latitude, longitude },
     primaryType: types.find((t) => t.code === type)!,
     businessStatus: "operating",
-    photo: { id: `photo-${id}`, url: `/images/${photo}` },
+    photo: photo ? { id: `photo-${id}`, url: `/images/${photo}` } : null,
     savedByMe: false,
     savedByFollowing: ["p1", "p2", "p3", "p5"].includes(id),
     savedMemberCount: count,

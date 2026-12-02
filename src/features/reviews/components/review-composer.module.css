@@ -1,0 +1,622 @@
+:global(.post-page):where(.root, .root *) {
+  min-height: 100dvh;
+  background: #fafafa;
+  padding-bottom: 40px;
+}
+:global(.post-loading):where(.root, .root *) {
+  display: grid;
+  place-items: center;
+}
+:global(.post-topbar):where(.root, .root *) {
+  height: 68px;
+  padding: 0 40px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+:global(.post-topbar h1):where(.root, .root *) {
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+:global(.post-back):where(.root, .root *) {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 0.9375rem;
+}
+:global(.post-publish):where(.root, .root *) {
+  justify-self: end;
+  color: #fff;
+  background: #101010;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 650;
+  min-width: 88px;
+  padding: 9px 17px;
+}
+:global(.post-publish:hover:not(:disabled)):where(.root, .root *) {
+  background: #333;
+}
+:global(.post-workspace):where(.root, .root *) {
+  width: calc(100% - 80px);
+  max-width: 1280px;
+  margin: 36px auto 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(400px, 1fr);
+  border: 1px solid #dedede;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #fff;
+}
+:global(.post-media):where(.root, .root *) {
+  position: relative;
+  min-width: 0;
+  min-height: 600px;
+  background: #f5f5f5;
+  border-right: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:global(.post-media.is-dragging):where(.root, .root *)::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 2px dashed #101010;
+  border-radius: 9px;
+  background: #ffffff66;
+  pointer-events: none;
+  z-index: 5;
+}
+:global(.post-media-empty):where(.root, .root *) {
+  text-align: center;
+  padding: 48px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+:global(.post-media-empty > svg):where(.root, .root *) {
+  color: #262626;
+  margin-bottom: 24px;
+}
+:global(.post-media-empty h2):where(.root, .root *) {
+  font-size: 1.375rem;
+  font-weight: 450;
+  letter-spacing: -0.035em;
+}
+:global(.post-media-empty p):where(.root, .root *) {
+  margin-top: 12px;
+  font-size: 0.9375rem;
+  color: #737373;
+}
+:global(.post-media-empty .button):where(.root, .root *) {
+  margin-top: 28px;
+}
+:global(.post-write-only):where(.root, .root *) {
+  margin-top: 18px;
+  font-size: 0.875rem;
+  color: #737373;
+  padding: 4px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+:global(.post-photo):where(.root, .root *) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+:global(.post-photo-count):where(.root, .root *) {
+  position: absolute;
+  z-index: 2;
+  background: #101010a6;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:global(.post-photo-remove):where(.root, .root *) {
+  position: absolute;
+  z-index: 2;
+  background: #101010a6;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:global(.post-photo-prev):where(.root, .root *) {
+  position: absolute;
+  z-index: 2;
+  background: #101010a6;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:global(.post-photo-next):where(.root, .root *) {
+  position: absolute;
+  z-index: 2;
+  background: #101010a6;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:global(.post-photo-count):where(.root, .root *) {
+  top: 20px;
+  left: 20px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.8125rem;
+}
+:global(.post-photo-remove):where(.root, .root *) {
+  top: 18px;
+  right: 18px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+:global(.post-photo-prev):where(.root, .root *) {
+  top: calc(50% - 17px);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 0;
+}
+:global(.post-photo-next):where(.root, .root *) {
+  top: calc(50% - 17px);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 0;
+}
+:global(.post-photo-prev):where(.root, .root *) {
+  left: 18px;
+}
+:global(.post-photo-next):where(.root, .root *) {
+  right: 18px;
+}
+:global(.post-photo-tray):where(.root, .root *) {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow-x: auto;
+  z-index: 2;
+  padding: 5px;
+}
+:global(.post-photo-tray > button):where(.root, .root *) {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  padding: 0;
+  flex-shrink: 0;
+  background: #101010a6;
+  color: #fff;
+  border: 2px solid transparent;
+  overflow: hidden;
+}
+:global(.post-photo-tray > button[aria-pressed="true"]):where(.root, .root *) {
+  border-color: #fff;
+  outline: 1px solid #101010;
+}
+:global(.post-photo-tray img):where(.root, .root *) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:global(.post-photo-tray .post-photo-add):where(.root, .root *) {
+  display: grid;
+  place-items: center;
+}
+:global(.post-uploading):where(.root, .root *) {
+  position: absolute;
+  inset: 0;
+  background: #ffffffe6;
+  display: grid;
+  place-items: center;
+  z-index: 6;
+}
+:global(.post-caption-panel):where(.root, .root *) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:global(.post-author):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 28px 30px 20px;
+}
+:global(.post-author > .avatar):where(.root, .root *) {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+:global(.post-author > div):where(.root, .root *) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+:global(.post-author strong):where(.root, .root *) {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+:global(.post-author > div > span):where(.root, .root *) {
+  font-size: 0.8125rem;
+  color: #737373;
+}
+:global(.post-author-visibility):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: #737373;
+  white-space: nowrap;
+}
+:global(.post-caption):where(.root, .root *) {
+  display: block;
+  width: 100%;
+  min-height: 300px;
+  flex: 1;
+  border: 0;
+  resize: vertical;
+  padding: 4px 30px 20px;
+  font-size: 1rem;
+  color: #262626;
+  line-height: 1.9;
+  background: #fff;
+  border-radius: 0;
+}
+:global(.post-caption:focus-visible):where(.root, .root *) {
+  outline: 0;
+}
+:global(.post-caption-panel:focus-within .post-caption):where(.root, .root *) {
+  background: #fdfdfd;
+}
+:global(.post-caption):where(.root, .root *)::placeholder {
+  color: #737373;
+}
+:global(.post-caption-tools):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  padding: 15px 30px 20px;
+}
+:global(.post-caption-tools > span):where(.root, .root *) {
+  font-size: 0.75rem;
+  color: #737373;
+  white-space: nowrap;
+}
+:global(.post-add-media):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+}
+:global(.post-add-media > span):where(.root, .root *) {
+  font-size: 0.8125rem;
+  color: #737373;
+}
+:global(.post-location):where(.root, .root *) {
+  border-top: 1px solid var(--line);
+  padding: 18px 30px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+:global(.post-location > div):where(.root, .root *) {
+  flex: 1;
+  min-width: 0;
+}
+:global(.post-location strong):where(.root, .root *) {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+:global(.post-location > div > span):where(.root, .root *) {
+  display: block;
+  margin-top: 5px;
+  font-size: 0.75rem;
+  color: #737373;
+  line-height: 1.7;
+}
+:global(.post-location > svg:last-child):where(.root, .root *) {
+  color: #737373;
+}
+:global(.post-draft-footer):where(.root, .root *) {
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #737373;
+  padding: 18px 30px;
+  min-height: 56px;
+  font-size: 0.75rem;
+  line-height: 1.7;
+}
+:global(.post-draft-restored):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 30px 16px;
+  padding: 10px 12px;
+  font-size: 0.75rem;
+  background: #f5f5f5;
+  border-radius: 6px;
+}
+:global(.post-draft-restored > span):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+:global(.post-draft-restored > button):where(.root, .root *) {
+  margin-left: auto;
+  padding: 0;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+:global(.post-error):where(.root, .root *) {
+  padding: 8px 30px 18px;
+  font-size: 0.875rem;
+}
+:global(.post-text-only):where(.root, .root *) {
+  display: block;
+  max-width: 800px;
+}
+:global(.post-text-only .post-caption):where(.root, .root *) {
+  min-height: 390px;
+}
+:global(.post-rating):where(.root, .root *) {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 8px 30px 14px;
+}
+@media (min-width: 1600px) {
+  :global(.post-workspace):where(.root, .root *) {
+    margin-top: 52px;
+  }
+}
+@media (min-width: 1600px) {
+  :global(.post-media):where(.root, .root *) {
+    min-height: 690px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-rating):where(.root, .root *) {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-workspace):where(.root, .root *) {
+    width: calc(100% - 48px);
+    grid-template-columns: minmax(0, 1fr) minmax(370px, 1fr);
+    margin-top: 24px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-media):where(.root, .root *) {
+    min-height: 580px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-topbar):where(.root, .root *) {
+    padding: 0 24px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-author):where(.root, .root *) {
+    padding: 24px 24px 20px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-caption):where(.root, .root *) {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-caption-tools):where(.root, .root *) {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-location):where(.root, .root *) {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (max-width: 1050px) {
+  :global(.post-draft-footer):where(.root, .root *) {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+@media (max-width: 850px) {
+  :global(.post-workspace):where(.root, .root *) {
+    display: block;
+    max-width: 650px;
+  }
+}
+@media (max-width: 850px) {
+  :global(.post-media):where(.root, .root *) {
+    min-height: 0;
+    height: 450px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (max-width: 850px) {
+  :global(.post-caption):where(.root, .root *) {
+    min-height: 340px;
+  }
+}
+@media (max-width: 850px) {
+  :global(.post-caption-panel):where(.root, .root *) {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-rating):where(.root, .root *) {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-page):where(.root, .root *) {
+    padding-bottom: env(safe-area-inset-bottom);
+    background: #fff;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-topbar):where(.root, .root *) {
+    height: 58px;
+    padding: 0 18px;
+    gap: 12px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-back span):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-publish):where(.root, .root *) {
+    background: none;
+    color: #101010;
+    min-width: 0;
+    padding: 8px 0 8px 12px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-publish:hover:not(:disabled)):where(.root, .root *) {
+    background: none;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-workspace):where(.root, .root *) {
+    margin: 0;
+    width: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-media):where(.root, .root *) {
+    height: min(100vw, 440px);
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-media-empty):where(.root, .root *) {
+    padding: 30px 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-media-empty > svg):where(.root, .root *) {
+    width: 54px;
+    height: 54px;
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-media-empty h2):where(.root, .root *) {
+    font-size: 1.25rem;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-media-empty p):where(.root, .root *) {
+    font-size: 0.875rem;
+    margin-top: 9px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-media-empty .button):where(.root, .root *) {
+    margin-top: 23px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-write-only):where(.root, .root *) {
+    margin-top: 14px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-author):where(.root, .root *) {
+    padding: 23px 20px 19px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-caption):where(.root, .root *) {
+    padding: 0 20px 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-caption-tools):where(.root, .root *) {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-location):where(.root, .root *) {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-draft-footer):where(.root, .root *) {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-draft-restored):where(.root, .root *) {
+    margin-left: 20px;
+    margin-right: 20px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-photo-tray):where(.root, .root *) {
+    bottom: 14px;
+    left: 14px;
+    right: 14px;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-photo-tray > button):where(.root, .root *) {
+    width: 38px;
+    height: 38px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-text-only .post-caption):where(.root, .root *) {
+    min-height: 410px;
+  }
+}
+@media (max-width: 600px) {
+  :global(.post-error):where(.root, .root *) {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}

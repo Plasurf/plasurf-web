@@ -1,0 +1,646 @@
+:global(.auth-form-side):where(.root, .root *) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+:global(.login-form):where(.root, .root *) {
+  width: 100%;
+  max-width: 365px;
+}
+:global(.signup-form):where(.root, .root *) {
+  width: 100%;
+  max-width: 365px;
+}
+:global(.auth-welcome-icon):where(.root, .root *) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #f0f5ff;
+  color: #7ea6e4;
+  width: 60px;
+  height: 60px;
+  border-radius: 19px;
+  margin-bottom: 27px;
+}
+:global(.login-form > .eyebrow):where(.root, .root *) {
+  font-size: 11px;
+  color: #91a3bd;
+}
+:global(.login-form h2):where(.root, .root *) {
+  letter-spacing: -0.045em;
+}
+:global(.login-divider):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 23px 0 17px;
+}
+:global(.login-divider > span):where(.root, .root *) {
+  height: 1px;
+  flex: 1;
+  background: #eef0f3;
+}
+:global(.login-note):where(.root, .root *) {
+  text-align: center;
+  font-size: 13px !important;
+  color: #aab2be !important;
+  line-height: 1.8 !important;
+  margin-top: 26px !important;
+}
+:global(.auth-preview-label):where(.root, .root *) {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  text-align: center;
+}
+:global(.signup-progress):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+}
+:global(.signup-progress > span):where(.root, .root *) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #b8bfc8;
+  white-space: nowrap;
+}
+:global(.signup-progress b):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  width: 19px;
+  height: 19px;
+  background: #f0f2f5;
+  color: #b4bdca;
+  border-radius: 50%;
+  margin-right: 1px;
+}
+:global(.signup-progress > span > svg):where(.root, .root *) {
+  margin-left: 6px;
+  color: #d9dfe7;
+}
+:global(.signup-progress > span.active):where(.root, .root *) {
+  color: #6f8db6;
+}
+:global(.signup-progress > span.active > b):where(.root, .root *) {
+  background: #e4efff;
+  color: var(--deep-blue);
+}
+:global(.signup-form > .eyebrow):where(.root, .root *) {
+  font-size: 11px;
+  color: #95a5bc;
+  margin-bottom: 8px;
+}
+:global(.signup-form > h2):where(.root, .root *) {
+  letter-spacing: -0.04em;
+  line-height: 1.5;
+}
+:global(.signup-form > .muted):where(.root, .root *) {
+  margin-top: 9px;
+  color: #9ea7b4;
+}
+:global(.signup-form .form-field > input):where(.root, .root *) {
+  font-size: 14px;
+  padding: 12px;
+  min-height: 47px;
+}
+:global(.signup-form .form-field input):where(.root, .root *) {
+  font-size: 14px;
+  padding: 12px;
+  min-height: 47px;
+}
+:global(.signup-form form > .text-link):where(.root, .root *) {
+  font-size: 12px;
+  margin-top: 12px;
+}
+:global(.auth-next):where(.root, .root *) {
+  margin-top: 27px;
+  font-size: 14px;
+}
+:global(.auth-step-buttons):where(.root, .root *) {
+  display: flex;
+  gap: 10px;
+  margin-top: 29px;
+}
+:global(.auth-step-buttons .button):where(.root, .root *) {
+  flex: 1;
+  font-size: 14px;
+}
+:global(.auth-step-buttons .button.secondary):where(.root, .root *) {
+  flex: 0 0 90px;
+}
+:global(.required-mark):where(.root, .root *) {
+  position: absolute;
+  top: 0;
+  left: 53px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #8cadd9;
+}
+:global(.optional-mark):where(.root, .root *) {
+  position: absolute;
+  top: 0;
+  left: 53px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #8cadd9;
+}
+:global(.optional-mark):where(.root, .root *) {
+  left: 43px;
+  color: #b4bbc6;
+}
+:global(.preview-badge):where(.root, .root *) {
+  margin-left: auto;
+  color: #a8b4c4;
+  font-size: 11px;
+  white-space: nowrap;
+}
+:global(.consent-all):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #deebff;
+  border-radius: 9px;
+  padding: 17px 14px;
+  font-weight: 600;
+  margin-top: 27px;
+}
+:global(.consent-all input):where(.root, .root *) {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  margin: 0;
+  flex-shrink: 0;
+}
+:global(.consent-list input):where(.root, .root *) {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  margin: 0;
+  flex-shrink: 0;
+}
+:global(.consent-list):where(.root, .root *) {
+  padding: 9px 1px 13px;
+  border-bottom: 1px solid var(--line);
+}
+:global(.consent-list > div):where(.root, .root *) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 5px;
+}
+:global(.consent-list label):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:global(.consent-list em):where(.root, .root *) {
+  font-size: 12px;
+  color: #82a1c9;
+  font-style: normal;
+}
+:global(.consent-list .text-link):where(.root, .root *) {
+  font-size: 12px;
+  color: #b4bdc9;
+}
+:global(.signup-form .form-note):where(.root, .root *) {
+  font-size: 12px;
+  color: #b3bbc7;
+}
+:global(.login-note):where(.root, .root *) {
+  color: #727a86 !important;
+}
+:global(.signup-form > .muted):where(.root, .root *) {
+  color: #727a86 !important;
+}
+@media (max-width: 1080px) {
+  :global(.auth-form-side):where(.root, .root *) {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+@media (max-width: 1080px) {
+  :global(.signup-progress):where(.root, .root *) {
+    gap: 7px;
+  }
+}
+@media (max-width: 1080px) {
+  :global(.signup-progress > span):where(.root, .root *) {
+    font-size: 11px;
+  }
+}
+@media (max-width: 1080px) {
+  :global(.signup-progress > span > svg):where(.root, .root *) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 900px) {
+  :global(.auth-layout):where(.root, .root *) {
+    grid-template-columns: 43% 57%;
+  }
+}
+@media (max-width: 650px) {
+  :global(.auth-layout):where(.root, .root *) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+}
+@media (max-width: 650px) {
+  :global(.auth-form-side):where(.root, .root *) {
+    min-height: 100dvh;
+    padding: 105px 27px 80px;
+    justify-content: center;
+  }
+}
+@media (max-width: 650px) {
+  :global(.login-form):where(.root, .root *) {
+    max-width: 355px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.login-form h2):where(.root, .root *) {
+    font-size: 33px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.login-form > p):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.auth-welcome-icon):where(.root, .root *) {
+    width: 54px;
+    height: 54px;
+    border-radius: 17px;
+    margin-bottom: 25px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.auth-preview-label):where(.root, .root *) {
+    font-size: 11px;
+    bottom: 22px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-form):where(.root, .root *) {
+    max-width: 370px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-form > h2):where(.root, .root *) {
+    font-size: 25px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-form > .muted):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-form .back-link):where(.root, .root *) {
+    margin-bottom: 24px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-progress):where(.root, .root *) {
+    margin-bottom: 30px;
+    gap: 10px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-progress > span):where(.root, .root *) {
+    font-size: 12px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-progress > span > svg):where(.root, .root *) {
+    margin-left: 6px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-form .form-field input):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.signup-form .form-field small):where(.root, .root *) {
+    font-size: 13px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.consent-list label):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.auth-form-side:has(.signup-form)):where(.root, .root *) {
+    justify-content: flex-start;
+    padding-top: 93px;
+  }
+}
+:global(.auth-layout):where(.root, .root *) {
+  align-items: center;
+  justify-content: center;
+  gap: 42px;
+  padding: 60px 30px 80px;
+}
+:global(.auth-form-side):where(.root, .root *) {
+  width: 370px;
+  flex-shrink: 0;
+  border: 1px solid #dbdbdb;
+  position: relative;
+  justify-content: flex-start;
+}
+:global(.auth-form-side:has(.signup-form)):where(.root, .root *) {
+  width: 420px;
+  padding: 35px;
+}
+:global(.login-form):where(.root, .root *) {
+  text-align: center;
+}
+:global(.login-form > .auth-welcome-icon):where(.root, .root *) {
+  display: none;
+}
+:global(.login-form > .eyebrow):where(.root, .root *) {
+  display: none;
+}
+:global(.login-form h2):where(.root, .root *) {
+  font-size: 1.25rem;
+  color: #737373;
+  line-height: 1.5;
+  font-weight: 600;
+  margin-top: 0;
+}
+:global(.login-form > p):where(.root, .root *) {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: #737373;
+  margin-top: 15px;
+}
+:global(.login-divider):where(.root, .root *) {
+  font-size: 0.75rem;
+  color: #737373;
+}
+:global(.login-form .button.secondary):where(.root, .root *) {
+  font-size: 0.875rem;
+  background: transparent;
+  color: #0076d3;
+  border: 0;
+}
+:global(.login-form > .login-note):where(.root, .root *) {
+  font-size: 0.75rem !important;
+}
+:global(.signup-progress):where(.root, .root *) {
+  margin-bottom: 22px;
+  gap: 10px;
+}
+:global(.signup-progress > span):where(.root, .root *) {
+  font-size: 0.75rem;
+}
+:global(.signup-form > .eyebrow):where(.root, .root *) {
+  display: none;
+}
+:global(.signup-form > h2):where(.root, .root *) {
+  font-size: 1.375rem;
+}
+:global(.signup-form > .muted):where(.root, .root *) {
+  font-size: 0.875rem;
+}
+:global(.signup-form .back-link):where(.root, .root *) {
+  font-size: 0.8125rem;
+  margin-bottom: 20px;
+}
+:global(.signup-form .form-field):where(.root, .root *) {
+  margin-top: 22px;
+  font-size: 0.875rem;
+}
+:global(.signup-form .form-field input):where(.root, .root *) {
+  font-size: 0.875rem;
+  min-height: 42px;
+  padding: 10px;
+}
+:global(.signup-form .form-field small):where(.root, .root *) {
+  font-size: 0.75rem;
+}
+:global(.consent-all):where(.root, .root *) {
+  background: #fafafa;
+  border-color: #dbdbdb;
+  color: #262626;
+  font-size: 0.875rem;
+}
+:global(.consent-list label):where(.root, .root *) {
+  color: #262626;
+  font-size: 0.875rem;
+}
+@media (max-width: 1150px) {
+  :global(.auth-layout):where(.root, .root *) {
+    gap: 30px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-layout):where(.root, .root *) {
+    padding: 55px 22px 90px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-form-side):where(.root, .root *) {
+    border: 0;
+    min-height: 0;
+    width: 100%;
+    max-width: 370px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-form-side:has(.signup-form)):where(.root, .root *) {
+    border: 0;
+    min-height: 0;
+    width: 100%;
+    max-width: 370px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 767px) {
+  :global(.signup-progress):where(.root, .root *) {
+    gap: 10px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.signup-progress > span):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.signup-progress > span > svg):where(.root, .root *) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(.signup-form .form-field):where(.root, .root *) {
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.signup-form .form-field input):where(.root, .root *) {
+    font-size: 0.9375rem;
+  }
+}
+:global(.auth-layout):where(.root, .root *) {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #fff;
+}
+:global(.auth-visual):where(.root, .root *) {
+  background: #f7f7f7;
+  padding: 35px 48px 28px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:global(.auth-plasurf-brand):where(.root, .root *) {
+  display: block;
+  width: 150px;
+  margin-bottom: 36px;
+}
+:global(.auth-place-photo):where(.root, .root *) {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  min-height: 460px;
+  flex: 1;
+}
+:global(.auth-place-photo > img):where(.root, .root *) {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+}
+:global(.auth-place-photo):where(.root, .root *)::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, #29292999);
+}
+:global(.auth-place-photo > span):where(.root, .root *) {
+  position: absolute;
+  left: 35px;
+  bottom: 40px;
+  z-index: 1;
+  color: #fff;
+  font-weight: 700;
+  font-size: 2.375rem;
+  line-height: 1.55;
+  letter-spacing: -0.05em;
+}
+:global(.auth-visual > p):where(.root, .root *) {
+  font-size: 0.75rem;
+  color: #6b6b6b;
+  margin-top: 23px;
+}
+:global(.auth-mobile-brand):where(.root, .root *) {
+  display: none;
+}
+:global(.auth-form-side):where(.root, .root *) {
+  padding: 65px 40px;
+  min-height: 100dvh;
+}
+:global(.auth-preview-label):where(.root, .root *) {
+  font-size: 0.75rem;
+  color: #696969;
+  bottom: 27px;
+}
+:global(.auth-form-side .login-form h2):where(.root, .root *) {
+  font-size: 2rem;
+  color: #4a4a4a;
+}
+:global(.auth-form-side .login-form > p):where(.root, .root *) {
+  font-size: 0.9375rem;
+  color: #686868;
+}
+@media (max-width: 1150px) {
+  :global(.auth-visual):where(.root, .root *) {
+    padding: 30px;
+  }
+}
+@media (max-width: 1150px) {
+  :global(.auth-place-photo > span):where(.root, .root *) {
+    font-size: 2rem;
+    left: 27px;
+  }
+}
+@media (max-width: 950px) {
+  :global(.auth-visual):where(.root, .root *) {
+    padding: 27px;
+  }
+}
+@media (max-width: 950px) {
+  :global(.auth-place-photo):where(.root, .root *) {
+    min-height: 430px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-layout):where(.root, .root *) {
+    display: flex;
+    min-height: 100dvh;
+    background: #fff;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-visual):where(.root, .root *) {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-form-side):where(.root, .root *) {
+    padding: 100px 27px 80px;
+    min-height: 100dvh;
+    width: 100%;
+    justify-content: center;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-mobile-brand):where(.root, .root *) {
+    display: block;
+    position: absolute;
+    top: 25px;
+    left: 27px;
+    width: 130px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-mobile-brand img):where(.root, .root *) {
+    width: 100%;
+    height: 40px;
+    object-fit: contain;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-form-side .login-form h2):where(.root, .root *) {
+    font-size: 1.875rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-preview-label):where(.root, .root *) {
+    font-size: 0.75rem;
+    bottom: 22px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.auth-form-side:has(.signup-form)):where(.root, .root *) {
+    padding-top: 98px;
+    justify-content: flex-start;
+  }
+}
+:global(.auth-form-side .login-form h2):where(.root, .root *) {
+  color: var(--accent);
+}

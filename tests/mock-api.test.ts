@@ -28,6 +28,80 @@ function setup() {
 }
 const savedPath = "/api/v1/me/place-records/p1";
 
+test("connection pages match profile counts, follow changes and list visibility", async () => {
+  const { engine, storage } = setup();
+  async function connections(profileId: string, direction: "followers" | "following") {
+    const people: Schema["ProfileInfo"][] = [];
+    let cursor: string | null = null;
+    do {
+      const page: Schema["ProfileConnectionPage"] = await engine.request(
+        "GET",
+        `/api/v1/profiles/${profileId}/connections?direction=${direction}&limit=7${cursor ? `&cursor=${cursor}` : ""}`,
+      );
+      people.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    assert.equal(new Set(people.map((person) => person.id)).size, people.length);
+    return people;
+  }
+  const me = await engine.request<Schema["MemberProfile"]>("GET", "/api/v1/me/profile");
+  assert.equal((await connections(me.id, "followers")).length, me.followerCount);
+  assert.equal((await connections(me.id, "following")).length, me.followingCount);
+  const before = await engine.request<Schema["OtherProfile"]>("GET", "/api/v1/profiles/suggested-hana");
+  assert.equal((await connections("suggested-hana", "followers")).length, before.profile.followerCount);
+  assert.equal((await connections("suggested-hana", "following")).length, before.profile.followingCount);
+  await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
+  await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
+  const followers = await connections("suggested-hana", "followers");
+  assert.equal(followers.length, before.profile.followerCount + 1);
+  assert.equal(followers.filter((profile) => profile.id === me.id).length, 1);
+  assert.equal((await connections(me.id, "following")).length, me.followingCount + 1);
+  const reloaded = new MockEngine(storage);
+  assert.equal((await reloaded.request<Schema["ProfileConnectionPage"]>(
+    "GET", `/api/v1/profiles/${me.id}/connections?direction=following`,
+  )).items.length, me.followingCount + 1);
+  await engine.request("DELETE", "/api/v1/me/following/suggested-hana");
+  assert.equal((await connections(me.id, "following")).length, me.followingCount);
+  for (const suffix of ["direction=invalid", "direction=following&cursor=bad", "direction=followers&limit=0"])
+    await assert.rejects(engine.request("GET", `/api/v1/profiles/${me.id}/connections?${suffix}`), {status: 400});
+  await assert.rejects(engine.request("GET", "/api/v1/profiles/missing/connections?direction=followers"), {status: 404});
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  snapshot.accounts.hidden = {
+    ...snapshot.accounts.demo,
+    profile: {...snapshot.accounts.demo.profile, id: "hidden-profile", username: "hidden", visibility: "private"},
+    followingIds: [],
+  };
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const privateEngine = new MockEngine(storage);
+  await assert.rejects(privateEngine.request("GET", "/api/v1/profiles/hidden-profile/connections?direction=followers"), {status: 403});
+});
+
+test("profile search prioritizes exact usernames and excludes restricted profiles", async () => {
+  const { storage } = setup();
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  const demo = snapshot.accounts.demo;
+  snapshot.accounts.partial = {
+    ...demo,
+    profile: { ...demo.profile, id: "partial", username: "a.jiyoon.zip" },
+  };
+  snapshot.accounts.restricted = {
+    ...demo,
+    profile: { ...demo.profile, id: "restricted", username: "b.jiyoon.zip", restricted: true },
+  };
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const engine = new MockEngine(storage);
+  const path = "/api/v1/profiles?query=JIYOON.ZIP&limit=1";
+  const first = await engine.request<Schema["ProfilePage"]>("GET", path);
+  assert.deepEqual(first.items.map((profile) => profile.username), ["jiyoon.zip"]);
+  assert.ok(first.nextCursor);
+  const second = await engine.request<Schema["ProfilePage"]>("GET", `${path}&cursor=${first.nextCursor}`);
+  assert.deepEqual(second.items.map((profile) => profile.username), ["a.jiyoon.zip"]);
+  assert.equal(second.nextCursor, null);
+  const nickname = await engine.request<Schema["ProfilePage"]>("GET", `/api/v1/profiles?query=${encodeURIComponent("지윤")}`);
+  assert.deepEqual(nickname.items, []);
+  await assert.rejects(engine.request("GET", "/api/v1/profiles?query="), { status: 400 });
+});
+
 test("public profile collections and records belong to the target profile and stay separate from my private data", async () => {
   const { engine } = setup();
   await engine.request("PATCH", "/api/v1/me/place-records/p6", {

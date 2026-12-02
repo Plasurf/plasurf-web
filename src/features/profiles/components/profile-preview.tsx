@@ -1,21 +1,25 @@
 "use client";
+import { useUIStore } from "@/shared/ui/provider";
 
 import Link from "next/link";
-import { useOtherProfile, useFollowProfile } from "@/features/profiles/queries";
+import { useOtherProfile, useFollowProfile, useProfileCards } from "@/features/profiles/queries";
 import type { Schema } from "@/lib/api/types";
-import { feed } from "@/lib/mock/data";
-import { suggestedFeed } from "@/lib/mock/suggestions";
-import { usePlasurf } from "@/shared/session/use-plasurf";
-import { Avatar, Modal } from "@/shared/ui/components";
+import { Modal } from "@/shared/ui/components";
+import { ProfilePhoto } from "./profile-photo";
+import { ProfileFollowButton } from "./profile-follow-button";
+import { PlaceImage } from "@/shared/ui/place-image";
 
 export function ProfilePreview({
   profile,
   onClose,
+  onNavigate = onClose,
 }: {
-  profile: Schema["ProfileInfo"];
+  profile: Schema["ProfileSummary"] & Partial<Schema["ProfileInfo"]>;
   onClose: () => void;
+  onNavigate?: () => void;
 }) {
-  const { notify } = usePlasurf();
+  const notify = useUIStore((state) => state.notify);
+  const cards = useProfileCards(profile.id);
   const personQuery = useOtherProfile(profile.id);
   const followMutation = useFollowProfile();
   const details = personQuery.data;
@@ -38,41 +42,34 @@ export function ProfilePreview({
   return (
     <Modal title={person.username} onClose={onClose}>
       <div className="friend-profile-preview">
-        <Avatar
+        <ProfilePhoto
           name={person.nickname ?? person.username}
           photo={person.photo}
-          large
+          summary
         />
-        <h2>{person.nickname}</h2>
+        <h2>{person.nickname ?? person.username}</h2>
         <span className="muted">@{person.username}</span>
-        <p>{person.bio}</p>
+        {person.bio && <p>{person.bio}</p>}
         <div className="friend-profile-stats">
           <span>
-            팔로워 <b>{person.followerCount}</b>
+            팔로워 <b>{person.followerCount ?? "—"}</b>
           </span>
           <span>
-            팔로잉 <b>{person.followingCount}</b>
+            팔로잉 <b>{person.followingCount ?? "—"}</b>
           </span>
         </div>
         <div className="profile-preview-actions">
-          <button
-            className={`button ${following ? "secondary" : ""}`}
-            onClick={toggleFollow}
-            disabled={busy || !details}
-            aria-label={`${person.username} ${following ? "팔로우 해제" : "팔로우"}`}
-          >
-            {busy
-              ? "처리 중…"
-              : !details
-                ? "불러오는 중…"
-                : following
-                  ? "팔로잉"
-                  : "팔로우"}
-          </button>
+          <ProfileFollowButton
+            username={person.username}
+            following={following}
+            busy={busy}
+            loading={!details}
+            onToggleFollow={toggleFollow}
+          />
           <Link
             className="button secondary"
             href={`/profiles/${encodeURIComponent(person.id)}`}
-            onClick={onClose}
+            onClick={onNavigate}
           >
             프로필 보기
           </Link>
@@ -92,22 +89,20 @@ export function ProfilePreview({
         </div>
       )}
       <h3>장소 기록</h3>
-      {[...feed, ...suggestedFeed]
-        .filter((entry) => entry.record.author.id === person.id)
-        .map((entry) => (
-          <Link
-            key={entry.record.id}
-            href={`/places/${entry.place.id}`}
-            className="mini-place-row"
-            onClick={onClose}
-          >
-            <img src={entry.place.photo?.url} alt="" />
-            <span>
-              <strong>{entry.place.name}</strong>
-              <small>{entry.record.review}</small>
-            </span>
-          </Link>
-        ))}
+      {cards.data?.slice(0, 3).map((place) => (
+        <Link
+          key={place.id}
+          href={`/places/${place.id}`}
+          className="mini-place-row"
+          onClick={onNavigate}
+        >
+          <PlaceImage src={place.photo?.url} />
+          <span>
+            <strong>{place.name}</strong>
+            <small>{place.primaryType.name} · {place.address}</small>
+          </span>
+        </Link>
+      ))}
     </Modal>
   );
 }

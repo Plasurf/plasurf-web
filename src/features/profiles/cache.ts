@@ -14,7 +14,7 @@ export async function updateFollowCache(
     predicate: (query) =>
       query.queryKey[0] === "account" &&
       query.queryKey[1] === accountId &&
-      ["me-profile", "feed", "following-records", "savers", "explore"].includes(
+      ["me-profile", "feed", "following-records", "savers", "explore", "connections"].includes(
         String(query.queryKey[2]),
       ),
   });

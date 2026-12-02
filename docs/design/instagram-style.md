@@ -197,8 +197,8 @@ Instagram에서 익숙한 배치를 가져오되, 각 조작은 Plasurf의 장�
 
 | 영역 | 구현 위치 |
 | --- | --- |
-| 현재 디자인의 색상·배치·반응형 수치 | [instagram.css](../../src/app/instagram.css) |
-| 공통 스타일과 기본 반응형 | [globals.css](../../src/app/globals.css), [responsive.css](../../src/app/responsive.css) |
+| 현재 디자인의 색상·배치·반응형 수치 | [feed-layout.module.css](../../src/features/feed/components/feed-layout.module.css) |
+| 공통 스타일과 기본 반응형 | [globals.css](../../src/app/globals.css), [app-shell.module.css](../../src/shared/layout/app-shell.module.css) |
 | 글꼴과 스타일 적용 순서 | [layout.tsx](../../src/app/layout.tsx) |
 | 메뉴·검색·알림·모바일 탐색 | [shell.tsx](../../src/components/shell.tsx) |
 | 피드·공유·원형 장소 미리보기 | [social-feed.tsx](../../src/components/social-feed.tsx) |
@@ -212,7 +212,7 @@ Instagram에서 익숙한 배치를 가져오되, 각 조작은 Plasurf의 장�
 | API 계약 | [OpenAPI](../../../plasurf-specs/api/openapi.yaml) |
 | 사진·글꼴 출처 | [ASSETS.md](../../ASSETS.md) |
 
-스타일은 `globals.css → responsive.css → instagram.css` 순서로 적용한다. 같은 선택자의 값은 뒤에서 불러온 규칙이 우선하며 선택자 우선순위와 미디어 조건도 함께 적용된다. 현재 디자인의 표현을 바꿀 때는 `instagram.css`의 해당 화면과 반응형 규칙을 먼저 확인한다.
+이 문서는 초기 인스타그램 형식의 디자인 기록이다. 현재 구현은 [Plasurf 디자인](plasurf.md)을 따른다. 공통 토큰과 기본 스타일을 루트에서 읽고 기능별 CSS Module로 배치·반응형 스타일을 관리한다.
 
 추천 홈과 유형별 탐색은 로컬 큐레이션 예시를 사용하고, 팔로잉은 `GET /feed` 결과를 사용한다. 지도는 SVG로 만든 성수 지역 예시다. 실제 좋아요·댓글·메시지·만료형 스토리는 현재 API와 화면 범위에 포함하지 않는다.
 

@@ -1,0 +1,17 @@
+:root {
+  --green: #207550;
+  --red: #c43d3d;
+  --sidebar: 244px;
+  --background: #fff;
+  --ink: #101010;
+  --muted: #737373;
+  --line: #e5e5e5;
+  --accent: #101010;
+  --accent-hover: #262626;
+  --accent-soft: #f3f3f3;
+  --yellow: #e5e5e5;
+
+  --blue: var(--accent);
+  --deep-blue: var(--accent);
+  --pale-blue: var(--accent-soft)
+}

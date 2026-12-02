@@ -1,7 +1,7 @@
 import type { FeedEntry, PlaceRecord, Profile, Schema } from "../api/types";
 
-import { places } from "../../features/places/catalog";
-export { places, types, descriptions } from "../../features/places/catalog";
+import { places } from "./catalog";
+export { places, types, descriptions } from "./catalog";
 
 export const demoProfile: Profile = {
   id: "profile-demo",
@@ -37,7 +37,7 @@ export const friends: Schema["ProfileInfo"][] = [
   {
     id: "friend-3",
     username: "soom.days",
-    nickname: "수민",
+    nickname: null,
     photo: { id: "avatar-soomin", url: "/images/avatar-soomin.jpg" },
     bio: "자주 걷고 가끔 기록해요.",
     followerCount: 64,

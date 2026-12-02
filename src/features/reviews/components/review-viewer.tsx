@@ -1,15 +1,9 @@
 "use client";
+import layoutStyles from "./../../places/components/place-detail.module.css";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  ChevronLeft,
-  ChevronRight,
-  MapPin,
-  PenLine,
-  Star,
-  Trash2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, PenLine, Star, Trash2 } from "lucide-react";
 import type { Schema } from "@/lib/api/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 
@@ -21,6 +15,8 @@ export function ReviewViewer({
   editHref,
   onClose,
   onDelete,
+  title,
+  children,
 }: {
   review: Schema["OwnRepresentativeRecord"] | Schema["RepresentativeRecord"];
   profile: Schema["ProfileInfo"] | null;
@@ -29,19 +25,22 @@ export function ReviewViewer({
   editHref?: string;
   onClose: () => void;
   onDelete?: () => void;
+  title?: string;
+  children?: ReactNode;
 }) {
   const [photoIndex, setPhotoIndex] = useState(0);
   const photo = review.photos[photoIndex];
   return (
     <Modal
       title={
-        editHref
+        title ??
+        (editHref
           ? "내 리뷰 전체 보기"
-          : `${profile?.nickname ?? profile?.username ?? "회원"}님의 기록`
+          : `${profile?.nickname ?? profile?.username ?? "회원"}님의 기록`)
       }
       onClose={onClose}
       wide
-      className={`review-viewer-modal ${photo ? "has-photos" : ""}`}
+      className={`${layoutStyles.root} review-viewer-modal ${photo ? "has-photos" : ""}`}
     >
       <div className="review-viewer-layout">
         {photo && (
@@ -56,7 +55,7 @@ export function ReviewViewer({
                   onClick={() =>
                     setPhotoIndex(
                       (photoIndex - 1 + review.photos.length) %
-                        review.photos.length,
+                      review.photos.length,
                     )
                   }
                 >
@@ -81,7 +80,7 @@ export function ReviewViewer({
         )}
         <div className="review-viewer-content">
           <header className="review-viewer-author">
-            <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
+            <Avatar name={profile?.nickname ?? profile?.username ?? "나"} photo={profile?.photo} />
             <div>
               <strong>{profile?.username ?? "내 리뷰"}</strong>
               <span>
@@ -110,6 +109,7 @@ export function ReviewViewer({
           {review.review && (
             <p className="review-viewer-copy">{review.review}</p>
           )}
+          {children}
           {editHref && onDelete && (
             <footer className="review-viewer-actions">
               <Link href={editHref} onClick={onClose}>

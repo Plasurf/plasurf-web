@@ -1,35 +1,15 @@
-import {
-  ApiError,
-  type PlaceRecord,
-  type Profile,
-  type RecordPatch,
-  type Schema,
-  type Session,
-} from "../api/types";
-import {
-  demoProfile,
-  emptyRecord,
-  feed,
-  friends,
-  places,
-  profileSummary,
-  seedRecords,
-  types,
-} from "./data";
-import {
-  savedByProfile,
-  suggestedFeed,
-  suggestedProfiles,
-} from "./suggestions";
+import { paginate } from "./pagination";
+import { ApiError, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
+import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRecords, types } from "./data";
+import { savedByProfile, suggestedFeed } from "./suggestions";
+import { connectionProfiles, mockFollowerIds, mockFollowingIds } from "./connections";
 
 const allFeed = [...feed, ...suggestedFeed];
-const otherProfiles = [
-  ...friends,
-  ...suggestedProfiles.map((item) => item.profile),
-];
+const otherProfiles = connectionProfiles;
 
 export const STORAGE_KEY = "plasurf.prototype.v1";
-export const DEMO_CODE = "123456";
+import { DEMO_CODE } from "../demo";
+export { DEMO_CODE } from "../demo";
 export const consents: Schema["ConsentItem"][] = [
   {
     key: "termsOfService",
@@ -189,7 +169,45 @@ export class MockEngine {
       savedMemberCount: place.savedMemberCount + (saved ? 1 : 0),
     };
   }
-  async request<T>(
+  private connectionIds(profileId: string, direction: "followers" | "following") {
+    const accounts = Object.values(this.db.accounts);
+    if (direction === "following") {
+      const owner = accounts.find((item) => item.profile.id === profileId);
+      return owner?.followingIds ?? mockFollowingIds(profileId);
+    }
+    const accountIds = new Set(accounts.map((item) => item.profile.id));
+    return [...new Set([
+      ...mockFollowerIds(profileId).filter((id) => !accountIds.has(id)),
+      ...accounts.filter((item) => item.followingIds.includes(profileId)).map((item) => item.profile.id),
+    ])];
+  }
+  private profileInfo(id: string): Schema["ProfileInfo"] | undefined {
+    const base = Object.values(this.db.accounts).find((item) => item.profile.id === id)?.profile ??
+      otherProfiles.find((item) => item.id === id);
+    if (!base) return undefined;
+    const { username, nickname, photo, bio } = base;
+    return {
+      id, username, nickname, photo, bio,
+      followerCount: this.connectionIds(id, "followers").length,
+      followingCount: this.connectionIds(id, "following").length,
+    };
+  }
+  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const result = await this.dispatch<unknown>(method, path, body);
+    if (method === "GET" && result && typeof result === "object" && "items" in result && "nextCursor" in result && !path.includes("/connections?")) {
+      const page = result as { items: unknown[]; nextCursor: string | null };
+      if (page.nextCursor === null) return paginate(page.items, new URL(path, "http://plasurf.test").searchParams) as T;
+    }
+    if (method === "POST" && path === "/api/v1/map/places/query" && result && typeof result === "object" && "items" in result) {
+      const options = body as { cursor?: string; limit?: number };
+      const params = new URLSearchParams();
+      if (options.cursor) params.set("cursor", options.cursor);
+      if (options.limit) params.set("limit", String(options.limit));
+      return paginate((result as { items: unknown[] }).items, params) as T;
+    }
+    return result as T;
+  }
+  private async dispatch<T>(
     method: string,
     rawPath: string,
     body?: unknown,
@@ -220,16 +238,16 @@ export class MockEngine {
       const valid =
         file.type === "image/jpeg"
           ? signature[0] === 0xff &&
-            signature[1] === 0xd8 &&
-            signature[2] === 0xff
+          signature[1] === 0xd8 &&
+          signature[2] === 0xff
           : file.type === "image/png"
             ? signature.slice(0, 8).join() === "137,80,78,71,13,10,26,10"
             : file.type === "image/gif"
               ? String.fromCharCode(...signature.slice(0, 6)).match(
-                  /^GIF8[79]a$/,
-                )
+                /^GIF8[79]a$/,
+              )
               : String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
-                String.fromCharCode(...signature.slice(8, 12)) === "WEBP";
+              String.fromCharCode(...signature.slice(8, 12)) === "WEBP";
       if (!valid)
         throw new ApiError("IMAGE_INVALID", "사진 파일을 읽지 못했어요.", 422);
       let binary = "";
@@ -401,6 +419,49 @@ export class MockEngine {
       }
     }
     const account = this.account();
+    if (method === "GET" && path === "/api/v1/profiles") {
+      const term = query.get("query")?.trim().toLowerCase();
+      if (!term || term.length > 30)
+        throw new ApiError("VALIDATION_FAILED", "사용자명 검색어를 확인해 주세요.", 400);
+
+      const profiles = new Map(otherProfiles.map((profile) => [profile.id, profile]));
+      for (const { profile } of Object.values(this.db.accounts)) {
+        if (profile.restricted && profile.id !== account.profile.id) profiles.delete(profile.id);
+        else profiles.set(profile.id, profile);
+      }
+      const matches = [...profiles.values()]
+        .filter(({ username }) => username.toLowerCase().includes(term))
+        .sort((a, b) => {
+          const aExact = a.username.toLowerCase() === term;
+          const bExact = b.username.toLowerCase() === term;
+          return Number(bExact) - Number(aExact) || a.username.localeCompare(b.username);
+        });
+      return { items: matches.map(profileSummary), nextCursor: null } satisfies Schema["ProfilePage"];
+    }
+    const connectionsMatch = path.match(/^\/api\/v1\/profiles\/([^/]+)\/connections$/);
+    if (connectionsMatch && method === "GET") {
+      const targetId = decodeURIComponent(connectionsMatch[1]);
+      if (!this.profileInfo(targetId))
+        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+      const owner = Object.values(this.db.accounts).find((item) => item.profile.id === targetId);
+      if (targetId !== account.profile.id && owner?.profile.restricted)
+        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+      if (targetId !== account.profile.id && owner?.profile.visibility === "private")
+        throw new ApiError("FORBIDDEN", "이 목록은 비공개예요.", 403);
+      const direction = query.get("direction");
+      const cursor = query.get("cursor") ?? "0";
+      const limit = Number(query.get("limit") ?? 20);
+      if ((direction !== "followers" && direction !== "following") ||
+        !/^\d+$/.test(cursor) || !Number.isSafeInteger(Number(cursor)) ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100)
+        throw new ApiError("VALIDATION_FAILED", "목록 조회 조건을 확인해 주세요.", 400);
+      const ids = this.connectionIds(targetId, direction);
+      const offset = Number(cursor);
+      return {
+        items: ids.slice(offset, offset + limit).map((id) => this.profileInfo(id)).filter((item) => !!item),
+        nextCursor: offset + limit < ids.length ? String(offset + limit) : null,
+      } satisfies Schema["ProfileConnectionPage"];
+    }
     const profilePlacesMatch = path.match(
       /^\/api\/v1\/profiles\/([^/]+)\/saved-places$/,
     );
@@ -459,19 +520,12 @@ export class MockEngine {
           "자신을 팔로우할 수 없어요.",
           409,
         );
-      const target = otherProfiles.find((p) => p.id === targetId);
+      const target = this.profileInfo(targetId);
       if (!target)
         throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
       if (profileMatch && !profileMatch[2] && method === "GET")
         return {
-          profile: {
-            ...target,
-            followerCount:
-              target.followerCount +
-              Object.values(this.db.accounts).filter((a) =>
-                a.followingIds.includes(targetId),
-              ).length,
-          },
+          profile: target,
           viewer: {
             following: account.followingIds.includes(targetId),
             outgoingRequestId: null,
@@ -563,7 +617,7 @@ export class MockEngine {
         ],
       };
     if (path === "/api/v1/me/profile" && method === "GET")
-      return account.profile;
+      return { ...account.profile, ...this.profileInfo(account.profile.id) };
     if (path === "/api/v1/me/profile" && method === "PATCH") {
       const patch = body as Schema["ProfilePatch"];
       if ((patch.nickname?.length ?? 0) > 20 || (patch.bio?.length ?? 0) > 200)
@@ -693,19 +747,19 @@ export class MockEngine {
             rep.photoIds === undefined
               ? (old?.photos ?? [])
               : rep.photoIds.map((photoId) => {
-                  const media = this.db.media[photoId];
-                  if (media?.profileId === account.profile.id)
-                    return { id: photoId, url: media.url };
-                  const attached = Object.values(account.records)
-                    .flatMap((r) => r.representativeRecord?.photos ?? [])
-                    .find((photo) => photo.id === photoId);
-                  if (attached) return attached;
-                  throw new ApiError(
-                    "MEDIA_NOT_AVAILABLE",
-                    "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.",
-                    422,
-                  );
-                });
+                const media = this.db.media[photoId];
+                if (media?.profileId === account.profile.id)
+                  return { id: photoId, url: media.url };
+                const attached = Object.values(account.records)
+                  .flatMap((r) => r.representativeRecord?.photos ?? [])
+                  .find((photo) => photo.id === photoId);
+                if (attached) return attached;
+                throw new ApiError(
+                  "MEDIA_NOT_AVAILABLE",
+                  "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.",
+                  422,
+                );
+              });
           const value = {
             id: old?.id ?? `own-${id}`,
             rating:

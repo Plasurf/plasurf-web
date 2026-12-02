@@ -1,29 +1,28 @@
 "use client";
+import layoutStyles from "./profile-layout.module.css";
+import { useMyProfile } from "@/features/profiles/queries";
+import { useUIStore } from "@/shared/ui/provider";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, LayoutGrid, Map, Search } from "lucide-react";
-import {
-  useOtherProfile,
-  useProfileCards,
-  useFollowProfile,
-  useProfileRecord,
-} from "@/features/profiles/queries";
-import { ApiError, type Schema } from "@/lib/api/types";
-import { usePlasurf } from "@/shared/session/use-plasurf";
-import {
-  Avatar,
-  EmptyState,
-  Loading,
-  Modal,
-  PlaceCard,
-} from "@/shared/ui/components";
+import { useOtherProfile, useProfileCards, useFollowProfile, useProfileRecord } from "@/features/profiles/queries";
+import { ApiError, type ConnectionDirection, type Schema } from "@/lib/api/types";
+import { EmptyState, Loading, Modal } from "@/shared/ui/components";
+import { PlaceImage } from "@/shared/ui/place-image";
+import { ProfilePlaceCard } from "./profile-place-card";
 import { MapCanvas } from "@/features/places/components/map-canvas";
 import { ReviewViewer } from "@/features/reviews/components/review-viewer";
+import { ProfilePhoto } from "./profile-photo";
+import { ProfileName } from "./profile-name";
+import { ProfileBio } from "./profile-bio";
+import { ProfileConnections } from "./profile-connections";
+import { ProfileFollowButton } from "./profile-follow-button";
 
 export function OtherProfileScreen({ id }: { id: string }) {
-  const { profile: viewer, notify } = usePlasurf();
+  const { data: viewer } = useMyProfile();
+  const notify = useUIStore((state) => state.notify);
   const router = useRouter();
   const targetId = viewer?.id === id ? "" : id;
   const personQuery = useOtherProfile(targetId);
@@ -40,6 +39,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
   const [query, setQuery] = useState("");
   const [map, setMap] = useState(false);
   const [selected, setSelected] = useState<Schema["ProfileSavedPlace"]>();
+  const [connections, setConnections] = useState<ConnectionDirection>();
   useEffect(() => {
     if (viewer?.id === id) router.replace("/profile");
   }, [viewer?.id, id, router]);
@@ -84,52 +84,41 @@ export function OtherProfileScreen({ id }: { id: string }) {
   const shown = places.filter((place) => place.name.includes(query.trim()));
 
   return (
-    <div className="ig-profile other-profile">
+    <div className={`ig-profile other-profile ${layoutStyles.root}`}>
       <header className="ig-profile-header">
-        <div className="ig-profile-avatar">
-          <Avatar
-            name={person.nickname ?? person.username}
-            photo={person.photo}
-            large
-          />
-        </div>
+        <ProfilePhoto
+          className="ig-profile-avatar"
+          name={person.nickname ?? person.username}
+          photo={person.photo}
+        />
         <div className="ig-profile-details">
-          <div className="ig-profile-top">
-            <h1>{person.username}</h1>
-            {details.viewer && (
-              <button
-                className={`button ${details.viewer.following ? "secondary" : ""}`}
-                disabled={followingBusy}
-                onClick={toggleFollow}
-                aria-label={`${person.username} ${details.viewer.following ? "팔로우 해제" : "팔로우"}`}
-              >
-                {followingBusy
-                  ? "처리 중…"
-                  : details.viewer.following
-                    ? "팔로잉"
-                    : "팔로우"}
-              </button>
-            )}
+          <div className={layoutStyles.identity}>
+            <ProfileName nickname={person.nickname} username={person.username} />
           </div>
+          {person.bio && <ProfileBio key={person.bio} text={person.bio} />}
           <div className="ig-profile-statline">
             <span>
               저장한 장소 <b>{places.length}</b>
             </span>
-            <span>
+            <button type="button" aria-label={`팔로워 ${person.followerCount}명 목록 보기`} aria-haspopup="dialog" onClick={() => setConnections("followers")}>
               팔로워 <b>{person.followerCount.toLocaleString("ko-KR")}</b>
-            </span>
-            <span>
+            </button>
+            <button type="button" aria-label={`팔로잉 ${person.followingCount}명 목록 보기`} aria-haspopup="dialog" onClick={() => setConnections("following")}>
               팔로잉 <b>{person.followingCount.toLocaleString("ko-KR")}</b>
-            </span>
+            </button>
           </div>
-          <div className="ig-profile-description">
-            <strong>{person.nickname ?? person.username}</strong>
-            {person.bio && <p>{person.bio}</p>}
-          </div>
-          {followError && (
-            <p className="follow-suggestion-feedback" role="alert">
-              {followError}
-            </p>
+          {details.viewer && (
+            <div className={layoutStyles.followActions}>
+              <ProfileFollowButton
+                username={person.username}
+                following={details.viewer.following}
+                busy={followingBusy}
+                onToggleFollow={toggleFollow}
+              />
+              {followError && (
+                <p className="follow-suggestion-feedback" role="alert">{followError}</p>
+              )}
+            </div>
           )}
         </div>
       </header>
@@ -190,9 +179,10 @@ export function OtherProfileScreen({ id }: { id: string }) {
       ) : (
         <div className="place-grid ig-gallery">
           {shown.map((place) => (
-            <PlaceCard
+            <PublicProfilePlaceCard
               key={place.id}
               place={place}
+              profileId={person.id}
               onOpen={() => setSelected(place)}
               openLabel={`${place.name}, ${person.nickname ?? person.username}의 기록 보기`}
             />
@@ -207,7 +197,45 @@ export function OtherProfileScreen({ id }: { id: string }) {
           onClose={() => setSelected(undefined)}
         />
       )}
+      {connections && (
+        <ProfileConnections profileId={person.id} direction={connections} onClose={() => setConnections(undefined)} />
+      )}
     </div>
+  );
+}
+
+function PublicProfilePlaceCard({
+  place,
+  profileId,
+  onOpen,
+  openLabel,
+}: {
+  place: Schema["ProfileSavedPlace"];
+  profileId: string;
+  onOpen: () => void;
+  openLabel: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setVisible(true); observer.disconnect(); } }, { rootMargin: "160px" });
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const query = useProfileRecord(profileId, visible ? place.id : "");
+  const failed =
+    query.isError &&
+    !(query.error instanceof ApiError && query.error.status === 404);
+  return (
+    <div ref={ref} className="profile-card-slot"><ProfilePlaceCard
+      place={place}
+      iconCode={place.effectiveIconCode}
+      review={query.data}
+      loading={query.isPending}
+      onRetry={failed ? () => void query.refetch() : undefined}
+      onOpen={onOpen}
+      openLabel={openLabel}
+    /></div>
   );
 }
 
@@ -248,7 +276,7 @@ function PublicPlaceRecord({
         </div>
       ) : (
         <div className="public-place-empty">
-          <img src={place.photo?.url} alt={place.name} />
+          <PlaceImage src={place.photo?.url} alt={place.name} />
           <p>공개된 기록이 없어요.</p>
         </div>
       )}

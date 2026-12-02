@@ -1,20 +1,16 @@
 "use client";
+import layoutStyles from "./auth-layout.module.css";
+import { useAuthState } from "@/features/auth/hooks";
+import { useRefreshSession } from "@/features/auth/hooks";
+import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Mail,
-  MessageCircle,
-  Sparkles,
-} from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Mail, MessageCircle, Sparkles } from "lucide-react";
 import { api } from "@/lib/api/client";
-import { demoControls } from "@/lib/mock/controls";
-import { DEMO_CODE } from "@/lib/mock/engine";
-import { usePlasurf } from "@/shared/session/use-plasurf";
+import { demoControls } from "@/lib/demo";
+import { DEMO_CODE } from "@/lib/demo";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signupFormSchema, type SignupFormValues } from "@/features/auth/forms";
@@ -23,7 +19,7 @@ import { Loading, Modal } from "@/shared/ui/components";
 
 export function AuthFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="auth-layout">
+    <div className={`auth-layout ${layoutStyles.root}`}>
       <aside className="auth-visual">
         <Link href="/" className="auth-plasurf-brand">
           <img src="/brand/logo-mono.svg" alt="Plasurf" />
@@ -54,7 +50,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
 export function LoginScreen() {
   const router = useRouter();
   const params = useSearchParams();
-  const { notify } = usePlasurf();
+  const notify = useUIStore((state) => state.notify);
   const [busy, setBusy] = useState(false);
   async function login(fresh = false) {
     setBusy(true);
@@ -119,7 +115,7 @@ export function LoginScreen() {
 }
 
 export function AuthResultScreen() {
-  const { refresh } = usePlasurf();
+  const refresh = useRefreshSession();
   const router = useRouter();
   const params = useSearchParams();
   const [error, setError] = useState("");
@@ -172,7 +168,9 @@ export function AuthResultScreen() {
 }
 
 export function SignupScreen() {
-  const { ready, session, refresh, notify } = usePlasurf();
+  const refresh = useRefreshSession();
+  const notify = useUIStore((state) => state.notify);
+  const { ready, session } = useAuthState();
   const router = useRouter();
   const contextQuery = useSignupContext(
     ready && session.state === "signupRequired",
@@ -337,12 +335,12 @@ export function SignupScreen() {
             {(error ||
               form.formState.errors.email ||
               form.formState.errors.code) && (
-              <p className="field-error" role="alert">
-                {error ||
-                  form.formState.errors.email?.message ||
-                  form.formState.errors.code?.message}
-              </p>
-            )}
+                <p className="field-error" role="alert">
+                  {error ||
+                    form.formState.errors.email?.message ||
+                    form.formState.errors.code?.message}
+                </p>
+              )}
             <button
               className="button full-width auth-next"
               disabled={busy}
@@ -393,11 +391,11 @@ export function SignupScreen() {
             </label>
             {(form.formState.errors.username ||
               form.formState.errors.nickname) && (
-              <p className="field-error" role="alert">
-                {form.formState.errors.username?.message ||
-                  form.formState.errors.nickname?.message}
-              </p>
-            )}
+                <p className="field-error" role="alert">
+                  {form.formState.errors.username?.message ||
+                    form.formState.errors.nickname?.message}
+                </p>
+              )}
             <div className="profile-preview-line">
               <span>{(nickname || username || "나").slice(0, 1)}</span>
               <div>

@@ -1,4 +1,5 @@
 "use client";
+import { useAuthState } from "@/features/auth/hooks";
 
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -6,7 +7,6 @@ import { synchronizeSession } from "@/features/auth/session";
 import { ensureApiReady } from "@/lib/api/runtime";
 import { createQueryClient } from "@/shared/query/client";
 import { keys } from "@/shared/query/keys";
-import { usePlasurf } from "@/shared/session/use-plasurf";
 import { UIStoreProvider, useUIStore } from "@/shared/ui/provider";
 
 export function PlasurfProvider({ children }: { children: ReactNode }) {
@@ -62,7 +62,7 @@ export function PlasurfProvider({ children }: { children: ReactNode }) {
 
 function SessionLifecycle({ children }: { children: ReactNode }) {
   const client = useQueryClient();
-  const { error, session } = usePlasurf();
+  const { error, session } = useAuthState();
   const accountId =
     session.state === "authenticated" ? session.accountId : null;
   const resetUI = useUIStore((state) => state.reset);

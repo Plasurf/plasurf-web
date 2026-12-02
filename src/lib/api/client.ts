@@ -1,26 +1,19 @@
+import { pageQuery, type PageOptions } from "./pagination";
 import { ensureApiReady } from "./runtime";
-import {
-  ApiError,
-  type Page,
-  type Place,
-  type PlaceDetail,
-  type PlaceRecord,
-  type Profile,
-  type RecordPatch,
-  type Schema,
-  type Session,
-} from "./types";
+import { ApiError, type Page, type ConnectionDirection, type Place, type PlaceDetail, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "./types";
 
 // HTTP transport stays identical for MSW and the real same-origin API.
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   await ensureApiReady();
   const multipart = typeof FormData !== "undefined" && body instanceof FormData;
   const response = await fetch(`/api/v1${path}`, {
     method,
+    signal,
     credentials: "same-origin",
     headers:
       body !== undefined && !multipart
@@ -61,27 +54,28 @@ export const api = {
     }),
   completeSignup: (body: Schema["SignupCompletion"]) =>
     request<Session>("POST", "/signup", body),
-  search: (query: string) =>
-    request<Page<Place>>("GET", `/places?query=${encodeURIComponent(query)}`),
+  search: (query: string, options: PageOptions = {}) =>
+    request<Page<Place>>("GET", `/places?query=${encodeURIComponent(query)}&${pageQuery(options)}`, undefined, options.signal),
   place: (id: string) =>
     request<PlaceDetail>("GET", `/places/${encodeURIComponent(id)}`),
-  followingRecords: (id: string) =>
+  followingRecords: (id: string, options: PageOptions = {}) =>
     request<Schema["RepresentativeRecordPage"]>(
       "GET",
-      `/places/${encodeURIComponent(id)}/following-records`,
+      `/places/${encodeURIComponent(id)}/following-records?${pageQuery(options)}`, undefined, options.signal,
     ),
-  savedByFollowing: (id: string) =>
+  savedByFollowing: (id: string, cursor?: string) =>
     request<Schema["ProfilePage"]>(
       "GET",
-      `/places/${encodeURIComponent(id)}/saved-by-following`,
+      `/places/${encodeURIComponent(id)}/saved-by-following${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
     ),
   records: (
     view: "saved" | "recorded",
     visitStatus?: "wantToGo" | "visited" | "unset",
+    options: PageOptions = {},
   ) =>
     request<Schema["MyPlaceRecordPage"]>(
       "GET",
-      `/me/place-records?view=${view}${visitStatus ? `&visitStatus=${visitStatus}` : ""}`,
+      `/me/place-records?view=${view}${visitStatus ? `&visitStatus=${visitStatus}` : ""}&${pageQuery(options)}`, undefined, options.signal,
     ),
   patchRecord: (id: string, patch: RecordPatch) =>
     request<PlaceRecord>(
@@ -90,15 +84,25 @@ export const api = {
       patch,
     ),
   profile: () => request<Profile>("GET", "/me/profile"),
+  searchProfiles: (query: string, options: PageOptions = {}) => {
+    const params = new URLSearchParams(pageQuery(options));
+    params.set("query", query);
+    return request<Schema["ProfilePage"]>("GET", `/profiles?${params}`, undefined, options.signal);
+  },
   otherProfile: (id: string) =>
     request<Schema["OtherProfile"]>(
       "GET",
       `/profiles/${encodeURIComponent(id)}`,
     ),
-  profilePlaces: (id: string) =>
+  connections: (id: string, direction: ConnectionDirection, cursor?: string) =>
+    request<Schema["ProfileConnectionPage"]>(
+      "GET",
+      `/profiles/${encodeURIComponent(id)}/connections?direction=${direction}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
+    ),
+  profilePlaces: (id: string, options: PageOptions = {}) =>
     request<Schema["ProfileSavedPlacePage"]>(
       "GET",
-      `/profiles/${encodeURIComponent(id)}/saved-places`,
+      `/profiles/${encodeURIComponent(id)}/saved-places?${pageQuery(options)}`, undefined, options.signal,
     ),
   profileRecord: (profileId: string, placeId: string) =>
     request<Schema["RepresentativeRecord"]>(
@@ -114,11 +118,11 @@ export const api = {
     request<void>("DELETE", `/me/following/${encodeURIComponent(id)}`),
   patchProfile: (patch: Schema["ProfilePatch"]) =>
     request<Profile>("PATCH", "/me/profile", patch),
-  feed: () => request<Schema["FeedPage"]>("GET", "/feed"),
-  notifications: () =>
-    request<Schema["NotificationPage"]>("GET", "/me/notifications"),
-  map: (body: Schema["MapQuery"]) =>
-    request<Schema["PlaceSearchPage"]>("POST", "/map/places/query", body),
+  feed: (options: PageOptions = {}) => request<Schema["FeedPage"]>("GET", `/feed?${pageQuery(options)}`, undefined, options.signal),
+  notifications: (options: PageOptions = {}) =>
+    request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
+  map: (body: Schema["MapQuery"], signal?: AbortSignal) =>
+    request<Schema["PlaceSearchPage"]>("POST", "/map/places/query", body, signal),
   options: () => request<Schema["PlaceOptions"]>("GET", "/place-options"),
   uploadMedia: (file: File) => {
     const body = new FormData();

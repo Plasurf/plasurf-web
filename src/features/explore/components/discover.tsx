@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, Map, Search, X } from "lucide-react";
 import { useExplorePlaces } from "@/features/places/queries";
-import { types } from "@/features/places/catalog";
-import { EmptyState, Loading, PlaceCard } from "@/shared/ui/components";
+import { usePlaceOptions } from "@/features/places/queries";
+import { EmptyState, Loading } from "@/shared/ui/components";
 import { SocialFeed } from "@/features/feed/components/social-feed";
 import { PlacesMap } from "@/features/places/components/places-map";
+import { ExplorePlaceCard } from "./explore-place-card";
+import styles from "./explore-place-card.module.css";
 
 export function Discover() {
   const params = useSearchParams();
@@ -18,6 +20,7 @@ export function ExploreScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const query = params.get("q")?.trim() ?? "";
+  const types = usePlaceOptions().data?.types ?? [];
   const requestedType = params.get("type");
   const category = types.some((t) => t.code === requestedType)
     ? requestedType
@@ -194,9 +197,9 @@ export function ExploreScreen() {
           }
         />
       ) : (
-        <div className="place-grid ig-gallery ig-explore-grid">
+        <div className={styles.grid}>
           {shown.map((place) => (
-            <PlaceCard key={place.id} place={place} />
+            <ExplorePlaceCard key={place.id} place={place} />
           ))}
         </div>
       )}

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setupServer } from "msw/node";
+import { http, HttpResponse } from "msw";
 import { QueryObserver } from "@tanstack/react-query";
 import { MockEngine } from "../src/lib/mock/engine";
 import { createMockHandlers } from "../src/lib/mock/handlers";
@@ -12,6 +13,28 @@ import { updateFollowCache } from "../src/features/profiles/cache";
 import { synchronizeSession } from "../src/features/auth/session";
 import { createUIStore } from "../src/shared/ui/store";
 import type { PlaceDetail, Session } from "../src/lib/api/types";
+
+test("app mock handlers leave third-party API paths available to map tile services", async () => {
+  const data = new Map<string, string>();
+  const engine = new MockEngine({
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value); },
+    removeItem: (key) => { data.delete(key); },
+  });
+  const server = setupServer(
+    ...createMockHandlers(() => engine, 0),
+    http.get("https://maps-cdn.test/api/v1/tile/example.png", () => new HttpResponse("map tile")),
+  );
+  server.listen({onUnhandledFrame: "error"});
+  try {
+    const tile = await fetch("https://maps-cdn.test/api/v1/tile/example.png");
+    assert.equal(tile.status, 200);
+    assert.equal(await tile.text(), "map tile");
+    const session = await fetch("http://plasurf.test/api/v1/auth/session");
+    assert.equal(session.status, 200);
+    assert.equal((await session.json()).state, "authenticated");
+  } finally { server.close(); }
+});
 
 function transport() {
   const data = new Map<string, string>();

@@ -1,0 +1,348 @@
+:global(.avatar):where(.root, .root *) {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+:global(.avatar-1):where(.root, .root *) {
+  background: #e2edf3;
+  color: #48728a;
+}
+:global(.avatar-2):where(.root, .root *) {
+  background: #e8e9f7;
+  color: #74659f;
+}
+:global(.avatar-3):where(.root, .root *) {
+  background: #e4efe5;
+  color: #4d7b58;
+}
+:global(.avatar-large):where(.root, .root *) {
+  width: 82px;
+  height: 82px;
+  font-size: 30px;
+  border: 5px solid white;
+}
+:global(.stacked-avatars .avatar):where(.root, .root *) {
+  border: 2px solid white;
+  margin-left: -8px;
+  width: 37px;
+  height: 37px;
+  font-size: 14px;
+}
+:global(.empty-state):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  min-height: 310px;
+  padding: 48px 22px;
+  gap: 13px;
+}
+:global(.empty-symbol):where(.root, .root *) {
+  background: var(--pale-blue);
+  color: #8eaee2;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 5px;
+}
+:global(.empty-state h3):where(.root, .root *) {
+  font-size: 19px;
+}
+:global(.empty-state p):where(.root, .root *) {
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 420px;
+}
+:global(.empty-state .button):where(.root, .root *) {
+  margin-top: 8px;
+}
+:global(.loading):where(.root, .root *) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 250px;
+  gap: 17px;
+  color: #8090a6;
+  font-size: 14px;
+}
+:global(.spinner):where(.root, .root *) {
+  display: inline-block;
+  width: 25px;
+  height: 25px;
+  border: 2px solid #dbe7f8;
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.75s linear infinite;
+}
+:global(.full-loading > .loading):where(.root, .root *) {
+  min-height: 110px;
+  margin-top: 12px;
+}
+:global(.map-results .empty-state):where(.root, .root *) {
+  min-height: 250px;
+  padding: 25px 18px;
+}
+:global(.map-results .empty-state h3):where(.root, .root *) {
+  font-size: 15px;
+}
+:global(.map-results .empty-state p):where(.root, .root *) {
+  font-size: 14px;
+}
+:global(.savers .avatar):where(.root, .root *) {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+}
+:global(.friend-profile-preview > .avatar):where(.root, .root *) {
+  margin-bottom: 8px;
+}
+:global(.modal > h3):where(.root, .root *) {
+  font-size: 15px;
+}
+:global(.modal):where(.root, .root *) {
+  width: min(490px, calc(100% - 36px));
+  max-height: calc(100dvh - 52px);
+  background: white;
+  overflow: auto;
+  color: var(--ink);
+}
+:global(.modal-wide):where(.root, .root *) {
+  width: min(640px, calc(100% - 36px));
+}
+:global(.modal-heading):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+:global(.modal > p):where(.root, .root *) {
+  font-size: 14px;
+  line-height: 1.8;
+  margin-top: 10px;
+}
+:global(.modal-actions):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 25px;
+}
+:global(.modal-actions > .text-link:first-child):where(.root, .root *) {
+  margin-right: auto;
+  font-size: 14px;
+}
+:global(.modal .button):where(.root, .root *) {
+  font-size: 14px;
+  min-height: 42px;
+  padding: 9px 17px;
+}
+:global(.modal .muted):where(.root, .root *) {
+  color: #6b7280;
+}
+:global(.modal .form-note):where(.root, .root *) {
+  color: #727a86 !important;
+}
+@media (max-width: 650px) {
+  :global(.modal):where(.root, .root *) {
+    padding: 23px 21px;
+    border-radius: 15px;
+    width: calc(100% - 32px);
+    max-height: calc(100dvh - 40px);
+  }
+}
+@media (max-width: 650px) {
+  :global(.modal-heading):where(.root, .root *) {
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.modal-heading h2):where(.root, .root *) {
+    font-size: 19px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.modal > .muted):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.modal > p):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.modal .button):where(.root, .root *) {
+    font-size: 14px;
+    padding: 9px 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.empty-state):where(.root, .root *) {
+    min-height: 270px;
+    padding: 37px 13px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.empty-state h3):where(.root, .root *) {
+    font-size: 17px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.empty-state p):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.empty-state .button):where(.root, .root *) {
+    font-size: 14px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.empty-symbol):where(.root, .root *) {
+    width: 65px;
+    height: 65px;
+  }
+}
+@media (max-width: 650px) {
+  :global(.loading):where(.root, .root *) {
+    min-height: 200px;
+    font-size: 14px;
+  }
+}
+:global(.ig-author-ring .avatar):where(.root, .root *) {
+  width: 33px;
+  height: 33px;
+  border: 2px solid #fff;
+  font-size: 0.875rem;
+}
+:global(.modal-heading):where(.root, .root *) {
+  margin-bottom: 20px;
+}
+:global(.modal-heading h2):where(.root, .root *) {
+  font-weight: 600;
+}
+:global(.modal-side):where(.root, .root *) {
+  position: fixed;
+  left: var(--sidebar);
+  top: 0;
+  bottom: 0;
+  margin: 0;
+  width: 380px;
+  max-width: calc(100vw - var(--sidebar));
+  max-height: 100dvh;
+  height: 100dvh;
+  border-right: 1px solid #dbdbdb;
+  box-shadow: 5px 0 24px #0001;
+}
+:global(.modal-side .modal-heading):where(.root, .root *) {
+  margin-bottom: 29px;
+}
+:global(.modal-side .modal-heading h2):where(.root, .root *) {
+  font-size: 1.5rem;
+}
+:global(.modal-side .ig-explore-search):where(.root, .root *) {
+  margin-top: 0;
+}
+@media (max-width: 767px) {
+  :global(.modal):where(.root, .root *) {
+    border-radius: 12px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.modal-side):where(.root, .root *) {
+    left: 0;
+    width: 100%;
+    max-width: 420px;
+    max-height: 100dvh;
+    height: 100dvh;
+  }
+}
+@media (max-width: 767px) {
+  :global(.modal-side .ig-explore-search):where(.root, .root *) {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.modal-side .modal-heading h2):where(.root, .root *) {
+    font-size: 1.375rem;
+  }
+}
+:global(.avatar):where(.root, .root *) {
+  overflow: hidden;
+  background: #f1f1f1;
+  color: #555555;
+  font-weight: 600;
+}
+:global(.avatar > img):where(.root, .root *) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+:global(.modal):where(.root, .root *) {
+  border: 1px solid #e7e7e7;
+  border-radius: 18px;
+  padding: 27px;
+  box-shadow: 0 18px 70px #2a2a2a24;
+}
+:global(.modal):where(.root, .root *)::backdrop {
+  background: #29292966;
+  backdrop-filter: blur(3px);
+}
+:global(.modal-heading h2):where(.root, .root *) {
+  font-size: 1.25rem;
+}
+:global(.modal > .muted):where(.root, .root *) {
+  font-size: 0.9375rem;
+  color: #686868;
+  line-height: 1.8;
+}
+:global(.place-friend-savers .avatar):where(.root, .root *) {
+  width: 26px;
+  height: 26px;
+  border: 2px solid #fff;
+  font-size: 0.75rem;
+}
+:global(.reading-review-author > .avatar):where(.root, .root *) {
+  width: 36px;
+  height: 36px;
+}
+@media (max-width: 767px) {
+  :global(.modal):where(.root, .root *) {
+    padding: 23px 21px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.modal-heading h2):where(.root, .root *) {
+    font-size: 1.1875rem;
+  }
+}
+:global(.modal-side):where(.root, .root *) {
+  border-radius: 0 18px 18px 0;
+  padding: 28px 24px;
+}
+:global(.modal-side):where(.root, .root *)::backdrop {
+  background: #2929291a;
+  backdrop-filter: none;
+}
+@media (max-width: 767px) {
+  :global(.modal-side):where(.root, .root *) {
+    border-radius: 0;
+    padding: 24px 20px;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

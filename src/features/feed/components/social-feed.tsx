@@ -1,36 +1,21 @@
 "use client";
+import layoutStyles from "./feed-layout.module.css";
+import { SaveButton } from "@/features/places/components/save-button";
+import { useMyPlaceRecord } from "@/features/places/hooks";
+import { useRecordActions } from "@/features/places/hooks";
+import { useUIStore } from "@/shared/ui/provider";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  Flag,
-  MapPin,
-  MoreHorizontal,
-  Send,
-  Star,
-} from "lucide-react";
+import { CheckCircle2, Flag, MapPin, MoreHorizontal, Send, Star } from "lucide-react";
 import { useFeed } from "@/features/feed/queries";
 import type { FeedEntry, Schema } from "@/lib/api/types";
-import {
-  descriptions,
-  feed as sampleFeed,
-  friends,
-  places,
-} from "@/lib/mock/data";
-import { usePlasurf } from "@/shared/session/use-plasurf";
+
 import { HomeSidebar } from "@/features/feed/components/home-sidebar";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
-import { suggestedProfiles } from "@/lib/mock/suggestions";
-import {
-  Avatar,
-  EmptyState,
-  Loading,
-  Modal,
-  SaveButton,
-} from "@/shared/ui/components";
 
-const people = [...friends, ...suggestedProfiles.map((item) => item.profile)];
+import { PlaceImage } from "@/shared/ui/place-image";
+import { Avatar, EmptyState, Loading, Modal } from "@/shared/ui/components";
 
 function dateLabel(date: string) {
   return new Date(date).toLocaleDateString("ko-KR", {
@@ -40,83 +25,56 @@ function dateLabel(date: string) {
   });
 }
 
-export function SocialFeed({ following = false }: { following?: boolean }) {
-  const { profile } = usePlasurf();
+export function SocialFeed() {
   const feed = useFeed();
   const entries = feed.data?.items ?? [];
   const busy = feed.isPending;
   const error = feed.error?.message ?? "";
-  const [friend, setFriend] = useState<Schema["ProfileInfo"]>();
-  const [story, setStory] = useState<number>();
-  // A local editorial selection is used for discovery; following uses GET /feed.
-  const shown = following ? entries : sampleFeed;
+  const [friend, setFriend] = useState<Schema["ProfileSummary"]>();
   return (
-    <div className="ig-home">
+    <div className={`ig-home ${layoutStyles.root}`}>
       <section
         className="ig-timeline"
-        aria-label={following ? "팔로잉의 장소 기록" : "추천 장소 기록"}
+        aria-label="팔로잉의 장소 기록"
       >
-        <div className="ig-home-tabs">
-          <Link href="/" className={!following ? "active" : ""}>
-            추천
-          </Link>
-          <Link href="/feed" className={following ? "active" : ""}>
-            팔로잉
-          </Link>
-          <span>장소로 이어지는 우리</span>
-        </div>
-        <div className="ig-stories" aria-label="장소 미리보기">
-          <Link href="/profile" className="ig-story own-story">
-            <span className="ig-story-ring">
-              <Avatar name={profile?.nickname ?? "나"} photo={profile?.photo} />
-            </span>
-            <span>내 프로필</span>
-          </Link>
-          {places.map((p, i) => (
-            <button className="ig-story" key={p.id} onClick={() => setStory(i)}>
-              <span className="ig-story-ring">
-                <img src={p.photo?.url} alt="" />
-              </span>
-              <span>{p.name}</span>
-            </button>
-          ))}
-        </div>
         <div className="ig-posts">
-          {following && busy ? (
+          {busy ? (
             <Loading />
-          ) : following && error ? (
+          ) : error ? (
             <EmptyState title="피드를 불러오지 못했어요" description={error} />
-          ) : !shown.length ? (
+          ) : !entries.length ? (
             <EmptyState
-              title="새로운 취향을 만나 보세요"
-              description="팔로우한 지인의 기록이 여기에 모여요. 추천 피드에서 먼저 장소를 둘러보세요."
+              title="아직 새로운 기록이 없어요"
+              description="팔로우한 사람들의 장소 기록이 여기에 모여요."
               action={
-                <Link href="/" className="button">
-                  추천 피드 보기
+                <Link href="/explore" className="button">
+                  장소 탐색
                 </Link>
               }
             />
           ) : (
-            shown.map((entry, i) => (
+            entries.map((entry, i) => (
               <SocialPost
                 entry={entry}
                 key={entry.record.id}
                 index={i}
                 onAuthor={() =>
-                  setFriend(people.find((f) => f.id === entry.record.author.id))
+                  setFriend(entry.record.author)
                 }
               />
             ))
           )}
         </div>
-        <div className="ig-feed-end">
-          <CheckCircle2 size={42} strokeWidth={1.2} />
-          <h2>오늘의 취향을 모두 둘러봤어요</h2>
-          <p>다른 장소가 궁금하다면 탐색에서 만나 보세요.</p>
-          <Link href="/explore" className="text-link">
-            더 많은 장소 둘러보기
-          </Link>
-        </div>
+        {!busy && !error && entries.length > 0 && (
+          <div className="ig-feed-end">
+            <CheckCircle2 size={42} strokeWidth={1.2} />
+            <h2>오늘의 취향을 모두 둘러봤어요</h2>
+            <p>다른 장소가 궁금하다면 탐색에서 만나 보세요.</p>
+            <Link href="/explore" className="text-link">
+              더 많은 장소 둘러보기
+            </Link>
+          </div>
+        )}
       </section>
       <HomeSidebar onProfile={setFriend} />
       {friend && (
@@ -124,13 +82,6 @@ export function SocialFeed({ following = false }: { following?: boolean }) {
           key={friend.id}
           profile={friend}
           onClose={() => setFriend(undefined)}
-        />
-      )}
-      {story !== undefined && (
-        <StoryViewer
-          index={story}
-          onChange={setStory}
-          onClose={() => setStory(undefined)}
         />
       )}
     </div>
@@ -146,13 +97,15 @@ function SocialPost({
   index: number;
   onAuthor: () => void;
 }) {
-  const { records, patchRecord, notify } = usePlasurf();
+  const current = useMyPlaceRecord(entry.place.id);
+  const patchRecord = useRecordActions();
+  const notify = useUIStore((state) => state.notify);
   const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState(false);
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false);
   const { place, record } = entry;
-  const myRecord = records[place.id];
+  const myRecord = current.record;
   const wanted = myRecord?.visitStatus === "wantToGo";
   const review = record.review ?? "";
   async function wantToGo() {
@@ -218,7 +171,7 @@ function SocialPost({
         </button>
       </header>
       <Link href={`/places/${place.id}`} className="ig-post-photo">
-        <img src={place.photo?.url} alt={`${place.name} 공간 예시`} />
+        <PlaceImage src={place.photo?.url} alt={`${place.name} 공간 예시`} />
       </Link>
       <div className="ig-post-actions">
         <button
@@ -229,7 +182,7 @@ function SocialPost({
           className={wanted ? "ig-wanted" : ""}
           title={wanted ? "가고 싶은 장소 표시 해제" : "가고 싶어요"}
           onClick={wantToGo}
-          disabled={busy}
+          disabled={busy || current.pending || !!current.error}
         >
           <Flag
             size={25}
@@ -286,7 +239,7 @@ function SocialPost({
       {share && (
         <Modal title="장소 공유하기" onClose={() => setShare(false)}>
           <div className="ig-share-place">
-            <img src={place.photo?.url} alt="" />
+            <PlaceImage src={place.photo?.url} />
             <h3>{place.name}</h3>
             <p>{place.address}</p>
           </div>
@@ -296,75 +249,5 @@ function SocialPost({
         </Modal>
       )}
     </article>
-  );
-}
-
-function StoryViewer({
-  index,
-  onChange,
-  onClose,
-}: {
-  index: number;
-  onChange: (index: number) => void;
-  onClose: () => void;
-}) {
-  const place = places[index];
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") onChange((index + 1) % places.length);
-      if (e.key === "ArrowLeft")
-        onChange((index - 1 + places.length) % places.length);
-    };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, [index, onChange]);
-  return (
-    <Modal title="장소 미리보기" onClose={onClose}>
-      <div className="ig-story-viewer">
-        <img
-          className="ig-story-background"
-          src={place.photo?.url}
-          alt={`${place.name} 공간 예시`}
-        />
-        <div className="ig-story-progress">
-          {places.map((p, i) => (
-            <span className={i <= index ? "seen" : ""} key={p.id} />
-          ))}
-        </div>
-        <div className="ig-story-top">
-          <img src={place.photo?.url} alt="" />
-          <strong>plasurf.places</strong>
-          <span>장소 미리보기</span>
-        </div>
-        <div className="ig-story-bottom">
-          <span>
-            <MapPin size={15} />
-            서울, 성수
-          </span>
-          <h2>{place.name}</h2>
-          <p>{descriptions[place.id]}</p>
-          <Link
-            className="button secondary"
-            href={`/places/${place.id}`}
-            onClick={onClose}
-          >
-            장소 자세히 보기
-          </Link>
-        </div>
-      </div>
-      <div className="ig-story-controls">
-        <button
-          onClick={() => onChange((index - 1 + places.length) % places.length)}
-        >
-          이전 장소
-        </button>
-        <span>
-          {index + 1} / {places.length}
-        </span>
-        <button onClick={() => onChange((index + 1) % places.length)}>
-          다음 장소
-        </button>
-      </div>
-    </Modal>
   );
 }

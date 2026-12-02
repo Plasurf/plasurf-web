@@ -39,7 +39,7 @@ export const suggestedProfiles: {
     profile: {
       id: "suggested-taeo",
       username: "taeo.walks",
-      nickname: "태오",
+      nickname: null,
       photo: null,
       bio: "동네의 산책길을 기록해요.",
       followerCount: 46,

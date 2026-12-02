@@ -1,0 +1,640 @@
+:global(.ig-gallery):where(.root, .root *) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:global(.ig-gallery .place-card):where(.root, .root *) {
+  position: relative;
+  min-width: 0;
+}
+:global(.ig-gallery .place-photo-wrap):where(.root, .root *) {
+  aspect-ratio: 3 / 4;
+}
+:global(.ig-gallery .place-photo):where(.root, .root *) {
+  transition: none;
+}
+:global(.ig-gallery .place-photo-link:hover .place-photo):where(.root, .root *) {
+  transform: none;
+}
+:global(.ig-gallery .place-card-body):where(.root, .root *) {
+  position: absolute;
+  inset: 0;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  background: #0005;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s;
+  color: #fff;
+}
+:global(.ig-gallery .place-card:hover .place-card-body):where(.root, .root *) {
+  opacity: 1;
+}
+:global(.ig-gallery .place-card:focus-within .place-card-body):where(.root, .root *) {
+  opacity: 1;
+}
+:global(.ig-gallery .place-card-body .place-name):where(.root, .root *) {
+  color: #fff;
+  font-size: 1.125rem;
+  white-space: normal;
+  text-align: center;
+}
+:global(.ig-gallery .place-card-body .category-label):where(.root, .root *) {
+  display: none !important;
+}
+:global(.ig-gallery .place-card-body .place-address):where(.root, .root *) {
+  display: none !important;
+}
+:global(.ig-gallery .friend-saved):where(.root, .root *) {
+  display: none !important;
+}
+:global(.ig-gallery .card-memo):where(.root, .root *) {
+  display: none !important;
+}
+:global(.ig-gallery .place-card-meta):where(.root, .root *) {
+  color: #fff;
+  font-size: 0.875rem;
+  margin: 0;
+}
+:global(.ig-gallery .place-card-meta svg):where(.root, .root *) {
+  width: 16px;
+  height: 16px;
+}
+:global(.ig-gallery .save-button):where(.root, .root *) {
+  opacity: 0;
+  width: 32px;
+  height: 32px;
+  top: 11px;
+  right: 11px;
+  z-index: 3;
+  color: #fff;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+:global(.ig-gallery .save-button > svg):where(.root, .root *) {
+  width: 24px;
+  height: 24px;
+  filter: drop-shadow(0 1px 3px #0007);
+}
+:global(.ig-gallery .save-button.is-saved):where(.root, .root *) {
+  opacity: 1;
+  background: none;
+  color: white;
+}
+:global(.ig-gallery .place-card:hover .save-button):where(.root, .root *) {
+  opacity: 1;
+}
+:global(.ig-gallery .place-card:focus-within .save-button):where(.root, .root *) {
+  opacity: 1;
+}
+:global(.ig-gallery .visit-badge):where(.root, .root *) {
+  display: none;
+}
+:global(.ig-profile):where(.root, .root *) {
+  max-width: 935px;
+  margin: 0 auto;
+  padding-top: 8px;
+}
+:global(.ig-profile-header):where(.root, .root *) {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 35px;
+  align-items: center;
+  margin-bottom: 40px;
+}
+:global(.ig-profile-avatar):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+:global(.ig-profile-avatar > .avatar):where(.root, .root *) {
+  width: 150px;
+  height: 150px;
+  font-size: 3.25rem;
+  border: 0;
+  background: #eee;
+}
+.identity {
+  min-width: 0;
+}
+
+.identityTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nameLine {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 2px 10px;
+  overflow-wrap: anywhere;
+}
+
+.nameLine > h1 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.username {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+:global(.ig-profile-statline):where(.root, .root *) {
+  display: flex;
+  gap: 32px;
+  align-items: center;
+  margin: 18px 0 0;
+  font-size: 1rem;
+}
+:global(.ig-profile-statline > button):where(.root, .root *) {
+  font-size: 1rem;
+  padding: 0;
+}
+:global(.ig-profile-statline b):where(.root, .root *) {
+  font-weight: 600;
+}
+.bioText {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.bioToggle {
+  display: none;
+}
+
+.visibility {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.followActions {
+  margin-top: 12px;
+}
+
+@media (min-width: 768px) {
+  :global(.ig-profile-header):where(.root, .root *) {
+    align-items: start;
+  }
+
+  :global(.ig-profile-details):where(.root, .root *) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .bio {
+    order: 1;
+    margin-top: 12px;
+  }
+}
+:global(.ig-profile-highlights):where(.root, .root *) {
+  display: flex;
+  gap: 33px;
+  padding: 0 28px 40px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:global(.ig-profile-highlights > button):where(.root, .root *) {
+  flex-shrink: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+}
+:global(.ig-profile-highlights > button > span):where(.root, .root *) {
+  width: 83px;
+  height: 83px;
+  padding: 4px;
+  border: 1px solid #dbdbdb;
+  border-radius: 50%;
+  display: flex;
+}
+:global(.ig-profile-highlights img):where(.root, .root *) {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+:global(.ig-profile-highlights strong):where(.root, .root *) {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+:global(.ig-profile-grid-tabs):where(.root, .root *) {
+  border-top: 1px solid #dbdbdb;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 53px;
+}
+:global(.ig-profile-grid-tabs > button):where(.root, .root *) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  height: 100%;
+  color: #737373;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+:global(.ig-profile-grid-tabs > a):where(.root, .root *) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  height: 100%;
+  color: #737373;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+:global(.ig-profile-grid-tabs > .active):where(.root, .root *)::before {
+  content: "";
+  height: 1px;
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+}
+@media (max-width: 1300px) {
+  :global(.ig-profile-header):where(.root, .root *) {
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 25px;
+  }
+}
+@media (max-width: 1300px) {
+  :global(.ig-profile-avatar > .avatar):where(.root, .root *) {
+    width: 135px;
+    height: 135px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery):where(.root, .root *) {
+    margin: 0 -16px;
+    width: calc(100% + 32px);
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .place-card-body):where(.root, .root *) {
+    padding: 9px;
+    gap: 6px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .place-card-body .place-name):where(.root, .root *) {
+    font-size: 0.875rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .place-card-meta):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .place-card-meta svg):where(.root, .root *) {
+    width: 12px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .save-button):where(.root, .root *) {
+    opacity: 1;
+    top: 5px;
+    right: 5px;
+    width: 25px;
+    height: 25px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .save-button > svg):where(.root, .root *) {
+    width: 19px;
+    height: 19px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile):where(.root, .root *) {
+    padding-top: 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-header):where(.root, .root *) {
+    grid-template-columns: 88px minmax(0, 1fr);
+    gap: 16px 18px;
+    margin-bottom: 23px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-avatar):where(.root, .root *) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-avatar > .avatar):where(.root, .root *) {
+    width: 82px;
+    height: 82px;
+    font-size: 1.875rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-details):where(.root, .root *) {
+    display: contents;
+  }
+}
+@media (max-width: 767px) {
+  .identity {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .nameLine > h1 {
+    font-size: 1.25rem;
+  }
+
+  .bio {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .bioText {
+    font-size: 0.875rem;
+  }
+
+  .bioText[data-expanded="false"] {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+
+  .bioToggle {
+    display: inline-block;
+    min-height: 32px;
+    padding: 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  :global(.ig-profile-statline):where(.root, .root *) {
+    grid-column: 1 / -1;
+    justify-content: space-around;
+    gap: 12px;
+    padding: 16px 0;
+    margin: 5px -16px -6px;
+    border-top: 1px solid #efefef;
+    border-bottom: 1px solid #efefef;
+    font-size: 0.875rem;
+  }
+
+  :global(.ig-profile-statline > button):where(.root, .root *) {
+    font-size: 0.875rem;
+  }
+
+  .followActions {
+    display: grid;
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-highlights):where(.root, .root *) {
+    gap: 23px;
+    padding: 0 0 25px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-highlights > button > span):where(.root, .root *) {
+    width: 66px;
+    height: 66px;
+    padding: 3px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-highlights strong):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-grid-tabs):where(.root, .root *) {
+    height: 47px;
+    gap: 40px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-grid-tabs > a):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile-grid-tabs > button):where(.root, .root *) {
+    font-size: 0.75rem;
+  }
+}
+@media (max-width: 430px) {
+  :global(.ig-profile-highlights):where(.root, .root *) {
+    gap: 19px;
+  }
+}
+@media (max-width: 430px) {
+  :global(.ig-profile-highlights > button > span):where(.root, .root *) {
+    width: 62px;
+    height: 62px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(.ig-gallery .place-card-body):where(.root, .root *) {
+    transition: none;
+  }
+}
+:global(.ig-profile-grid-tabs):where(.root, .root *) {
+  border-color: var(--line);
+}
+:global(.ig-gallery):where(.root, .root *) {
+  gap: 6px;
+}
+:global(.ig-gallery .place-photo-wrap):where(.root, .root *) {
+  border-radius: 7px;
+}
+:global(.ig-profile-highlights > button.active > span):where(.root, .root *) {
+  border-color: var(--accent);
+}
+:global(.ig-profile-grid-tabs > .active):where(.root, .root *) {
+  color: var(--accent);
+}
+:global(.ig-profile-grid-tabs > .active):where(.root, .root *)::before {
+  background: var(--accent);
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery):where(.root, .root *) {
+    gap: 4px;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-profile .ig-gallery):where(.root, .root *) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 0;
+    width: 100%;
+  }
+}
+@media (max-width: 767px) {
+  :global(.ig-gallery .place-photo-wrap):where(.root, .root *) {
+    border-radius: 4px;
+  }
+}
+:global(.other-profile .ig-profile-statline):where(.root, .root *) {
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+:global(.other-profile-collection-heading):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+:global(.ig-profile .ig-gallery .place-card-body):where(.root, .root *) {
+  opacity: 1;
+}
+:global(.ig-profile .ig-gallery button.place-photo-link):where(.root, .root *) {
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  :global(.ig-profile .ig-gallery .place-card:hover .place-card-body):where(.root, .root *) {
+    opacity: 0;
+  }
+}
+:global(.ig-profile .ig-gallery .place-card:has(:focus-visible) .place-card-body):where(.root, .root *) {
+  opacity: 1;
+}
+:global(.public-place-empty > img):where(.root, .root *) {
+  display: block;
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+:global(.public-place-empty > p):where(.root, .root *) {
+  margin-top: 16px;
+  color: #737373;
+  font-size: 0.875rem;
+}
+@media (max-width: 767px) {
+  :global(.other-profile .ig-profile-statline):where(.root, .root *) {
+    gap: 10px 18px;
+  }
+}
+:global(.ig-profile-grid-tabs):where(.root, .root *) {
+  gap: 36px;
+}
+:global(.ig-profile-grid-tabs > button):where(.root, .root *) {
+  font-size: 0.875rem;
+  gap: 8px;
+}
+:global(.profile-collection-tools):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 0;
+}
+:global(.profile-collection):where(.root, .root *) {
+  border-top: 1px solid var(--line);
+}
+:global(.profile-result-count):where(.root, .root *) {
+  margin-right: auto;
+  font-size: 0.8125rem;
+  color: #737373;
+}
+:global(.profile-place-search):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  width: 180px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #737373;
+}
+:global(.profile-place-search input):where(.root, .root *) {
+  border: 0;
+  padding: 0;
+  outline: 0;
+  background: none;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.875rem;
+  color: #262626;
+}
+:global(.profile-place-search:focus-within):where(.root, .root *) {
+  border-color: #737373;
+}
+:global(.profile-view-switch):where(.root, .root *) {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+:global(.profile-view-switch > button):where(.root, .root *) {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  padding: 0;
+  color: #737373;
+  border-radius: 6px;
+}
+:global(.profile-view-switch > button[aria-pressed="true"]):where(.root, .root *) {
+  color: #101010;
+  background: #f3f3f3;
+}
+:global(.profile-places-map):where(.root, .root *) {
+  height: 470px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+:global(.profile-places-map > .map-canvas):where(.root, .root *) {
+  height: 100%;
+}
+@media (max-width: 600px) {
+  :global(.profile-collection-tools):where(.root, .root *) {
+    gap: 10px;
+    padding: 15px 0;
+  }
+}
+@media (max-width: 600px) {
+  :global(.profile-result-count):where(.root, .root *) {
+    width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  :global(.profile-place-search):where(.root, .root *) {
+    width: auto;
+    flex: 1;
+  }
+}
+@media (max-width: 600px) {
+  :global(.profile-places-map):where(.root, .root *) {
+    height: 420px;
+  }
+}

@@ -2,12 +2,8 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { PlasurfProvider } from "@/app/providers";
 import { AppShell } from "@/shared/layout/app-shell";
+import "@/shared/styles/tokens.css";
 import "./globals.css";
-import "./responsive.css";
-import "./instagram.css";
-import "./plasurf.css";
-import "./place.css";
-import "./post.css";
 
 const pretendard = localFont({
   src: "../../public/fonts/PretendardVariable.woff2",

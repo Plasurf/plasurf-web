@@ -2,41 +2,37 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { LayoutGrid, Map, Search } from "lucide-react";
-import { useMyRecords } from "@/features/places/queries";
-import { EmptyState, Loading, PlaceCard } from "@/shared/ui/components";
+import type { Schema } from "@/lib/api/types";
+import { EmptyState, Loading } from "@/shared/ui/components";
 import { MapCanvas } from "@/features/places/components/map-canvas";
+import { ProfilePlaceCard } from "./profile-place-card";
+import { OwnPlaceRecord } from "./own-place-record";
+import { filterProfileEntries, type ProfileFilter } from "../collection";
 
 export function ProfilePlaces({
-  view,
+  entries,
+  busy,
+  error,
   filter,
+  query,
+  onQueryChange,
 }: {
-  view: "saved" | "recorded";
-  filter: string;
+  entries: Schema["MyPlaceRecordEntry"][];
+  busy: boolean;
+  error: string;
+  filter: ProfileFilter;
+  query: string;
+  onQueryChange: (query: string) => void;
 }) {
-  const router = useRouter();
-  const [query, setQuery] = useState("");
   const [map, setMap] = useState(false);
-  const collection = useMyRecords(view);
-  const entries = collection.data?.items ?? [];
-  const busy = collection.isPending;
-  const error = collection.error?.message ?? "";
-  const shown = entries.filter(
-    (entry) =>
-      (filter === "all" ||
-        (filter === "private"
-          ? entry.record.visibility === "private"
-          : filter === "unset"
-            ? !entry.record.visitStatus
-            : entry.record.visitStatus === filter)) &&
-      entry.place.name.includes(query.trim()),
-  );
+  const [selectedId, setSelectedId] = useState<string>();
+  const selected = entries.find((entry) => entry.place.id === selectedId);
+  const shown = filterProfileEntries(entries, filter, query);
   return (
     <>
       <div className="profile-collection-tools">
         <span className="profile-result-count" aria-live="polite">
-          {view === "recorded" ? "리뷰·메모·방문 기록" : ""}
           {!busy && ` ${shown.length}곳`}
         </span>
         <label className="profile-place-search">
@@ -46,7 +42,7 @@ export function ProfilePlaces({
             placeholder="장소 찾기"
             value={query}
             maxLength={200}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => onQueryChange(e.target.value)}
           />
         </label>
         <div className="profile-view-switch">
@@ -75,18 +71,20 @@ export function ProfilePlaces({
       ) : !shown.length ? (
         <EmptyState
           title={
-            entries.length
+            query.trim()
               ? "조건에 맞는 장소가 없어요"
-              : view === "saved"
+              : filter === "saved"
                 ? "아직 저장한 장소가 없어요"
-                : "아직 남긴 기록이 없어요"
+                : filter === "recorded"
+                  ? "아직 남긴 기록이 없어요"
+                  : entries.length
+                    ? "조건에 맞는 장소가 없어요"
+                    : "아직 모아둔 장소가 없어요"
           }
           description={
-            entries.length
+            entries.length || query.trim()
               ? "다른 조건이나 장소 이름으로 찾아보세요."
-              : view === "saved"
-                ? "마음에 드는 장소의 북마크를 눌러 모아보세요."
-                : "장소에 남긴 리뷰, 메모와 방문 표시가 여기에 모여요."
+              : "저장한 장소와 남긴 리뷰·메모·방문 표시가 여기에 모여요."
           }
           action={
             <Link href="/explore" className="text-link">
@@ -98,15 +96,30 @@ export function ProfilePlaces({
         <div className="profile-places-map">
           <MapCanvas
             places={shown.map((e) => e.place)}
-            onSelect={(place) => router.push(`/places/${place.id}`)}
+            onSelect={(place) => setSelectedId(place.id)}
           />
         </div>
       ) : (
         <div className="place-grid ig-gallery">
           {shown.map((entry) => (
-            <PlaceCard key={entry.place.id} place={entry.place} />
+            <ProfilePlaceCard
+              key={entry.place.id}
+              place={entry.place}
+              iconCode={entry.record.savedPlaceIconCode}
+              review={entry.record.representativeRecord}
+              privateRecord={entry.record}
+              onOpen={() => setSelectedId(entry.place.id)}
+              openLabel={`${entry.place.name} 내 기록 보기`}
+            />
           ))}
         </div>
+      )}
+      {selected && (
+        <OwnPlaceRecord
+          key={selected.place.id}
+          entry={selected}
+          onClose={() => setSelectedId(undefined)}
+        />
       )}
     </>
   );
