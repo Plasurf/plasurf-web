@@ -6,6 +6,10 @@
 
 홈 상단에는 **피드 / 지도** 메뉴를 둔다. 홈 기본 화면은 피드다. `/?view=map`의 **주변 지인의 장소** 지도는 공간에 관한 질문을 한곳에서 맡는다. 보이는 지역에서 지인이 저장한 장소를 `POST /map/places/query`(`following`)로 불러오고, 지도를 옮기거나 확대·축소하면 멈춘 뒤 해당 지역을 자동으로 다시 불러온다. 위치 권한이 있으면 현재 위치에서, 없으면 처음 불러온 장소에 한 번만 맞춰 연다.
 
+### 홈 지도 위치 링크
+
+`at=위도,경도`가 있으면 그 위치를 중심으로 연다(장소 상세의 **이 근처 둘러보기**, 장소 피드의 **이 근처 더 찾아보기**). 이때는 처음 장소에 맞추거나 현재 위치로 옮기지 않는다.
+
 ### 홈 지도 큐레이션
 
 장소마다 지도에 있는 이유를 계산하고 우선순위 **지인 새 리뷰(NEW) > 인기(HOT) > 새로 오픈(OPEN) > 지인 저장**으로 정렬한다. 핀 배지와 카드 상단에는 가장 높은 이유 하나만 표시하고 나머지는 장소 유형 옆의 작은 칩으로 둔다. 배지가 있는 핀은 일반 핀보다 위에 그리며, 하이라이트 장소는 불러온 지역 밖에 있어도 지도에 남는다. 제목 옆의 **전체·지인 새 기록·인기·새로 오픈** 칩으로 걸러 보고 선택은 `layer=new|hot|open`으로 주소에 남는다. 칩은 지도를 옮겨도 항상 같은 자리에 표시하고, 보이는 영역의 개수만 바뀐다(0개도 표시).
@@ -69,21 +73,21 @@
 
 검색 아이콘을 누르면 **장소·프로필**을 전환할 수 있는 검색 창이 열린다. 장소 검색은 장소 탐색으로 이어진다. 프로필 검색은 `GET /profiles?query=…`를 사용해 사용자명이 일부 일치하는 계정을 찾고, 정확히 일치하는 사용자명을 먼저 보여준다. 결과 행에는 프로필 사진·닉네임·사용자명을 표시한다. 다른 회원의 결과를 누르면 프로필 요약이 열리고, 요약을 닫으면 검색 결과로 돌아온다. 내 계정 결과는 내 프로필로 이동한다.
 
-## 장소 탐색: 둘러보기·검색·지도
+## 장소 탐색: 둘러보기·검색
 
-화면마다 답하는 질문을 하나로 나눈다. 홈은 **지인이 최근 어디에 다녀왔는지**(사람·시간), 장소 탐색은 **어디 갈지**(취향)와 **이 근처에 무엇이 있는지**(공간), 프로필은 **내가 모은 곳**을 맡는다. 홈 지도는 최근 7일 지인 기록을 펼친 피드이고, 탐색 지도는 보이는 지역을 조건으로 찾는 도구다.
+화면마다 답하는 질문을 하나로 나눈다. 홈 피드는 **지인이 최근 어디에 다녀왔는지**(사람·시간), 홈 지도는 **내 주변에 무엇이 있는지**(공간), 장소 탐색은 **어디 갈지**(취향), 프로필은 **내가 모은 곳**을 맡는다. 앱의 지도는 홈 지도 하나다.
 
-주 메뉴의 **장소 탐색**은 `/explore` 하나이며 상단에서 **둘러보기·지도**를 전환한다.
+주 메뉴의 **장소 탐색**은 `/explore` 하나이며 둘러보기와 검색만 둔다.
 
-**둘러보기**(검색어 없음)는 큐레이션이다. 가로로 넘기는 모음 두 줄(**지인이 저장한 곳**, **아직 저장하지 않은 인기 장소**)과 **유형별로 둘러보기** 타일, 지도로 안내하는 **특정 동네에서 찾고 있나요?** 링크를 둔다. 모음은 데스크톱에서 카드 3장과 다음 카드 일부, 1000px 이하 2장, 모바일 한 장 반을 보여준다. **모두 보기**는 `/explore?collection=following|popular`, 유형 타일은 `/explore?type={code}` 그리드로 이어지고 **둘러보기**로 돌아간다. 모음은 `discoverySource`의 장소로 화면에서 구성하며 추천 API가 없는 실제 API 모드에서는 검색·지도를 안내하는 빈 상태를 보여준다. 인기 모음은 내가 저장한 장소를 제외한다.
+**둘러보기**(검색어 없음)는 큐레이션이다. 가로로 넘기는 모음 두 줄(**지인이 저장한 곳**, **아직 저장하지 않은 인기 장소**)과 **유형별로 둘러보기** 타일, 홈 지도로 안내하는 **내 주변에서 찾고 있나요?** 링크를 둔다. 모음은 데스크톱에서 카드 3장과 다음 카드 일부, 1000px 이하 2장, 모바일 한 장 반을 보여준다. **모두 보기**는 `/explore?collection=following|popular`, 유형 타일은 `/explore?type={code}` 그리드로 이어지고 **둘러보기**로 돌아간다. 모음은 `discoverySource`의 장소로 화면에서 구성하며 추천 API가 없는 실제 API 모드에서는 검색·지도를 안내하는 빈 상태를 보여준다. 인기 모음은 내가 저장한 장소를 제외한다.
 
-**검색**(`q`)은 `GET /places?query=`의 결과 그리드다. 결과에 있는 유형만 개수와 함께 칩으로 보여주고 결과를 좁힌다. **이 근처 지도에서 찾기**로 같은 검색어를 지도에서 이어간다.
+**검색**(`q`)은 `GET /places?query=`의 결과 그리드다. 결과에 있는 유형만 개수와 함께 칩으로 보여주고 결과를 좁힌다. **지도에서 보기**는 같은 자리에서 결과를 지도로 바꿔 보여주고(`/explore?q=…&display=map`), **목록으로 보기**로 돌아간다. 유형 칩은 지도에서도 그대로 결과를 좁힌다.
 
-**지도**(`display=map`)는 보이는 지역이 조건이다. 검색어가 없으면 `POST /map/places/query`의 `following`으로 이 지역에서 지인이 저장한 곳을, 검색어가 있으면 `search`로 지도 중심에서 가까운 순의 결과를 보여준다. 결과가 바뀌어도 지도를 다시 맞추지 않는다. 지도를 옮기거나 확대·축소하면 **이 지역에서 다시 찾기**가 나타나고, 누르기 전까지 목록은 유지한다. 결과가 없어도 지도는 그대로 두고 목록에 안내를 표시한다.
+결과 지도의 검색은 항상 한 범위를 가진다. 현재 위치를 알면 그 위치를 중심으로 넓게(카카오 레벨 7) 열고, 그 화면 영역 안에서만 `POST /map/places/query`(`search`, 지도 중심에서 가까운 순)로 찾는다. 위치를 알 수 없으면 `GET /places?query=`로 전체 지역에서(관련도 순) 찾는다. 전체 지역 검색은 지도를 전국이 보이게(카카오 레벨 13) 열고 결과를 작은 점으로 보여준다. **이 지역에서 다시 찾기**는 보이는 지역에서 다시 찾고 지도를 옮기면 다시 나타난다. 지역 검색 중에는 상태 줄에 **전체 지역에서 찾기**를 두고, 그 지역에 결과가 없으면 같은 동작을 지도 위 버튼(**이 지역엔 없어요 · 전체 지역에서 찾기**)으로 띄운다. 새 검색어는 지금 보이는 지역에서 찾는다. 유형 칩의 개수도 지도의 결과 범위를 따른다. 핀을 누르면 홈 지도와 같은 장소 카드가 뜬다. 카드는 **‘검색어’ 검색 결과**를 앞세우고 주소와 저장 수, 주 버튼 **내 장소에 저장**을 둔다. 결과가 HOT·OPEN에도 해당하면 핀 배지와 카드 칩으로 함께 표시한다. 검색어 없이 지도를 여는 주소(`/explore?display=map`)는 홈 지도로 이동한다.
 
-주소에는 `display=map`, `q`, `type`, `collection`, `at=위도,경도`(지도 시작 위치)를 반영한다. 예전 `scope=saved`는 `/profile?filter=saved`로, `/map`은 `/explore?display=map`으로 이동한다. 장소 상세의 **이 근처 둘러보기**와 홈 지도 장소 패널의 **이 근처 더 찾아보기**는 해당 장소를 중심으로 탐색 지도를 연다.
+주소에는 `q`, `type`, `collection`을 반영한다. 예전 주소는 이동한다: `scope=saved`는 `/profile?filter=saved`, `/explore?display=map`과 `/map`은 검색어·`at`을 보존해 `/?view=map`.
 
-지도 배경은 카카오맵 JavaScript SDK를 사용한다. 탐색·내 프로필·다른 회원 프로필·장소 상세의 공통 지도에 적용하며 기존 API/mock의 실제 위경도로 마커를 배치한다. Plasurf 장소 아이콘·저장 표시·선택 상태와 기록 팝업 연결은 커스텀 오버레이로 유지한다. 지도 이동·확대·축소와 **장소 전체 보기**를 제공하고, 선택이나 저장 상태가 바뀌어도 사용자가 조절한 지도의 범위를 초기화하지 않는다. 필터의 장소 목록이 바뀌면 범위를 다시 맞추며 크기 변경 시 SDK `relayout`을 호출한다. SDK는 지도 진입 시 한 번만 로드하고 로딩·실패·재시도 상태를 표시한다. 기본 지도 출처 표시는 유지한다.
+지도 배경은 카카오맵 JavaScript SDK를 사용한다. 홈·내 프로필·다른 회원 프로필·장소 상세의 공통 지도에 적용하며 기존 API/mock의 실제 위경도로 마커를 배치한다. Plasurf 장소 아이콘·저장 표시·선택 상태와 기록 팝업 연결은 커스텀 오버레이로 유지한다. 지도 이동·확대·축소와 **장소 전체 보기**를 제공하고, 선택이나 저장 상태가 바뀌어도 사용자가 조절한 지도의 범위를 초기화하지 않는다. 필터의 장소 목록이 바뀌면 범위를 다시 맞추며 크기 변경 시 SDK `relayout`을 호출한다. SDK는 지도 진입 시 한 번만 로드하고 로딩·실패·재시도 상태를 표시한다. 기본 지도 출처 표시는 유지한다.
 
 키는 Git에서 제외한 `.env.local`의 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 설정한다. mock HTTP handler는 같은 오리진의 앱 API만 처리하므로 카카오 CDN의 `/api/v1/tile` 요청을 가로채지 않는다. 지도 SDK와 구현은 [공식 가이드](https://apis.map.kakao.com/web/guide/), [공식 API 문서](https://apis.map.kakao.com/web/documentation/)를 기준으로 한다.
 
@@ -190,7 +194,7 @@
 | 프로필별 임시 글 관리          | [review-draft.ts](../../src/lib/review-draft.ts)                                  |
 | 작성 전 장소 선택              | [place-picker.tsx](../../src/features/reviews/components/place-picker.tsx)        |
 
-탐색 화면은 [discover.tsx](../../src/features/explore/components/discover.tsx)가 나누고 둘러보기는 [explore-curation.tsx](../../src/features/explore/components/explore-curation.tsx), 검색은 [explore-results.tsx](../../src/features/explore/components/explore-results.tsx), 지역 지도는 [explore-area-map.tsx](../../src/features/explore/components/explore-area-map.tsx)가 맡는다. 지도 표시는 [places-map.tsx](../../src/features/places/components/places-map.tsx)에 있다.
+탐색 화면은 [discover.tsx](../../src/features/explore/components/discover.tsx)가 나누고 둘러보기는 [explore-curation.tsx](../../src/features/explore/components/explore-curation.tsx), 검색은 [explore-results.tsx](../../src/features/explore/components/explore-results.tsx)가 맡는다. 결과 지도는 [explore-results-map.tsx](../../src/features/explore/components/explore-results-map.tsx)와 [use-map-search.ts](../../src/features/explore/use-map-search.ts), 홈 지도는 [home-map.tsx](../../src/features/home/components/home-map.tsx), 공통 지도는 [map-canvas.tsx](../../src/features/places/components/map-canvas.tsx)와 [place-marker.tsx](../../src/features/places/components/place-marker.tsx)에 있다.
 
 프로필과 통합 목록은 [profile.tsx](../../src/features/profiles/components/profile.tsx), [profile-places.tsx](../../src/features/profiles/components/profile-places.tsx)에 있다.
 

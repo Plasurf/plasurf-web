@@ -1,0 +1,51 @@
+.results {
+  padding-bottom: 24px;
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+
+.status > :global(.text-link) {
+  margin-top: 12px;
+  font-size: 0.8125rem;
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+}
+
+.frame {
+  isolation: isolate;
+  height: max(380px, calc(100dvh - 260px));
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+/* Desktop: the card floats over the bottom-left of the map. */
+.card {
+  position: absolute;
+  left: 16px;
+  bottom: 36px;
+  z-index: 1;
+  width: min(380px, calc(100% - 96px));
+}
+
+/* Mobile: the card stays above the bottom navigation. */
+.dock {
+  position: fixed;
+  inset: auto 0 calc(53px + env(safe-area-inset-bottom) + 8px);
+  z-index: 36;
+  padding-inline: 16px;
+}
+
+@media (max-width: 767px) {
+  .frame {
+    height: max(340px, calc(100dvh - 300px));
+  }
+}

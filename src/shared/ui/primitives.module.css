@@ -88,16 +88,6 @@
   min-height: 110px;
   margin-top: 12px;
 }
-:global(.map-results .empty-state):where(.root, .root *) {
-  min-height: 250px;
-  padding: 25px 18px;
-}
-:global(.map-results .empty-state h3):where(.root, .root *) {
-  font-size: 15px;
-}
-:global(.map-results .empty-state p):where(.root, .root *) {
-  font-size: 14px;
-}
 :global(.savers .avatar):where(.root, .root *) {
   width: 28px;
   height: 28px;

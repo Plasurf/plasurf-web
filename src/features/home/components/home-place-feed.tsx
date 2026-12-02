@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { nearbyMapHref } from "@/features/explore/curation";
+import { nearbyMapHref } from "@/features/home/map-places";
 import { ChevronRight, X } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
 import type { FeedItem } from "@/features/feed/timeline";

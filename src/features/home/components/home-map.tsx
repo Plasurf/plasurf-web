@@ -1,47 +1,35 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { useFollowingReviewFeed } from "@/features/feed/queries";
 import { MapCanvas, type RevealRequest } from "@/features/places/components/map-canvas";
 import { useAreaPlaces, usePlace, type MapArea } from "@/features/places/queries";
 import { Loading } from "@/shared/ui/components";
+import { useMobileViewport } from "@/shared/ui/use-mobile-viewport";
 import {
+  DEFAULT_REASONS,
   REASON_BADGE,
   buildHomeMap,
   distanceMeters,
+  parseCenter,
   parseHomeMapFilter,
   recentReviews,
   summaryFromDetail,
 } from "../map-places";
 import { useMapHighlights } from "../queries";
 import { useCurrentLocation } from "../use-current-location";
-import { MapFilters, MapStatus, setFilterParam, type MapLoadState } from "./home-map-chrome";
+import { EMPTY, MapFilters, MapStatus, setFilterParam, type MapLoadState } from "./home-map-chrome";
 import { HomePlaceFeed } from "./home-place-feed";
 import { MapPlaceCard } from "./map-place-card";
 import { PlaceFeedScreen } from "./place-feed-screen";
 import styles from "./home.module.css";
 
-const mobileQuery = "(max-width: 767px)";
 // Wait for the camera to settle before loading a new area.
 const AREA_DELAY = 250;
 // Zoom level (Kakao: larger is farther) from which plain pins become dots.
 const COMPACT_LEVEL = 6;
-
-function subscribeToViewport(onChange: () => void) {
-  const media = window.matchMedia(mobileQuery);
-  media.addEventListener("change", onChange);
-  return () => media.removeEventListener("change", onChange);
-}
-
-function isMobileViewport() {
-  return window.matchMedia(mobileQuery).matches;
-}
-
-function isMobileOnServer() {
-  return false;
-}
 
 export function HomeMap({
   placeFeedId,
@@ -54,10 +42,12 @@ export function HomeMap({
 }) {
   const params = useSearchParams();
   const filter = parseHomeMapFilter(params.get("layer"));
+  // `at`: open around a place (place detail "이 근처 둘러보기").
+  const startAt = parseCenter(params.get("at"));
   const feed = useFollowingReviewFeed();
   const highlights = useMapHighlights();
   const location = useCurrentLocation();
-  const mobile = useSyncExternalStore(subscribeToViewport, isMobileViewport, isMobileOnServer);
+  const mobile = useMobileViewport();
   // `previewId` is the pin whose card is showing; `panelId` the place whose
   // full feed is open beside the map on desktop.
   const [previewId, setPreviewId] = useState<string>();
@@ -123,7 +113,7 @@ export function HomeMap({
   const previewCard = preview && (
     <MapPlaceCard
       place={preview}
-      reasons={map.reasons.get(preview.id) ?? [{ kind: "saved" }]}
+      reasons={map.reasons.get(preview.id) ?? DEFAULT_REASONS}
       distance={location.position ? distanceMeters(location.position, preview.position) : undefined}
       now={now}
       onOpenFeed={() => openFeed(preview.id)}
@@ -143,17 +133,17 @@ export function HomeMap({
   );
 
   const load: MapLoadState = feed.isError || areaPlaces.isError
-    ? {
-        kind: "failed",
-        retrying: feed.isFetching || areaPlaces.isFetching,
-        onRetry: () => {
-          if (feed.isError) void feed.refetch();
-          if (areaPlaces.isError) void areaPlaces.refetch();
-        },
-      }
-    : feed.isPending || (filter === "all" && areaPlaces.isPending)
-      ? { kind: "loading" }
-      : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated };
+      ? {
+          kind: "failed",
+          retrying: feed.isFetching || areaPlaces.isFetching,
+          onRetry: () => {
+            if (feed.isError) void feed.refetch();
+            if (areaPlaces.isError) void areaPlaces.refetch();
+          },
+        }
+      : feed.isPending || (filter === "all" && areaPlaces.isPending)
+        ? { kind: "loading" }
+        : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated };
 
   return (
     <>
@@ -179,7 +169,10 @@ export function HomeMap({
                 const reason = map.primary(id);
                 return reason && REASON_BADGE[reason.kind];
               }}
-              fit={feed.isPending || highlights.isPending ? false : "once"}
+              // A link `at` a place keeps that view; otherwise fit the first
+              // curated pins once.
+              fit={startAt ? false : feed.isPending || highlights.isPending ? false : "once"}
+              initialCenter={startAt}
               compactFromLevel={COMPACT_LEVEL}
               reveal={revealRequest}
               onIdle={(next) => {
@@ -190,6 +183,7 @@ export function HomeMap({
                 position: location.position,
                 locating: location.status === "pending",
                 onLocate: location.locate,
+                autoCenter: !startAt,
               }}
             />
           </div>
@@ -218,7 +212,7 @@ export function HomeMap({
             <div className={styles.previewDock} ref={dock}>{previewCard}</div>
           )}
         </div>
-        <MapStatus load={load} filter={filter} location={location.status} />
+        <MapStatus load={load} empty={EMPTY[filter]} location={location.status} />
       </section>
       {mobile && placeFeedId && (
         <PlaceFeedScreen key={placeFeedId} onBack={closeFeed}>

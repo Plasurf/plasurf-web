@@ -50,7 +50,7 @@ export function ExploreCuration({ types }: { types: Schema["PlaceType"][] }) {
         title="추천할 장소를 준비하고 있어요"
         description="장소 이름으로 검색하거나 지도에서 지인이 모은 곳을 찾아보세요."
         action={
-          <Link href="/explore?display=map" className="button secondary">
+          <Link href="/?view=map" className="button secondary">
             지도에서 찾기
           </Link>
         }
@@ -101,11 +101,11 @@ export function ExploreCuration({ types }: { types: Schema["PlaceType"][] }) {
           </div>
         </section>
       )}
-      <Link href="/explore?display=map" className={styles.mapPrompt}>
+      <Link href="/?view=map" className={styles.mapPrompt}>
         <Map size={20} aria-hidden="true" />
         <span>
-          <strong>특정 동네에서 찾고 있나요?</strong>
-          <small>지도를 움직여 그 지역에서 지인이 모은 곳과 검색 결과를 볼 수 있어요</small>
+          <strong>내 주변에서 찾고 있나요?</strong>
+          <small>홈 지도에서 주변의 지인 장소와 새 기록, 인기 장소를 볼 수 있어요</small>
         </span>
         <ChevronRight size={18} aria-hidden="true" />
       </Link>

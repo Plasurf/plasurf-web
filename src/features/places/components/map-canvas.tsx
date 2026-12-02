@@ -25,10 +25,21 @@ export type RevealRequest = {
   safeBottom?: () => number | undefined;
 };
 
+/** Move the camera once: changing `key` repeats the request. */
+export type CameraRequest = {
+  position: Place["position"];
+  level: number;
+  key: string | number;
+};
+
 type CurrentLocation = {
   position?: Place["position"];
   locating: boolean;
   onLocate: () => void;
+  /** Move to the location when it first becomes known (default true). */
+  autoCenter?: boolean;
+  /** Zoom level used when centring on the location (default 4). */
+  level?: number;
 };
 
 function validPosition(place: MapPlace) {
@@ -39,7 +50,7 @@ function validPosition(place: MapPlace) {
 
 export function MapCanvas<T extends MapPlace>({
   places, selected, onSelect, simple = false, currentLocation, markerBadge,
-  fit = true, initialCenter, onIdle, compactFromLevel, reveal,
+  fit = true, initialCenter, camera, onIdle, compactFromLevel, reveal,
 }: {
   places: T[];
   selected?: string;
@@ -54,6 +65,7 @@ export function MapCanvas<T extends MapPlace>({
    */
   fit?: boolean | "once";
   initialCenter?: Place["position"];
+  camera?: CameraRequest;
   /** Called with the visible area after the map settles (load, pan, zoom). */
   onIdle?: (area: MapArea) => void;
   reveal?: RevealRequest;
@@ -95,16 +107,19 @@ export function MapCanvas<T extends MapPlace>({
     map.setBounds(bounds, 60, horizontalPadding, 85, horizontalPadding);
   }, [runtime, coordinates, surface]);
 
+  const locationLevel = currentLocation?.level ?? 4;
   const centerOnLocation = useCallback(() => {
     if (!runtime || !position) return;
     runtime.map.setCenter(new runtime.maps.LatLng(position.latitude, position.longitude));
-    runtime.map.setLevel(4);
-  }, [runtime, position]);
+    runtime.map.setLevel(locationLevel);
+  }, [runtime, position, locationLevel]);
 
+  // "once" yields to the current location (the user's surroundings come
+  // first); `true` (e.g. search results) fits even when the location is known.
   const fitted = useRef(false);
   useEffect(() => {
-    if (!fit || position || !runtime || coordinates === "[]") return;
-    if (fit === "once" && fitted.current) return;
+    if (!fit || !runtime || coordinates === "[]") return;
+    if (fit === "once" && (position || fitted.current)) return;
     fitted.current = true;
     fitPlaces();
   }, [fit, fitPlaces, position, runtime, coordinates]);
@@ -115,6 +130,14 @@ export function MapCanvas<T extends MapPlace>({
     runtime.map.setCenter(new runtime.maps.LatLng(startLatitude, startLongitude));
     runtime.map.setLevel(4);
   }, [runtime, startLatitude, startLongitude]);
+  const cameraKey = camera?.key;
+  const cameraTarget = useEffectEvent(() => camera);
+  useEffect(() => {
+    const request = cameraTarget();
+    if (!runtime || !request) return;
+    runtime.map.setCenter(new runtime.maps.LatLng(request.position.latitude, request.position.longitude));
+    runtime.map.setLevel(request.level);
+  }, [runtime, cameraKey]);
   const reportIdle = useEffectEvent((area: MapArea) => onIdle?.(area));
   const reportsIdle = !!onIdle;
   useEffect(() => {
@@ -137,7 +160,15 @@ export function MapCanvas<T extends MapPlace>({
     report();
     return () => maps.event.removeListener(map, "idle", report);
   }, [runtime, reportsIdle]);
-  useEffect(centerOnLocation, [centerOnLocation]);
+  // Centre on a location when it arrives (or is refreshed), not when
+  // autoCenter flips back on: leaving search keeps the user's view.
+  const autoCenter = currentLocation?.autoCenter ?? true;
+  const seenPosition = useRef<Place["position"]>(undefined);
+  useEffect(() => {
+    if (!runtime || !position || seenPosition.current === position) return;
+    seenPosition.current = position;
+    if (autoCenter) centerOnLocation();
+  }, [runtime, position, autoCenter, centerOnLocation]);
   useEffect(() => {
     if (!runtime || !position) return;
     const content = document.createElement("div");

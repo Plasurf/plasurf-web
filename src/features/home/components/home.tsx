@@ -8,9 +8,10 @@ import { HomeNavigation } from "./home-navigation";
 
 export function Home() {
   const params = useSearchParams();
-  if (params.get("q")?.trim()) return <ExploreScreen />;
   const placeFeedId = params.get("placeFeed") || undefined;
   const showMap = params.get("view") === "map" || !!placeFeedId;
+  // An old `/?q=` link shows search results.
+  if (params.get("q")?.trim()) return <ExploreScreen />;
 
   function openPlaceFeed(id: string) {
     if (id === placeFeedId) return;

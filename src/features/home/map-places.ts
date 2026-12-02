@@ -4,6 +4,7 @@ import type { Place, PlaceDetail, ReviewFeedEntry } from "@/lib/api/types";
 
 /** Why a place is on the home map, strongest signal first. */
 export type MapReason =
+  | { kind: "search"; query: string }
   | { kind: "review"; entries: ReviewFeedEntry[] }
   | { kind: "trending"; weeklySaves: number; rank: number; rankScope: string }
   | { kind: "opened"; openedAt: string }
@@ -11,9 +12,10 @@ export type MapReason =
 
 export type MapReasonKind = MapReason["kind"];
 
-// Activity from people I follow beats editorial signals; a plain save by
-// someone I follow is the baseline pin.
-export const REASON_PRIORITY: MapReasonKind[] = ["review", "trending", "opened", "saved"];
+// In search mode the keyword match leads. Otherwise activity from people I
+// follow beats editorial signals; a plain save by someone I follow is the
+// baseline pin.
+export const REASON_PRIORITY: MapReasonKind[] = ["search", "review", "trending", "opened", "saved"];
 
 export const REASON_BADGE: Partial<Record<MapReasonKind, string>> = {
   review: "NEW",
@@ -48,6 +50,9 @@ export function recentReviews(entries: ReviewFeedEntry[], now: number): ReviewFe
     })
     .sort((a, b) => Date.parse(b.record.updatedAt) - Date.parse(a.record.updatedAt));
 }
+
+/** Reasons for a place the map knows nothing special about. */
+export const DEFAULT_REASONS: MapReason[] = [{ kind: "saved" }];
 
 /** Most pins drawn at once; the strongest reasons win. */
 export const MAX_PINS = 60;
@@ -136,6 +141,15 @@ function compareReasons(a: MapReason, b: MapReason) {
   return 0;
 }
 
+/**
+ * Reasons for a search result: the match first, then any curated reason
+ * (NEW/HOT/OPEN) as secondary chips. "Saved by people I follow" is left out;
+ * it says nothing extra next to a search match.
+ */
+export function searchReasons(query: string, curated: MapReason[] | undefined): MapReason[] {
+  return [{ kind: "search", query }, ...(curated ?? []).filter((reason) => reason.kind !== "saved")];
+}
+
 /** A map summary for a place opened by link before it appears on the map. */
 export function summaryFromDetail(detail: PlaceDetail): Place {
   const { id, name, address, position, primaryType, businessStatus, photo } = detail.place;
@@ -166,3 +180,17 @@ export function relativeDays(iso: string, now: number) {
   const days = Math.round((startOfDay(now) - startOfDay(Date.parse(iso))) / 86_400_000);
   return days <= 0 ? "오늘" : days === 1 ? "어제" : `${days}일 전`;
 }
+
+/** `at=lat,lng` in a home map link; invalid values are ignored. */
+export function parseCenter(value: string | null): Place["position"] | undefined {
+  const [latitude, longitude] = (value ?? "").split(",").map(Number);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return undefined;
+  return { latitude, longitude };
+}
+
+/** The home map opened around a position (place detail, place feed). */
+export function nearbyMapHref({ latitude, longitude }: Place["position"]) {
+  return `/?view=map&at=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+}
+

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarHeart, ChevronRight, Flame, MessageSquareText, Star, X } from "lucide-react";
+import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
 import { usePlaceDescription, usePlaceSavers } from "@/features/places/queries";
@@ -78,6 +78,8 @@ export function MapPlaceCard({
 
 function ReasonLine({ reason, placeId, now }: { reason: MapReason; placeId: string; now: number }) {
   switch (reason.kind) {
+    case "search":
+      return <>‘{reason.query}’ 검색 결과</>;
     case "review": {
       const [latest] = reason.entries;
       const others = new Set(reason.entries.map(({ record }) => record.author.id)).size - 1;
@@ -101,6 +103,13 @@ function SaversLine({ placeId }: { placeId: string }) {
 }
 
 function ReasonBody({ reason, place, now }: { reason: MapReason; place: Place; now: number }) {
+  if (reason.kind === "search")
+    return (
+      <div className={styles.body}>
+        <p className={styles.address}><MapPin size={13} aria-hidden="true" />{place.address}</p>
+        <p className={styles.muted}>{place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
+      </div>
+    );
   if (reason.kind === "review") {
     const [latest] = reason.entries;
     const authors = [...new Map(reason.entries.map(({ record }) => [record.author.id, record.author])).values()];

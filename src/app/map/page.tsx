@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
 
+// The old map URL: area browsing lives on the home map, search results on
+// explore's result map.
 export default async function MapPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; type?: string; scope?: string }>;
+  searchParams: Promise<{ q?: string; scope?: string }>;
 }) {
   const params = await searchParams;
-  const query = new URLSearchParams({ display: "map" });
-  if (params.q) query.set("q", params.q);
-  if (params.type) query.set("type", params.type);
   if (params.scope === "saved") redirect("/profile?filter=saved");
-  redirect(`/explore?${query}`);
+  const query = params.q?.trim();
+  redirect(query ? `/explore?${new URLSearchParams({ q: query, display: "map" })}` : "/?view=map");
 }

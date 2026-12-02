@@ -35,9 +35,9 @@ const flows = [
     api: "GET /me/place-records?view=saved | recorded",
   },
   {
-    label: "지도에서 이 지역 찾기",
-    copy: "지역의 지인 장소 · 지역 이름 검색",
-    href: "/explore?display=map",
+    label: "홈 지도에서 주변 찾기",
+    copy: "주변 지인 장소 · 새 기록·인기 · 지역 이름 검색",
+    href: "/?view=map",
     api: "POST /map/places/query (following | search)",
   },
   {

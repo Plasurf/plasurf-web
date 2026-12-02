@@ -2,16 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LayoutGrid, Map, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { usePlaceOptions } from "@/features/places/queries";
-import { parseCenter, type CollectionId, type ExploreUpdate } from "../curation";
-import { ExploreAreaMap } from "./explore-area-map";
+import type { CollectionId, ExploreUpdate } from "../curation";
 import { ExploreCollection, ExploreCuration } from "./explore-curation";
 import { ExploreResults } from "./explore-results";
 
 // Explore answers "where should I go?". With no keyword it curates; a keyword
-// switches to search results. The map is a separate tool that treats the
-// visible area as the condition ("what is around here?").
+// switches to search results, shown as a list or on a map.
 export function ExploreScreen() {
   const params = useSearchParams();
   const router = useRouter();
@@ -24,8 +22,6 @@ export function ExploreScreen() {
     requestedCollection === "following" || requestedCollection === "popular"
       ? requestedCollection
       : undefined;
-  const map = params.get("display") === "map";
-  const center = parseCenter(params.get("at"));
   const [draft, setDraft] = useState(query);
 
   const update: ExploreUpdate = (patch) => {
@@ -44,41 +40,19 @@ export function ExploreScreen() {
     <div className="ig-explore">
       <div className="ig-page-title explore-page-title">
         <h1>장소 탐색</h1>
-        <div
-          className="explore-display-switch"
-          role="group"
-          aria-label="장소 찾는 방식"
-        >
-          <button
-            type="button"
-            aria-pressed={!map}
-            onClick={() => update({ display: null, at: null })}
-          >
-            <LayoutGrid size={16} />
-            둘러보기
-          </button>
-          <button
-            type="button"
-            aria-pressed={map}
-            onClick={() => update({ display: "map", collection: null })}
-          >
-            <Map size={16} />
-            지도
-          </button>
-        </div>
       </div>
       <form
         className="ig-explore-search"
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          update({ q: draft.trim() || null, collection: null });
+          update({ q: draft.trim() || null, collection: null, ...(draft.trim() ? {} : { display: null }) });
         }}
       >
         <Search size={18} />
         <input
           aria-label="검색할 장소 이름"
-          placeholder={map ? "이 지역에서 장소 이름 검색" : "장소 이름으로 검색"}
+          placeholder="장소 이름으로 검색"
           value={draft}
           maxLength={200}
           onChange={(e) => setDraft(e.target.value)}
@@ -89,23 +63,21 @@ export function ExploreScreen() {
             aria-label="검색어 지우기"
             onClick={() => {
               setDraft("");
-              update({ q: null });
+              update({ q: null, display: null });
             }}
           >
             <X size={17} />
           </button>
         )}
       </form>
-      {map ? (
-        <ExploreAreaMap
+      {query ? (
+        <ExploreResults
           query={query}
           type={type?.code}
           types={types}
-          center={center}
+          onMap={params.get("display") === "map"}
           update={update}
         />
-      ) : query ? (
-        <ExploreResults query={query} type={type?.code} types={types} update={update} />
       ) : collection || type ? (
         <ExploreCollection collection={collection} type={type} />
       ) : (

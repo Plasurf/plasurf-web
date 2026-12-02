@@ -9,7 +9,7 @@ import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { nearbyMapHref } from "@/features/explore/curation";
+import { nearbyMapHref } from "@/features/home/map-places";
 import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Copy, Flag, MapPin, PenLine, Star } from "lucide-react";
 import { usePlace, useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 

@@ -370,12 +370,6 @@
   border-top: 1px solid #f1f1f1;
 }
 
-
-
-
-
-
-
 @media (max-width: 767px) {
   .mapHeading {
     flex-direction: column;
@@ -433,7 +427,4 @@
   z-index: 36;
   padding-inline: 16px;
 }
-
-
-
 

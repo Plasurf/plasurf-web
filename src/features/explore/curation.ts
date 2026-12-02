@@ -53,15 +53,3 @@ export function buildTypeShelves(places: Place[], types: Schema["PlaceType"][]):
     })
     .filter((shelf) => shelf.count > 0);
 }
-
-export function parseCenter(value: string | null): Place["position"] | undefined {
-  const [latitude, longitude] = (value ?? "").split(",").map(Number);
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return undefined;
-  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return undefined;
-  return { latitude, longitude };
-}
-
-/** The explore map opened around a position (place detail, home map feed). */
-export function nearbyMapHref({ latitude, longitude }: Place["position"]) {
-  return `/explore?display=map&at=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-}
