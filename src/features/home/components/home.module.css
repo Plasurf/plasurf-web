@@ -49,11 +49,6 @@
   letter-spacing: -0.03em;
 }
 
-.mapHeading > span {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
 
 .mapStage {
   position: relative;
@@ -304,4 +299,186 @@
   gap: 2px;
   margin-top: 6px;
   font-size: 0.75rem;
+}
+
+.mapFilters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.mapFilters > button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  color: #404040;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.mapFilters > button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+}
+
+.filterCount {
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+.newDot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.feedback > .newDot {
+  align-self: center;
+  margin-right: -6px;
+  background: var(--ink);
+}
+
+.newTag {
+  margin-right: 6px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: white;
+  font-size: 0.625rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.savers ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.savers li + li {
+  border-top: 1px solid #f1f1f1;
+}
+
+.savers li > button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  color: var(--ink);
+  text-align: left;
+}
+
+.savers li > button:hover {
+  opacity: 0.7;
+}
+
+.savers li :global(.avatar) {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+}
+
+.savers li span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.savers strong {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.savers small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 767px) {
+  .mapHeading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .mapFilters {
+    max-width: 100%;
+  }
+}
+
+.chipBadge {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: white;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.mapFilters > button[aria-pressed="true"] .chipBadge {
+  background: white;
+  color: var(--ink);
+}
+
+.legend {
+  gap: 4px 14px;
+}
+
+.legend b {
+  margin-right: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: white;
+  font-size: 0.625rem;
+}
+
+/* Desktop preview card floats over the bottom-left of the map, clear of the
+   Kakao attribution and the zoom controls. */
+.previewCard {
+  position: absolute;
+  left: 16px;
+  bottom: 36px;
+  z-index: 1;
+  width: min(380px, calc(100% - 96px));
+}
+
+/* Mobile cards stay above the bottom navigation wherever the page is
+   scrolled, so the map behind them remains visible. */
+.previewDock {
+  position: fixed;
+  inset: auto 0 calc(53px + env(safe-area-inset-bottom) + 8px);
+  z-index: 36;
+}
+
+.carousel {
+  display: flex;
+  gap: 10px;
+  padding: 4px 16px 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.carouselItem {
+  flex: 0 0 calc(100% - 40px);
+  scroll-snap-align: center;
 }

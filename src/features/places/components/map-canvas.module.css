@@ -83,3 +83,16 @@
   line-height: 1.05;
   pointer-events: none;
 }
+/* Zoomed-out plain pins: a small dot that keeps the 44px hit area. */
+.dotMark {
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 3px #0005;
+}
+.marker.dot:global(.marker-saved) .dotMark {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}

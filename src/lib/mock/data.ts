@@ -140,6 +140,18 @@ export const feed: ReviewFeedEntry[] = [
       updatedAt: "2026-11-23T06:00:00Z",
     },
   },
+  {
+    place: places[6],
+    record: {
+      id: "r8",
+      placeId: "p7",
+      author: profileSummary(friends[2]),
+      rating: 4,
+      review: "작은 물건 하나하나에 설명이 붙어 있어서 천천히 구경하게 돼요. 창가 조명이 예뻐요.",
+      photos: [places[6].photo!],
+      updatedAt: "2026-11-29T12:00:00Z",
+    },
+  },
 ];
 
 export function emptyRecord(placeId: string): PlaceRecord {

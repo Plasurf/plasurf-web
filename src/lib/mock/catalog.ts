@@ -90,6 +90,11 @@ const samples = [
     null,
     115,
   ],
+  ["p9", "브루 랩 성수", "서울 성동구 성수이로7길 21", 37.5441, 127.0498, "cafe", null, 14],
+  ["p10", "종이와 잉크", "서울 성동구 서울숲4길 9", 37.5487, 127.0478, "bookstore", null, 9],
+  ["p11", "한 그릇 식당", "서울 성동구 연무장7길 15", 37.5426, 127.0462, "restaurant", "table.jpg", 188],
+  ["p12", "뚝섬 피크닉 마당", "서울 성동구 뚝섬로 290", 37.5408, 127.0425, "park", null, 152],
+  ["p13", "갤러리 소소", "서울 성동구 성수일로8길 30", 37.5469, 127.0538, "culture", null, 37],
 ] as const;
 
 export const places: Place[] = samples.map(
@@ -102,7 +107,7 @@ export const places: Place[] = samples.map(
     businessStatus: "operating",
     photo: photo ? { id: `photo-${id}`, url: `/images/${photo}` } : null,
     savedByMe: false,
-    savedByFollowing: ["p1", "p2", "p3", "p5"].includes(id),
+    savedByFollowing: ["p1", "p2", "p3", "p5", "p11"].includes(id),
     savedMemberCount: count,
   }),
 );
@@ -116,4 +121,9 @@ export const descriptions: Record<string, string> = {
   p6: "원두의 향부터 마지막 한 모금까지. 커피에 진심인 사람들의 작은 아지트.",
   p7: "일상의 물건을 새로운 시선으로. 느리게 구경하며 나만의 취향을 찾아보세요.",
   p8: "좋아하는 사람과 마주 앉는 저녁. 따뜻한 음식이 대화를 더 길게 만드는 곳.",
+  p9: "매일 아침 직접 볶은 원두로 내리는 필터 커피. 작은 바 자리에서 바리스타와 이야기를 나눠요.",
+  p10: "문구와 독립출판물을 함께 고르는 작은 가게. 손글씨 엽서를 써서 보낼 수도 있어요.",
+  p11: "점심마다 줄이 생기는 한 그릇 밥집. 제철 반찬이 매주 바뀌어요.",
+  p12: "돗자리를 펴고 쉬기 좋은 강변 잔디밭. 주말 오후에는 작은 플리마켓이 열려요.",
+  p13: "젊은 작가의 작은 전시가 2주마다 바뀌는 공간. 창밖으로 성수 골목이 보여요.",
 };

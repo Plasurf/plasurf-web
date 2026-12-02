@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildHomeMap,
+  formatDistance,
+  homeMapFilterParam,
+  parseHomeMapFilter,
+  recentReviews,
+  relativeDays,
+  summaryFromDetail,
+} from "../src/features/home/map-places";
+import { feed, places } from "../src/lib/mock/data";
+import { mapHighlights } from "../src/lib/mock/highlights";
+import type { Place, PlaceDetail } from "../src/lib/api/types";
+
+const now = Date.parse("2026-12-02T09:00:00Z");
+const place = (id: string) => places.find((p) => p.id === id)!;
+
+test("recent reviews keep the last seven days, newest first", () => {
+  const recent = recentReviews(feed, now);
+  assert.deepEqual(recent.map(({ record }) => record.id), ["r8", "r1", "r2", "r3", "r5", "r6"]);
+});
+
+test("reasons follow priority and places are ordered by their strongest reason", () => {
+  const map = buildHomeMap([place("p2"), place("p6")], recentReviews(feed, now), mapHighlights(now), "all", now);
+  // p5 has a new review and is trending: the review wins, HOT stays as a secondary reason.
+  assert.deepEqual(map.reasons.get("p5")!.map((r) => r.kind), ["review", "trending", "saved"]);
+  // p2 is saved by people I follow and trending: HOT leads.
+  assert.deepEqual(map.reasons.get("p2")!.map((r) => r.kind), ["trending", "saved"]);
+  assert.deepEqual(map.reasons.get("p6")!.map((r) => r.kind), ["saved"]);
+  const kinds = map.places.map((p) => map.reasons.get(p.id)![0].kind);
+  assert.deepEqual(kinds, [...kinds].sort((a, b) => ["review", "trending", "opened", "saved"].indexOf(a) - ["review", "trending", "opened", "saved"].indexOf(b)));
+  assert.equal(map.places[0].id, "p7");
+  const review = map.reasons.get("p3")![0];
+  assert.ok(review.kind === "review" && review.entries.length === 2);
+});
+
+test("filters keep places with that reason and counts cover every filter", () => {
+  const args = [[] as Place[], recentReviews(feed, now), mapHighlights(now)] as const;
+  const opened = buildHomeMap(...args, "opened", now);
+  assert.deepEqual(opened.places.map((p) => p.id), ["p13", "p9", "p10"]);
+  assert.deepEqual(opened.counts, { all: 10, review: 4, trending: 4, opened: 3 });
+  assert.equal(opened.all.length, 10);
+  const later = buildHomeMap([], [], mapHighlights(now), "opened", now + 6 * 86_400_000);
+  assert.deepEqual(later.places.map((p) => p.id), ["p13", "p9"], "openings older than two weeks drop off");
+});
+
+test("an area keeps highlights inside it, counts describe it, and the cap keeps the strongest", () => {
+  const area = { bounds: { south: 37.544, west: 127.04, north: 37.55, east: 127.05 }, center: { latitude: 37.547, longitude: 127.045 } };
+  const inside = buildHomeMap([], recentReviews(feed, now), mapHighlights(now), "all", now, { area });
+  assert.ok(inside.all.every(({ position: p }) => p.latitude >= 37.544 && p.latitude <= 37.55 && p.longitude >= 127.04 && p.longitude <= 127.05));
+  assert.ok(!inside.all.some((p) => p.id === "p11"), "trending p11 lies south of the area");
+  assert.equal(inside.counts.all, inside.all.length);
+
+  const capped = buildHomeMap([], recentReviews(feed, now), mapHighlights(now), "all", now, { maxPins: 3 });
+  assert.equal(capped.places.length, 3);
+  assert.equal(capped.hidden, capped.counts.all - 3);
+  assert.deepEqual(capped.places.map((p) => capped.reasons.get(p.id)![0].kind), ["review", "review", "review"]);
+
+  const kept = buildHomeMap([], recentReviews(feed, now), mapHighlights(now), "all", now, { area, maxPins: 3, keep: ["p11"] });
+  assert.ok(kept.places.some((p) => p.id === "p11"), "the selected place stays drawn outside the area and cap");
+});
+
+test("filter parameter round-trips and falls back to all", () => {
+  for (const filter of ["all", "review", "trending", "opened"] as const)
+    assert.equal(parseHomeMapFilter(homeMapFilterParam(filter)), filter);
+  assert.equal(parseHomeMapFilter("bogus"), "all");
+  assert.equal(parseHomeMapFilter(null), "all");
+});
+
+test("distance and relative day labels", () => {
+  assert.equal(formatDistance(347), "350m");
+  assert.equal(formatDistance(1520), "1.5km");
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+  const noon = at(2, 12);
+  assert.equal(relativeDays(new Date(at(2, 1)).toISOString(), noon), "오늘");
+  assert.equal(relativeDays(new Date(at(1, 23)).toISOString(), noon), "어제", "late last night is yesterday");
+  assert.equal(relativeDays(new Date(at(1, 23)).toISOString(), at(2, 8)), "어제", "even within 24 hours");
+  assert.equal(relativeDays(new Date(new Date(2026, 10, 28, 9).getTime()).toISOString(), noon), "4일 전");
+});
+
+test("a linked place detail becomes a map summary", () => {
+  const p = places[0];
+  const detail = {
+    place: { ...p, locationDetail: null, additionalTypes: [], tags: [] },
+    savedMemberCount: 9,
+    myRecord: { saved: true },
+  } as unknown as PlaceDetail;
+  const summary = summaryFromDetail(detail);
+  assert.equal(summary.id, p.id);
+  assert.equal(summary.savedByMe, true);
+  assert.equal(summary.savedMemberCount, 9);
+});

@@ -277,13 +277,13 @@ test("home opens on the following feed and switches to the map", async ({ page }
 
   await expect(navigation.getByRole("link")).toHaveText(["피드", "지도"]);
   await expect(feed).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("article", { name: "장소 리뷰", exact: true })).toHaveCount(7);
+  await expect(page.getByRole("article", { name: "장소 리뷰", exact: true })).toHaveCount(8);
   await expect(page.getByRole("article", { name: "게시글", exact: true })).toHaveCount(3);
   await expect(page.locator(".ig-post").first()).toHaveAttribute("aria-label", "게시글");
   const textOnly = page.locator(".ig-post").filter({ hasText: "평일 오전이라 한산했어요." });
   await expect(textOnly).toHaveCount(1);
   await expect(textOnly.locator(".ig-post-photo")).toHaveCount(0);
-  await expect(page.locator(".ig-post-photo")).toHaveCount(5);
+  await expect(page.locator(".ig-post-photo")).toHaveCount(6);
   await expect(page.getByRole("heading", { name: "팔로우 추천", exact: true })).toBeVisible();
   const feedNavigation = (await navigation.boundingBox())!;
   await map.click();
@@ -312,7 +312,7 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   await expect(page.getByRole("navigation", { name: "모바일 주요 메뉴" })).toHaveCount(0);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const mapSection = page.getByRole("region", { name: "지인의 새 장소", exact: true });
+  const mapSection = page.getByRole("region", { name: "주변 지인의 장소", exact: true });
   const overlay = mapSection.getByRole("complementary", { name: "선택한 장소 피드", exact: true });
   await expect(screen).toHaveCount(0);
   await expect(mapSection).toBeVisible();
@@ -379,7 +379,7 @@ test("a place is chosen before publishing posts, and each place shows its own po
   await expect(simple).toBeVisible();
   await expect(attached).toBeVisible();
   const reviews = page.getByRole("article", { name: "장소 리뷰", exact: true });
-  await expect(reviews).toHaveCount(7);
+  await expect(reviews).toHaveCount(8);
   await expect(reviews.first().getByTitle("장소 리뷰")).toBeVisible();
   await expect(reviews.first().getByText("장소 리뷰", { exact: true })).toHaveCount(0);
   await expect(attached.getByTitle("장소 리뷰")).toHaveCount(0);

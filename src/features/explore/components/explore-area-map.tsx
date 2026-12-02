@@ -40,7 +40,7 @@ export function ExploreAreaMap({
   }, [query]);
 
   const results = useAreaPlaces(searched, query);
-  const places = results.data ?? [];
+  const places = results.data?.items ?? [];
   const shown = places.filter((p) => !type || p.primaryType.code === type);
   const moved = !!visible && !!searched && areaKey(visible) !== areaKey(searched);
   const label = query ? `이 지역의 ‘${query}’` : "이 지역에서 지인이 저장한 곳";

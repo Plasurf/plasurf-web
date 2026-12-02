@@ -7,6 +7,7 @@ import { useAccountId } from "../auth/queries";
 import { readAllPages } from "@/lib/api/pagination";
 import { discoverySource } from "@/lib/discovery/source";
 import { updateRecordCache } from "./cache";
+import { MAP_PAGE_LIMIT, snapArea, type MapArea } from "./map-area";
 
 // Explore queries share the "explore" key so saves and follows refresh them
 // (see the invalidation in places/cache.ts and profiles/cache.ts).
@@ -20,26 +21,26 @@ export function usePlaceSearch(query: string, { enabled = true } = {}) {
   });
 }
 
-export type MapArea = {
-  bounds: Schema["MapQuery"]["bounds"];
-  center: Schema["Position"];
-};
+export { MAP_PAGE_LIMIT, type MapArea } from "./map-area";
 
 // The map in explore treats the visible area as the search condition:
 // a keyword searches places nearby (closest first), no keyword shows what
 // people I follow saved in that area.
+// One page per area: the map draws a capped, ranked subset anyway, and
+// following every cursor of a zoomed-out city would mean dozens of requests
+// per pan. `truncated` says the area holds more than was returned.
 export function useAreaPlaces(area: MapArea | undefined, query: string) {
   const accountId = useAccountId();
+  const snapped = area && snapArea(area);
   return useQuery({
-    queryKey: [...keys.account(accountId), "explore", "area", query, area],
-    enabled: !!accountId && !!area,
+    queryKey: [...keys.account(accountId), "explore", "area", query, snapped],
+    enabled: !!accountId && !!snapped,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
-      const { bounds, center } = area!;
-      return (await readAllPages((options) => {
-        const page = { bounds, limit: options.limit ?? 100, cursor: options.cursor };
-        return api.map(query ? { ...page, view: "search", query, origin: center } : { ...page, view: "following" }, signal);
-      }, signal)).items;
+      const { bounds, center } = snapped!;
+      const base = { bounds, limit: MAP_PAGE_LIMIT };
+      const page = await api.map(query ? { ...base, view: "search", query, origin: center } : { ...base, view: "following" }, signal);
+      return { items: page.items, truncated: page.nextCursor !== null, area: snapped! };
     },
   });
 }

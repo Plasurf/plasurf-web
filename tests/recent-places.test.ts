@@ -18,5 +18,5 @@ test("the home map keeps only the latest record per place within seven days", ()
     record: { ...feed[2].record, updatedAt: "invalid" },
   };
 
-  assert.deepEqual(recentPlaces([latest, ...feed.slice().reverse(), future, invalid], now), [latest, feed[1]]);
+  assert.deepEqual(recentPlaces([latest, ...feed.slice().reverse(), future, invalid], now), [latest, feed.at(-1), feed[1]]);
 });

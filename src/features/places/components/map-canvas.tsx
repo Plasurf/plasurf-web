@@ -11,6 +11,9 @@ import { TypeIcon } from "@/shared/ui/components";
 import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap, type KakaoMapRuntime } from "../use-kakao-map";
 import styles from "./map-canvas.module.css";
 
+// A press that moves further than this is a map drag, not a pin tap.
+const TAP_SLOP = 8;
+
 type MapPlace = Pick<Place, "id" | "name" | "position" | "primaryType"> & {
   effectiveIconCode?: string;
 };
@@ -28,23 +31,33 @@ function validPosition(place: MapPlace) {
 
 export function MapCanvas<T extends MapPlace>({
   places, selected, onSelect, simple = false, currentLocation, markerBadge,
-  fit = true, initialCenter, onIdle,
+  fit = true, initialCenter, onIdle, compactFromLevel,
 }: {
   places: T[];
   selected?: string;
   onSelect?: (place: T) => void;
   simple?: boolean;
   currentLocation?: CurrentLocation;
-  markerBadge?: string;
-  /** Refit the view whenever the place list changes. Area search turns this off so results never move the map. */
-  fit?: boolean;
+  /** A badge for every marker, or per place (undefined hides it). */
+  markerBadge?: string | ((place: T) => string | undefined);
+  /**
+   * true: refit whenever the place list changes. "once": fit the first
+   * non-empty list, then leave the camera to the user (area browsing).
+   */
+  fit?: boolean | "once";
   initialCenter?: Place["position"];
   /** Called with the visible area after the map settles (load, pan, zoom). */
   onIdle?: (area: MapArea) => void;
+  /**
+   * From this zoom level outward, names are hidden and pins without a badge
+   * shrink to dots so dense areas stay readable. The selected pin stays full.
+   */
+  compactFromLevel?: number;
 }) {
   const records = useMyRecordIndex();
   const { surface, runtime, error, level, retry } = useKakaoMap();
   const position = currentLocation?.position;
+  const compact = compactFromLevel !== undefined && level >= compactFromLevel;
   const validPlaces = places.filter(validPosition);
   // Selection and saved-state changes must not reset a map the user has moved.
   const coordinates = JSON.stringify(validPlaces.map((place) => [place.position.latitude, place.position.longitude]));
@@ -71,9 +84,13 @@ export function MapCanvas<T extends MapPlace>({
     runtime.map.setLevel(4);
   }, [runtime, position]);
 
+  const fitted = useRef(false);
   useEffect(() => {
-    if (fit && !position) fitPlaces();
-  }, [fit, fitPlaces, position]);
+    if (!fit || position || !runtime || coordinates === "[]") return;
+    if (fit === "once" && fitted.current) return;
+    fitted.current = true;
+    fitPlaces();
+  }, [fit, fitPlaces, position, runtime, coordinates]);
   const startLatitude = initialCenter?.latitude;
   const startLongitude = initialCenter?.longitude;
   useEffect(() => {
@@ -147,14 +164,21 @@ export function MapCanvas<T extends MapPlace>({
           )}
         </div>
       )}
-      {runtime && validPlaces.map((place) => (
-        <PlaceMarker
-          key={place.id} runtime={runtime} place={place}
-          selected={selected === place.id} saved={!!records[place.id]?.saved}
-          iconCode={place.effectiveIconCode ?? records[place.id]?.savedPlaceIconCode ?? place.primaryType.code}
-          simple={simple} badge={markerBadge} onSelect={() => onSelect?.(place)}
-        />
-      ))}
+      {runtime && validPlaces.map((place) => {
+        const badge = typeof markerBadge === "function" ? markerBadge(place) : markerBadge;
+        const isSelected = selected === place.id;
+        return (
+          <PlaceMarker
+            key={place.id} runtime={runtime} place={place}
+            selected={isSelected} saved={!!records[place.id]?.saved}
+            iconCode={place.effectiveIconCode ?? records[place.id]?.savedPlaceIconCode ?? place.primaryType.code}
+            simple={simple || (compact && !isSelected)}
+            dot={compact && !isSelected && !badge}
+            badge={badge}
+            onSelect={() => onSelect?.(place)}
+          />
+        );
+      })}
       {runtime && !simple && (
         <div className={`map-controls ${styles.controls} ${currentLocation ? styles.locationControls : ""}`}>
           <button type="button" aria-label="지도 확대" disabled={level <= MIN_MAP_LEVEL} onClick={() => runtime.map.setLevel(runtime.map.getLevel() - 1)}><Plus size={19} /></button>
@@ -184,18 +208,21 @@ export function MapCanvas<T extends MapPlace>({
   );
 }
 
-function PlaceMarker({ runtime, place, selected, saved, iconCode, simple, badge, onSelect }: {
+function PlaceMarker({ runtime, place, selected, saved, iconCode, simple, dot = false, badge, onSelect }: {
   runtime: KakaoMapRuntime;
   place: MapPlace;
   selected: boolean;
   saved: boolean;
   iconCode: string;
   simple: boolean;
+  /** Render as a small dot (dense, zoomed-out areas). */
+  dot?: boolean;
   badge?: string;
   onSelect: () => void;
 }) {
   const [container, setContainer] = useState<HTMLDivElement>();
   const overlay = useRef<KakaoOverlay | null>(null);
+  const press = useRef<{ id: number; x: number; y: number } | null>(null);
   const { latitude, longitude } = place.position;
   useEffect(() => {
     const content = document.createElement("div");
@@ -203,28 +230,40 @@ function PlaceMarker({ runtime, place, selected, saved, iconCode, simple, badge,
     const marker = new runtime.maps.CustomOverlay({
       map: runtime.map, content,
       position: new runtime.maps.LatLng(latitude, longitude),
-      clickable: true, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5,
+      // Not "clickable": the map must still receive a drag that starts on a
+      // pin (dense areas are mostly pins under a finger). Taps are detected
+      // below from pointer movement instead.
+      clickable: false, xAnchor: 0.5, yAnchor: 0.5, zIndex: 5,
     });
     overlay.current = marker;
     setContainer(content);
     return () => { marker.setMap(null); overlay.current = null; };
   }, [runtime, latitude, longitude]);
-  useEffect(() => { overlay.current?.setZIndex(selected ? 20 : 5); }, [selected, container]);
+  useEffect(() => { overlay.current?.setZIndex(selected ? 20 : badge ? 10 : 5); }, [selected, badge, container]);
   if (!container) return null;
   return createPortal(
     <button
       type="button"
-      className={`map-marker ${styles.marker} ${selected ? "marker-selected" : ""} ${saved ? "marker-saved" : ""}`}
+      className={`map-marker ${styles.marker} ${dot ? styles.dot : ""} ${selected ? "marker-selected" : ""} ${saved ? "marker-saved" : ""}`}
       aria-label={[place.name, badge, saved && "저장됨"].filter(Boolean).join(", ")} aria-pressed={selected}
-      onMouseDown={() => runtime.maps.event.preventMap()}
-      onTouchStart={() => runtime.maps.event.preventMap()}
-      onClick={(event) => { event.stopPropagation(); onSelect(); }}
+      onPointerDown={(event) => { press.current = { id: event.pointerId, x: event.clientX, y: event.clientY }; }}
+      onPointerCancel={() => { press.current = null; }}
+      onPointerUp={(event) => {
+        const start = press.current;
+        press.current = null;
+        if (!start || start.id !== event.pointerId) return;
+        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > TAP_SLOP) return;
+        event.stopPropagation();
+        onSelect();
+      }}
+      // Pointer taps are handled above; this keeps Enter/Space working.
+      onClick={(event) => { event.stopPropagation(); if (event.detail === 0) onSelect(); }}
     >
       {badge && <span className={styles.markerBadge} aria-hidden="true">{badge}</span>}
-      <span className="marker-icon">
+      {dot ? <span className={styles.dotMark} aria-hidden="true" /> : <span className="marker-icon">
         <TypeIcon type={iconCode} size={20} />
         {saved && <Bookmark className="marker-bookmark" size={10} fill="currentColor" />}
-      </span>
+      </span>}
       {!simple && <span className={`marker-name ${styles.markerName}`}>{place.name}</span>}
     </button>,
     container,
