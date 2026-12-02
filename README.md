@@ -6,8 +6,8 @@
 
 - `main`: 현행 Plasurf 디자인. 흑백 피드·장소 지도·프로필과 전체 페이지 리뷰 작성기를 제공한다.
 - `design/original`: 첫 번째 Plasurf 디자인. 파란색 브랜드 컬러, 발견하기와 장소 카드 중심 화면. 기준 커밋 `94a1c1d`.
-- `design/instagram`: 두 번째 비교안. Instagram 스타일의 사이드바, 원형 사진 목록과 세로 피드.
-- `design/plasurf`: 홈 지도 도입 전의 흑백 Plasurf 디자인.
+- `8c96fd4`: 두 번째 비교안. Instagram 스타일의 사이드바, 원형 사진 목록과 세로 피드.
+- `f3bd269`: 홈 지도 도입 전의 흑백 Plasurf 디자인.
 
 현재 디자인의 방향, 화면 배치, 색상·글자·사진 비율과 반응형 수치, 각 아이콘의 실제 기능은 [Plasurf 웹 디자인 가이드](docs/design/plasurf.md)에 정리한다.
 
