@@ -1,0 +1,42 @@
+.createMenu > button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 0;
+  color: var(--ink);
+  text-align: left;
+}
+
+.createMenu > button + button {
+  border-top: 1px solid var(--line);
+}
+
+.createMenu > button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.createMenu span {
+  display: grid;
+  gap: 4px;
+}
+
+.createMenu small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.placePostActions {
+  display: flex;
+  justify-content: flex-end;
+  max-width: 470px;
+  margin: 0 auto 18px;
+}
+
+.placePostStatus {
+  margin: 24px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}

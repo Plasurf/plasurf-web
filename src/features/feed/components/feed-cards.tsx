@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Flag, MapPin, MoreHorizontal, Send, Star } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, MapPin, MoreHorizontal, Send, Star } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
-import type { FeedEntry, Schema } from "@/lib/api/types";
+import type { Post, ReviewFeedEntry, Schema } from "@/lib/api/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
+import type { FeedItem } from "../timeline";
 import layoutStyles from "./feed-layout.module.css";
 
 function dateLabel(date: string) {
@@ -19,40 +20,117 @@ function dateLabel(date: string) {
   });
 }
 
-export function SocialPosts({
-  entries,
+export function FeedCards({
+  items,
   onAuthor,
 }: {
-  entries: FeedEntry[];
+  items: FeedItem[];
   onAuthor: (author: Schema["ProfileSummary"]) => void;
 }) {
   return (
     <div className={`ig-posts ${layoutStyles.root}`}>
-      {entries.map((entry, index) => (
-        <SocialPost
-          entry={entry}
-          key={entry.record.id}
+      {items.map((item, index) => item.kind === "review" ? (
+        <PlaceReviewCard
+          entry={item.entry}
+          key={`review:${item.entry.record.id}`}
           index={index}
-          onAuthor={() => onAuthor(entry.record.author)}
+          onAuthor={() => onAuthor(item.entry.record.author)}
         />
+      ) : (
+        <PostCard post={item.post} key={`post:${item.post.id}`} index={index} onAuthor={() => onAuthor(item.post.author)} />
       ))}
     </div>
   );
 }
 
-function SocialPost({
+function FeedAuthor({ author, date, review = false, index, onAuthor }: {
+  author: Schema["ProfileSummary"];
+  date: string;
+  review?: boolean;
+  index: number;
+  onAuthor: () => void;
+}) {
+  return (
+    <button type="button" className="ig-post-author" onClick={onAuthor}>
+      <span className="ig-author-ring">
+        <Avatar name={author.nickname ?? author.username} photo={author.photo} index={index} />
+      </span>
+      <span>
+        <strong>{author.username}</strong>
+        <span className={layoutStyles.entryMeta}>
+          <time className="ig-post-date" dateTime={date}>{dateLabel(date)}</time>
+          {review && (
+            <span className={layoutStyles.reviewMark} title="장소 리뷰" aria-hidden="true">
+              <Star size={12} strokeWidth={1.5} />
+            </span>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function FeedPlaceLink({ place }: { place: Post["place"] }) {
+  return (
+    <Link className="ig-post-place" href={`/places/${encodeURIComponent(place.id)}`} aria-label={`${place.name} 장소 정보 보기`} title={place.name}>
+      <MapPin size={15} />
+      <span>{place.name}</span>
+    </Link>
+  );
+}
+
+function FeedText({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const collapsed = !expanded && text.length >= 95;
+  return (
+    <p className="ig-caption-copy">
+      {collapsed ? `${text.slice(0, 95)}…` : text}
+      {collapsed && <button type="button" className="ig-more-text" onClick={() => setExpanded(true)}>더 보기</button>}
+    </p>
+  );
+}
+
+function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuthor: () => void }) {
+  const [active, setActive] = useState(0);
+  const photo = post.photos[active];
+  const count = post.photos.length;
+  return (
+    <article className="ig-post" aria-label="게시글">
+      <header className="ig-post-header">
+        <FeedAuthor author={post.author} date={post.createdAt} index={index} onAuthor={onAuthor} />
+        <FeedPlaceLink place={post.place} />
+      </header>
+      {photo && (
+        <div className="ig-post-photo">
+          <PlaceImage src={photo.url} alt={`게시글 사진 ${active + 1}`} />
+          {count > 1 && <>
+            <button type="button" className={`${layoutStyles.photoArrow} ${layoutStyles.previousPhoto}`} aria-label="이전 사진" onClick={() => setActive((active + count - 1) % count)}><ChevronLeft size={19} /></button>
+            <button type="button" className={`${layoutStyles.photoArrow} ${layoutStyles.nextPhoto}`} aria-label="다음 사진" onClick={() => setActive((active + 1) % count)}><ChevronRight size={19} /></button>
+            <span className={layoutStyles.photoCount} aria-live="polite">{active + 1} / {count}</span>
+          </>}
+        </div>
+      )}
+      {post.text && (
+        <div className={`ig-post-caption ${layoutStyles.postText}`}>
+          <div className="ig-post-review"><FeedText text={post.text} /></div>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function PlaceReviewCard({
   entry,
   index,
   onAuthor,
 }: {
-  entry: FeedEntry;
+  entry: ReviewFeedEntry;
   index: number;
   onAuthor: () => void;
 }) {
   const current = useMyPlaceRecord(entry.place.id);
   const patchRecord = useRecordActions();
   const notify = useUIStore((state) => state.notify);
-  const [expanded, setExpanded] = useState(false);
   const [menu, setMenu] = useState(false);
   const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -89,32 +167,10 @@ function SocialPost({
     }
   }
   return (
-    <article className="ig-post">
+    <article className="ig-post" aria-label="장소 리뷰">
       <header className="ig-post-header">
-        <button className="ig-post-author" onClick={onAuthor}>
-          <span className="ig-author-ring">
-            <Avatar
-              name={record.author.nickname ?? record.author.username}
-              photo={record.author.photo}
-              index={index}
-            />
-          </span>
-          <span>
-            <strong>{record.author.username}</strong>
-            <time className="ig-post-date" dateTime={record.updatedAt}>
-              {dateLabel(record.updatedAt)}
-            </time>
-          </span>
-        </button>
-        <Link
-          className="ig-post-place"
-          href={`/places/${place.id}`}
-          aria-label={`${place.name} 장소 정보 보기`}
-          title={place.name}
-        >
-          <MapPin size={15} />
-          <span>{place.name}</span>
-        </Link>
+        <FeedAuthor author={record.author} date={record.updatedAt} review index={index} onAuthor={onAuthor} />
+        <FeedPlaceLink place={place} />
         <button
           className="icon-button"
           aria-label={`${place.name} 게시물 메뉴`}
@@ -153,21 +209,7 @@ function SocialPost({
       {(review || record.rating !== null) && (
         <div className="ig-post-caption">
           <div className="ig-post-review">
-            {review && (
-              <p className="ig-caption-copy">
-                {expanded || review.length < 95
-                  ? review
-                  : `${review.slice(0, 95)}…`}
-                {!expanded && review.length >= 95 && (
-                  <button
-                    className="ig-more-text"
-                    onClick={() => setExpanded(true)}
-                  >
-                    더 보기
-                  </button>
-                )}
-              </p>
-            )}
+            {review && <FeedText text={review} />}
             {record.rating !== null && (
               <span
                 className="ig-post-rating"

@@ -277,11 +277,13 @@ test("home opens on the following feed and switches to the map", async ({ page }
 
   await expect(navigation.getByRole("link")).toHaveText(["피드", "지도"]);
   await expect(feed).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".ig-post")).toHaveCount(7);
+  await expect(page.getByRole("article", { name: "장소 리뷰", exact: true })).toHaveCount(7);
+  await expect(page.getByRole("article", { name: "게시글", exact: true })).toHaveCount(3);
+  await expect(page.locator(".ig-post").first()).toHaveAttribute("aria-label", "게시글");
   const textOnly = page.locator(".ig-post").filter({ hasText: "평일 오전이라 한산했어요." });
   await expect(textOnly).toHaveCount(1);
   await expect(textOnly.locator(".ig-post-photo")).toHaveCount(0);
-  await expect(page.locator(".ig-post-photo")).toHaveCount(3);
+  await expect(page.locator(".ig-post-photo")).toHaveCount(5);
   await expect(page.getByRole("heading", { name: "팔로우 추천", exact: true })).toBeVisible();
   const feedNavigation = (await navigation.boundingBox())!;
   await map.click();
@@ -304,6 +306,7 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   const screen = page.getByRole("main", { name: "장소 피드", exact: true });
   await expect(screen.getByRole("heading", { name: "오후의 여백" })).toBeVisible();
   await expect(screen.getByRole("article")).toHaveCount(2);
+  await expect(screen.getByRole("article", { name: "게시글", exact: true })).toHaveCount(0);
   await expect(screen.locator(".ig-post-photo")).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: "장소 피드" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "모바일 주요 메뉴" })).toHaveCount(0);
@@ -331,6 +334,55 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   await expect(map).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
   expect((await map.boundingBox())?.width).toBeCloseTo(mapBounds.width, 0);
+});
+
+test("a place is chosen before publishing posts, and each place shows its own posts", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "새로 만들기", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "새로 만들기", exact: true });
+  await menu.getByRole("button", { name: "게시글 쓰기", exact: true }).click();
+  const places = page.getByRole("dialog", { name: "게시글을 남길 장소", exact: true });
+  await expect(places).toBeVisible();
+  await expect(page.getByRole("heading", { name: "새 게시글", exact: true })).toHaveCount(0);
+  await places.getByRole("textbox", { name: "장소 이름 검색" }).fill("오후");
+  await places.getByRole("button", { name: "검색", exact: true }).click();
+  await places.getByRole("button", { name: /오후의 여백/ }).click();
+  await expect(page).toHaveURL(/\/places\/p1\/posts\/new$/);
+  await expect(page.getByRole("heading", { name: "새 게시글", exact: true })).toBeVisible();
+  await expect(page.getByText("오후의 여백", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "공유하기", exact: true })).toBeDisabled();
+
+  await page.getByRole("button", { name: "사진 없이 글 쓰기" }).click();
+  await page.getByRole("textbox", { name: "게시글 내용" }).fill("오후의 여백 첫 번째 게시글");
+  await page.getByRole("button", { name: "공유하기", exact: true }).click();
+  await expect(page).toHaveURL(/\/places\/p1\?tab=posts$/);
+  const simple = page.getByRole("article", { name: "게시글", exact: true }).filter({ hasText: "오후의 여백 첫 번째 게시글" });
+  await expect(simple).toBeVisible();
+  await expect(simple.getByRole("link", { name: "오후의 여백 장소 정보 보기" })).toHaveAttribute("href", "/places/p1");
+
+  await page.getByRole("link", { name: "게시글 쓰기", exact: true }).click();
+  await page.getByRole("textbox", { name: "게시글 내용" }).fill("오후의 여백에서 보낸 하루");
+  await page.getByLabel("게시글 사진 선택", { exact: true }).setInputFiles(["public/images/cafe-1.jpg", "public/images/books.jpg"]);
+  await expect(page.getByRole("img", { name: "게시물 사진 1" })).toBeVisible();
+  await page.getByRole("button", { name: "공유하기", exact: true }).click();
+  const attached = page.getByRole("article", { name: "게시글", exact: true }).filter({ hasText: "오후의 여백에서 보낸 하루" });
+  await expect(attached.getByRole("link", { name: "오후의 여백 장소 정보 보기" })).toHaveAttribute("href", "/places/p1");
+  await attached.getByRole("button", { name: "다음 사진", exact: true }).click();
+  await expect(attached.getByRole("img", { name: "게시글 사진 2", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(simple).toBeVisible();
+  await expect(attached).toBeVisible();
+  await expect(page.getByRole("tabpanel").getByRole("article", { name: "게시글", exact: true })).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "리뷰 쓰기", exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "홈", exact: true }).click();
+  await expect(simple).toBeVisible();
+  await expect(attached).toBeVisible();
+  const reviews = page.getByRole("article", { name: "장소 리뷰", exact: true });
+  await expect(reviews).toHaveCount(7);
+  await expect(reviews.first().getByTitle("장소 리뷰")).toBeVisible();
+  await expect(reviews.first().getByText("장소 리뷰", { exact: true })).toHaveCount(0);
+  await expect(attached.getByTitle("장소 리뷰")).toHaveCount(0);
 });
 
 test("profile photo preview, cancel and persisted save keep the centered design", async ({
@@ -461,7 +513,9 @@ test("mobile keeps profile information visible and shell tools open correctly", 
       .getByRole("dialog")
       .getByRole("button", { name: "닫기", exact: true })
       .click();
-    await page.getByRole("button", { name: "리뷰 쓰기", exact: true }).click();
+    await page.getByRole("button", { name: "새로 만들기", exact: true }).click();
+    await page.getByRole("dialog", { name: "새로 만들기", exact: true })
+      .getByRole("button", { name: "장소 리뷰 쓰기", exact: true }).click();
     await expect(
       page.getByRole("dialog", { name: "어느 장소의 이야기를 남길까요?" }),
     ).toBeVisible();

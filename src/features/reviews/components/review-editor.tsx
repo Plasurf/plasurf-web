@@ -2,7 +2,7 @@
 import layoutStyles from "./review-composer.module.css";
 
 import { useReviewComposer } from "../use-review-composer";
-import { ReviewMedia } from "./review-media";
+import { ComposerMedia } from "@/shared/ui/composer-media";
 
 import Link from "next/link";
 
@@ -69,7 +69,7 @@ export function ReviewEditor({ id }: { id: string }) {
           <ArrowLeft size={23} />
           <span>닫기</span>
         </button>
-        <h1>{existing ? "게시물 수정" : "새 게시물"}</h1>
+        <h1>{existing ? "장소 리뷰 수정" : "새 장소 리뷰"}</h1>
         <button
           type="submit"
           form="post-form"
@@ -100,7 +100,7 @@ export function ReviewEditor({ id }: { id: string }) {
         }}
       />
       <div className={`post-workspace ${textOnly ? "post-text-only" : ""}`}>
-        <ReviewMedia composer={composer} />
+        <ComposerMedia composer={composer} hint="이 장소에서의 순간을 함께 남겨보세요." />
         <form
           id="post-form"
           className="post-caption-panel"

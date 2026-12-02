@@ -71,7 +71,7 @@ export function useSuggestedProfiles() {
 export function useProfileCards(id: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.account(accountId), "profile-cards", id],
+    queryKey: keys.profileCards(accountId, id),
     enabled: !!accountId && !!id,
     queryFn: async ({ signal }) => {
       const collection = await readAllPages((options) => api.profilePlaces(id, options), signal);
@@ -83,12 +83,7 @@ export function useProfileCards(id: string) {
 export function useProfileRecord(profileId: string, placeId: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [
-      ...keys.account(accountId),
-      "profile-record",
-      profileId,
-      placeId,
-    ],
+    queryKey: [...keys.profileRecords(accountId, profileId), placeId],
     queryFn: () => api.profileRecord(profileId, placeId),
     enabled: !!accountId && !!profileId && !!placeId,
   });

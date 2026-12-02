@@ -4,11 +4,10 @@ import { useRouter } from "next/navigation";
 import { useMyProfile } from "@/features/profiles/queries";
 import { useRecordActions } from "@/features/places/hooks";
 import { useUIStore } from "@/shared/ui/provider";
-import { api } from "@/lib/api/client";
 import { usePlace } from "@/features/places/queries";
 import type { Schema } from "@/lib/api/types";
-import { preparePostImage } from "@/lib/post-image";
 import { clearReviewDraft, readReviewDraft, saveReviewDraft } from "@/lib/review-draft";
+import { useComposerMedia } from "@/shared/ui/use-composer-media";
 type Photo = Schema["MediaRef"];
 type Content = { rating: number | null; review: string; photos: Photo[] };
 
@@ -28,18 +27,13 @@ export function useReviewComposer(id: string) {
   });
   const contentRef = useRef(content);
   const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [restored, setRestored] = useState(false);
-  const [textOnly, setTextOnly] = useState(false);
-  const [dragging, setDragging] = useState(false);
-  const [activePhoto, setActivePhoto] = useState(0);
   const [draftStatus, setDraftStatus] = useState<"none" | "saved" | "failed">(
     "none",
   );
-  const inputRef = useRef<HTMLInputElement>(null);
-  const captionRef = useRef<HTMLTextAreaElement>(null);
-  const uploadLock = useRef(false);
   const { rating, review, photos } = content;
+  const media = useComposerMedia({ photos, onPhotosChange: (photos) => update({ photos }), busy, onError: setError });
+  const { setTextOnly, uploadLock } = media;
 
   useEffect(() => {
     if (!profile || !detail || initialized.current === `${profile.id}/${id}`)
@@ -60,7 +54,7 @@ export function useReviewComposer(id: string) {
     );
     setRestored(!!draft);
     setDraftStatus(draft ? "saved" : "none");
-  }, [id, profile?.id, detail]);
+  }, [id, profile?.id, detail, setTextOnly]);
 
   function update(patch: Partial<Content>) {
     const next = { ...contentRef.current, ...patch };
@@ -72,36 +66,6 @@ export function useReviewComposer(id: string) {
       setDraftStatus("saved");
     } catch {
       setDraftStatus("failed");
-    }
-  }
-
-  async function addPhotos(files: File[]) {
-    if (!files.length || uploadLock.current || busy) return;
-    if (files.length + contentRef.current.photos.length > 10) {
-      setError("사진은 최대 10장까지 올릴 수 있어요.");
-      return;
-    }
-    uploadLock.current = true;
-    setUploading(true);
-    setError("");
-    const added: Photo[] = [];
-    try {
-      for (const file of files) {
-        const prepared = await preparePostImage(file);
-        const uploaded = await api.uploadMedia(prepared.file);
-        added.push({ id: uploaded.id, url: prepared.url });
-      }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      if (added.length) {
-        const previous = contentRef.current.photos;
-        update({ photos: [...previous, ...added] });
-        setActivePhoto(previous.length);
-        setTextOnly(false);
-      }
-      setUploading(false);
-      uploadLock.current = false;
     }
   }
 
@@ -138,9 +102,8 @@ export function useReviewComposer(id: string) {
   }
 
   return {
-    router, profile, detailQuery, detail, error, busy, uploading,
-    restored, setRestored, textOnly, setTextOnly, dragging, setDragging,
-    activePhoto, setActivePhoto, draftStatus, inputRef, captionRef,
-    rating, review, photos, update, addPhotos, submit,
+    ...media,
+    router, profile, detailQuery, detail, error,
+    restored, setRestored, draftStatus, rating, review, update, submit,
   };
 }

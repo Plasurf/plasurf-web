@@ -1,6 +1,6 @@
 import { pageQuery, type PageOptions } from "./pagination";
 import { ensureApiReady } from "./runtime";
-import { ApiError, type Page, type ConnectionDirection, type Place, type PlaceDetail, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "./types";
+import { ApiError, type Page, type ConnectionDirection, type NewPost, type Place, type PlaceDetail, type PlaceRecord, type Post, type Profile, type RecordPatch, type Schema, type Session } from "./types";
 
 // HTTP transport stays identical for MSW and the real same-origin API.
 async function request<T>(
@@ -118,7 +118,13 @@ export const api = {
     request<void>("DELETE", `/me/following/${encodeURIComponent(id)}`),
   patchProfile: (patch: Schema["ProfilePatch"]) =>
     request<Profile>("PATCH", "/me/profile", patch),
-  feed: (options: PageOptions = {}) => request<Schema["FeedPage"]>("GET", `/feed?${pageQuery(options)}`, undefined, options.signal),
+  followingReviewFeed: (options: PageOptions = {}) => request<Schema["FeedPage"]>("GET", `/feed?${pageQuery(options)}`, undefined, options.signal),
+  posts: (options: PageOptions = {}, placeId?: string) => {
+    const query = new URLSearchParams(pageQuery(options));
+    if (placeId) query.set("placeId", placeId);
+    return request<Page<Post>>("GET", `/posts?${query}`, undefined, options.signal);
+  },
+  createPost: (post: NewPost) => request<Post>("POST", "/posts", post),
   notifications: (options: PageOptions = {}) =>
     request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
   map: (body: Schema["MapQuery"], signal?: AbortSignal) =>

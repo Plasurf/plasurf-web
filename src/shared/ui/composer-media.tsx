@@ -1,11 +1,12 @@
 "use client";
 import { ChevronLeft, ChevronRight, Images, Plus, X } from "lucide-react";
 import { Loading } from "@/shared/ui/components";
-import type { useReviewComposer } from "../use-review-composer";
-export function ReviewMedia({ composer }: { composer: ReturnType<typeof useReviewComposer> }) {
-  const { textOnly, dragging, busy, uploading, setDragging, addPhotos, photos, update, setActivePhoto, inputRef, setTextOnly, captionRef, activePhoto } = composer;
+import type { useComposerMedia } from "./use-composer-media";
+export function ComposerMedia({ composer, hint }: { composer: ReturnType<typeof useComposerMedia>; hint: string }) {
+  const { textOnly, dragging, busy, uploading, setDragging, addPhotos, photos, removePhoto, setActivePhoto, inputRef, setTextOnly, captionRef, activePhoto } = composer;
   const photoIndex = Math.min(activePhoto, Math.max(0, photos.length - 1));
-  return <>        {!textOnly && (
+  if (textOnly) return null;
+  return (
     <section
       className={`post-media ${dragging ? "is-dragging" : ""}`}
       aria-label="게시물 사진"
@@ -35,12 +36,7 @@ export function ReviewMedia({ composer }: { composer: ReturnType<typeof useRevie
             className="post-photo-remove"
             disabled={busy || uploading}
             aria-label={`사진 ${photoIndex + 1} 삭제`}
-            onClick={() => {
-              update({
-                photos: photos.filter((_, i) => i !== photoIndex),
-              });
-              setActivePhoto(Math.max(0, photoIndex - 1));
-            }}
+            onClick={() => removePhoto(photoIndex)}
           >
             <X size={19} />
           </button>
@@ -99,7 +95,7 @@ export function ReviewMedia({ composer }: { composer: ReturnType<typeof useRevie
         <div className="post-media-empty">
           <Images size={64} strokeWidth={1} />
           <h2>사진을 여기에 놓으세요</h2>
-          <p>이 장소에서의 순간을 함께 남겨보세요.</p>
+          <p>{hint}</p>
           <button
             type="button"
             className="button"
@@ -127,6 +123,5 @@ export function ReviewMedia({ composer }: { composer: ReturnType<typeof useRevie
         </div>
       )}
     </section>
-  )}
-  </>;
+  );
 }

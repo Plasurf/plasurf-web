@@ -26,7 +26,7 @@ export async function updateRecordCache(
     predicate: (query) =>
       query.queryKey[0] === "account" &&
       query.queryKey[1] === accountId &&
-      (["records", "explore", "profile-cards", "feed"].includes(
+      (["records", "explore", "profile-cards", "review-feed"].includes(
         String(query.queryKey[2]),
       ) ||
         (query.queryKey[2] === "place" && query.queryKey[3] === id)),

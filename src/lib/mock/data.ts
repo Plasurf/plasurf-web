@@ -1,4 +1,4 @@
-import type { FeedEntry, PlaceRecord, Profile, Schema } from "../api/types";
+import type { ReviewFeedEntry, PlaceRecord, Profile, Schema } from "../api/types";
 
 import { places } from "./catalog";
 export { places, types, descriptions } from "./catalog";
@@ -52,7 +52,7 @@ export function profileSummary(
   return { id, username, nickname, photo };
 }
 
-export const feed: FeedEntry[] = [
+export const feed: ReviewFeedEntry[] = [
   {
     place: places[0],
     record: {

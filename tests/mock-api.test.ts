@@ -7,8 +7,11 @@ import {
   consents,
 } from "../src/lib/mock/engine";
 import type {
+  ReviewFeedEntry,
+  Page,
   PlaceDetail,
   PlaceRecord,
+  Post,
   Schema,
   Session,
 } from "../src/lib/api/types";
@@ -27,6 +30,73 @@ function setup() {
   return { storage, engine: new MockEngine(storage) };
 }
 const savedPath = "/api/v1/me/place-records/p1";
+
+test("multiple posts can link to a place without replacing its single review", async () => {
+  const { engine, storage } = setup();
+  const before = await engine.request<PlaceRecord>("PATCH", savedPath, {
+    saved: true,
+    savedPlaceIconCode: "heart",
+    representativeRecord: { rating: 4, review: "처음 작성한 장소 리뷰" },
+  });
+  const first = await engine.request<Post>("POST", "/api/v1/posts", { text: "같은 장소의 첫 게시글", photoIds: [], placeId: "p1" });
+  const second = await engine.request<Post>("POST", "/api/v1/posts", { text: "같은 장소의 두 번째 게시글", photoIds: [], placeId: "p1" });
+  assert.notEqual(first.id, second.id);
+  assert.equal(first.place.id, "p1");
+  assert.deepEqual(await engine.request("GET", savedPath), before);
+  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "장소 없는 게시글", photoIds: [] }), { status: 422 });
+  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "없는 장소", photoIds: [], placeId: "invalid" }), { status: 404 });
+  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: " ", photoIds: [], placeId: "p1" }), { status: 422 });
+  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { status: 422 });
+
+  const updated = await engine.request<PlaceRecord>("PATCH", savedPath, {
+    representativeRecord: { rating: 5, review: "수정한 장소 리뷰" },
+  });
+  assert.equal(updated.representativeRecord?.id, before.representativeRecord?.id);
+  await engine.request("PATCH", "/api/v1/me/place-records/p2", {
+    saved: true, visibility: "private", representativeRecord: { review: "비공개 리뷰" },
+  });
+
+  const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  const demo = snapshot.accounts.demo;
+  snapshot.posts.push({ ...snapshot.posts[0], id: "legacy-post", placeId: null });
+  snapshot.accounts.reader = {
+    ...demo,
+    profile: { ...demo.profile, id: "reader-profile", username: "reader" },
+    records: {},
+    followingIds: [demo.profile.id],
+  };
+  snapshot.session.accountId = "reader";
+  snapshot.session.profileId = "reader-profile";
+  storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+  const reloaded = new MockEngine(storage);
+  const posts = await reloaded.request<Page<Post>>("GET", "/api/v1/posts");
+  assert.deepEqual(new Set(posts.items.map(({ id }) => id)), new Set([first.id, second.id]));
+  const placePosts = await reloaded.request<Page<Post>>("GET", "/api/v1/posts?placeId=p1");
+  assert.deepEqual(placePosts.items, posts.items);
+  assert.deepEqual((await reloaded.request<Page<Post>>("GET", "/api/v1/posts?placeId=p2")).items, []);
+  assert.ok(JSON.parse(storage.getItem(STORAGE_KEY)!).posts.some(({ id }: Post) => id === "legacy-post"));
+  const feed = await reloaded.request<Page<ReviewFeedEntry>>("GET", "/api/v1/feed");
+  assert.deepEqual(feed.items.filter(({ place }) => place.id === "p1").map(({ record }) => record.review), ["수정한 장소 리뷰"]);
+  assert.equal(feed.items.some(({ record }) => record.review === "비공개 리뷰"), false);
+  const reviews = await reloaded.request<Schema["RepresentativeRecordPage"]>("GET", "/api/v1/places/p1/following-records");
+  assert.deepEqual(reviews.items.map(({ review }) => review), ["수정한 장소 리뷰"]);
+  const profilePath = `/api/v1/profiles/${demo.profile.id}`;
+  const savedPlaces = await reloaded.request<Schema["ProfileSavedPlacePage"]>("GET", `${profilePath}/saved-places`);
+  assert.equal(savedPlaces.items.find(({ id }) => id === "p1")?.effectiveIconCode, "heart");
+  assert.equal(savedPlaces.items.some(({ id }) => id === "p2"), false);
+  assert.deepEqual(await reloaded.request("GET", `${profilePath}/places/p1/representative-record`), reviews.items[0]);
+  await assert.rejects(reloaded.request("GET", `${profilePath}/places/p2/representative-record`), { status: 404 });
+  await reloaded.request("DELETE", "/api/v1/me/following/profile-demo");
+  assert.deepEqual((await reloaded.request<Page<Post>>("GET", "/api/v1/posts")).items, []);
+  assert.deepEqual(await reloaded.request("GET", `${profilePath}/places/p1/representative-record`), reviews.items[0]);
+
+  const privateSnapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
+  privateSnapshot.accounts.demo.profile.visibility = "private";
+  storage.setItem(STORAGE_KEY, JSON.stringify(privateSnapshot));
+  const privateReader = new MockEngine(storage);
+  assert.deepEqual((await privateReader.request<Schema["ProfileSavedPlacePage"]>("GET", `${profilePath}/saved-places`)).items, []);
+  await assert.rejects(privateReader.request("GET", `${profilePath}/places/p1/representative-record`), { status: 404 });
+});
 
 test("connection pages match profile counts, follow changes and list visibility", async () => {
   const { engine, storage } = setup();

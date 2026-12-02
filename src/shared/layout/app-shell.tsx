@@ -9,11 +9,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Compass, Bell, Home, LogOut, Menu, RotateCcw, Route, Search, PenLine, SquarePlus, UserRound } from "lucide-react";
 import { api } from "@/lib/api/client";
+import { mockMode } from "@/lib/api/runtime";
 import { demoControls } from "@/lib/demo";
 import { useNotifications } from "@/features/feed/queries";
 import { useUIStore } from "@/shared/ui/provider";
 import { Avatar, Loading, Modal } from "@/shared/ui/components";
-import { PlacePicker } from "@/features/reviews/components/place-picker";
+import { CreateMenu } from "@/features/posts/components/create-menu";
 import { SearchDrawer } from "./search-drawer";
 
 const navigation = [
@@ -41,7 +42,7 @@ const flows = [
   },
   {
     label: "팔로잉의 기록 읽기",
-    copy: "지인의 대표 기록 · 장소 상세",
+    copy: "게시글 · 장소 리뷰 · 장소 상세",
     href: "/feed",
     api: "GET /feed → GET /places/{id}/following-records",
   },
@@ -78,8 +79,8 @@ function ShellTools({
       <button
         type="button"
         className="icon-button"
-        aria-label="리뷰 쓰기"
-        title="리뷰 쓰기"
+        aria-label={mockMode ? "새로 만들기" : "리뷰 쓰기"}
+        title={mockMode ? "새로 만들기" : "리뷰 쓰기"}
         aria-haspopup="dialog"
         aria-expanded={creating}
         onClick={onCreate}
@@ -123,7 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ["/login", "/signup", "/auth/result"].includes(path) ||
     path.startsWith("/legal/");
   const home = path === "/" || path === "/feed";
-  const editor = /^\/places\/[^/]+\/review$/.test(path);
+  const editor = path === "/posts/new" || /^\/places\/[^/]+\/(review|posts\/new)$/.test(path);
   useEffect(() => {
     if (ready && !authPage && session.state !== "authenticated")
       router.replace(session.state === "signupRequired" ? "/signup" : "/login");
@@ -398,7 +399,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
         </Modal>
       )}
-      {creating && <PlacePicker onClose={() => setCreating(false)} />}
+      {creating && <CreateMenu onClose={() => setCreating(false)} />}
       {flowOpen && (
         <Modal
           title="Plasurf 화면 미리보기"

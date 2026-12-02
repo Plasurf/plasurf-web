@@ -2,6 +2,8 @@
 import layoutStyles from "./place-detail.module.css";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyProfile } from "@/features/profiles/queries";
+import { PlacePosts } from "@/features/posts/components/place-posts";
+import { mockMode } from "@/lib/api/runtime";
 
 import { useUIStore } from "@/shared/ui/provider";
 
@@ -38,9 +40,14 @@ export function PlaceDetailScreen({
   const error = detailQuery.error?.message ?? "";
   const following = followingQuery.data?.items ?? [];
   const savers = saversQuery.data?.items ?? [];
-  const [tab, setTab] = useState(
-    initialTab === "following" ? "following" : "info",
+  const [tab, setTab] = useState<"info" | "following" | "posts">(
+    initialTab === "posts" && mockMode ? "posts" : initialTab === "following" ? "following" : "info",
   );
+  const tabs = [
+    { key: "info" as const, label: "장소 정보" },
+    { key: "following" as const, label: `지인의 리뷰 ${following.length}` },
+    ...(mockMode ? [{ key: "posts" as const, label: "게시글" }] : []),
+  ];
   const record = detail?.myRecord;
   const editing = usePlaceRecordEditor(id, record);
   const { openEditor, setEditError, setViewingReview } = editing;
@@ -254,12 +261,9 @@ export function PlaceDetailScreen({
         <div
           className="place-tabs"
           role="tablist"
-          aria-label="장소 정보와 지인의 리뷰"
+          aria-label="장소 상세 보기"
         >
-          {[
-            ["info", "장소 정보"],
-            ["following", `지인의 리뷰 ${following.length}`],
-          ].map(([key, label], index) => (
+          {tabs.map(({ key, label }, index) => (
             <button
               type="button"
               role="tab"
@@ -277,9 +281,11 @@ export function PlaceDetailScreen({
                 if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
                   return;
                 e.preventDefault();
-                const next =
-                  e.key === "Home" ? 0 : e.key === "End" ? 1 : 1 - index;
-                setTab(next === 0 ? "info" : "following");
+                let next = 0;
+                if (e.key === "End") next = tabs.length - 1;
+                if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+                if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
+                setTab(tabs[next].key);
                 tabRefs.current[next]?.focus();
               }}
             >
@@ -319,6 +325,8 @@ export function PlaceDetailScreen({
                 <ArrowUpRight size={14} />
               </Link>
             </section>
+          ) : tab === "posts" ? (
+            <PlacePosts placeId={id} viewerId={profile?.id} />
           ) : (
             <section className="place-review-list" aria-label="지인의 리뷰">
               {followingQuery.isPending ? <Loading text="지인의 리뷰를 불러오는 중" /> : followingQuery.error ? <div role="alert"><p>{followingQuery.error.message}</p><button className="text-link" onClick={() => void followingQuery.refetch()}>다시 시도</button></div> : following.length ? (

@@ -1,10 +1,10 @@
-import type { FeedEntry } from "@/lib/api/types";
+import type { ReviewFeedEntry } from "@/lib/api/types";
 
 export const RECENT_DAYS = 7;
 
-export function recentPlaces(entries: FeedEntry[], now: number) {
+export function recentPlaces(entries: ReviewFeedEntry[], now: number) {
   const cutoff = now - RECENT_DAYS * 24 * 60 * 60 * 1000;
-  const byPlace = new Map<string, { entry: FeedEntry; timestamp: number }>();
+  const byPlace = new Map<string, { entry: ReviewFeedEntry; timestamp: number }>();
 
   for (const entry of entries) {
     const timestamp = Date.parse(entry.record.updatedAt);

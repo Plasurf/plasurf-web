@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, X } from "lucide-react";
-import { SocialPosts } from "@/features/feed/components/social-posts";
+import { FeedCards } from "@/features/feed/components/feed-cards";
+import type { FeedItem } from "@/features/feed/timeline";
 import { useFollowingRecords } from "@/features/places/queries";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import type { Place, Schema } from "@/lib/api/types";
@@ -22,9 +23,9 @@ export function HomePlaceFeed({
   const panel = useRef<HTMLElement>(null);
   const query = useFollowingRecords(place.id);
   const [author, setAuthor] = useState<Schema["ProfileSummary"]>();
-  const entries = [...(query.data?.items ?? [])]
+  const items = [...(query.data?.items ?? [])]
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
-    .map((record) => ({ place, record }));
+    .map<FeedItem>((record) => ({ kind: "review", entry: { place, record } }));
 
   useEffect(() => {
     if (inPane) panel.current?.focus({ preventScroll: true });
@@ -60,7 +61,7 @@ export function HomePlaceFeed({
       <div className={styles.feedBody}>
         <div className={styles.feedHeading}>
           <h3>지인의 기록</h3>
-          {entries.length > 0 && <span>{entries.length}개 · 최신순</span>}
+          {items.length > 0 && <span>{items.length}개 · 최신순</span>}
         </div>
         {query.isError ? (
           <div className={styles.feedback} role="alert">
@@ -71,8 +72,8 @@ export function HomePlaceFeed({
           </div>
         ) : query.isPending ? (
           <Loading text="장소 기록을 불러오는 중…" />
-        ) : entries.length ? (
-          <SocialPosts entries={entries} onAuthor={setAuthor} />
+        ) : items.length ? (
+          <FeedCards items={items} onAuthor={setAuthor} />
         ) : (
           <p className={styles.feedback}>이 장소에 남은 지인의 기록이 없어요.</p>
         )}

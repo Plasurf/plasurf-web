@@ -160,17 +160,26 @@ test("follow updates invalidate the current account's feed while preserving unre
   const client = createQueryClient();
   try {
     client.setQueryData(keys.session, await api.session());
-    const feedKey = ["account", "demo", "feed"];
-    await client.fetchQuery({ queryKey: feedKey, queryFn: api.feed });
+    const feedKey = keys.followingReviewFeed("demo");
+    await client.fetchQuery({ queryKey: feedKey, queryFn: api.followingReviewFeed });
     client.setQueryData(["account", "demo", "place-options"], { stable: true });
-    client.setQueryData(["account", "other", "feed"], { items: [] });
+    client.setQueryData(keys.followingReviewFeed("other"), { items: [] });
+    const cards = keys.profileCards("demo", "suggested-hana");
+    const record = [...keys.profileRecords("demo", "suggested-hana"), "p6"];
+    const unrelatedRecord = [...keys.profileRecords("demo", "friend-1"), "p1"];
+    client.setQueryData(cards, [{ id: "p6" }]);
+    client.setQueryData(record, { id: "record-suggested-hana" });
+    client.setQueryData(unrelatedRecord, { id: "r1" });
     await api.follow("suggested-hana");
     const person = await api.otherProfile("suggested-hana");
     await updateFollowCache(client, "demo", person);
     assert.equal(client.getQueryState(feedKey)?.isInvalidated, true);
+    assert.equal(client.getQueryData(cards), undefined);
+    assert.equal(client.getQueryData(record), undefined);
+    assert.deepEqual(client.getQueryData(unrelatedRecord), { id: "r1" });
     const refreshed = await client.fetchQuery({
       queryKey: feedKey,
-      queryFn: api.feed,
+      queryFn: api.followingReviewFeed,
     });
     assert.ok(
       refreshed.items.some(
@@ -186,7 +195,7 @@ test("follow updates invalidate the current account's feed while preserving unre
       false,
     );
     assert.equal(
-      client.getQueryState(["account", "other", "feed"])?.isInvalidated,
+      client.getQueryState(keys.followingReviewFeed("other"))?.isInvalidated,
       false,
     );
   } finally {

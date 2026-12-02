@@ -1,10 +1,11 @@
 import { paginate } from "./pagination";
-import { ApiError, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
+import { ApiError, type ReviewFeedEntry, type Page, type PlaceRecord, type Post, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
 import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRecords, types } from "./data";
 import { savedByProfile, suggestedFeed } from "./suggestions";
 import { connectionProfiles, mockFollowerIds, mockFollowingIds } from "./connections";
+import { postSummary, samplePosts, type StoredPost } from "./posts";
 
-const allFeed = [...feed, ...suggestedFeed];
+const sampleReviews = [...feed, ...suggestedFeed];
 const otherProfiles = connectionProfiles;
 
 export const STORAGE_KEY = "plasurf.prototype.v1";
@@ -42,6 +43,7 @@ type Account = {
 type Database = {
   version: 1;
   media: Record<string, { profileId: string; url: string }>;
+  posts: StoredPost[];
   accounts: Record<string, Account>;
   session: Session;
   identity: string;
@@ -59,6 +61,7 @@ const memberSession = (id: string, profileId: string): Session => ({
 const initial = (): Database => ({
   version: 1,
   media: {},
+  posts: [],
   accounts: {
     demo: {
       email: "surfer@example.com",
@@ -87,6 +90,7 @@ export class MockEngine {
       this.db = initial();
     }
     this.db.media ??= {};
+    this.db.posts ??= [];
     for (const account of Object.values(this.db.accounts)) {
       account.followingIds ??=
         account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
@@ -172,7 +176,7 @@ export class MockEngine {
   private connectionIds(profileId: string, direction: "followers" | "following") {
     const accounts = Object.values(this.db.accounts);
     if (direction === "following") {
-      const owner = accounts.find((item) => item.profile.id === profileId);
+      const owner = this.accountForProfile(profileId);
       return owner?.followingIds ?? mockFollowingIds(profileId);
     }
     const accountIds = new Set(accounts.map((item) => item.profile.id));
@@ -181,8 +185,12 @@ export class MockEngine {
       ...accounts.filter((item) => item.followingIds.includes(profileId)).map((item) => item.profile.id),
     ])];
   }
+  private accountForProfile(id: string) {
+    return Object.values(this.db.accounts).find(({ profile }) => profile.id === id);
+  }
+
   private profileInfo(id: string): Schema["ProfileInfo"] | undefined {
-    const base = Object.values(this.db.accounts).find((item) => item.profile.id === id)?.profile ??
+    const base = this.accountForProfile(id)?.profile ??
       otherProfiles.find((item) => item.id === id);
     if (!base) return undefined;
     const { username, nickname, photo, bio } = base;
@@ -191,6 +199,56 @@ export class MockEngine {
       followerCount: this.connectionIds(id, "followers").length,
       followingCount: this.connectionIds(id, "following").length,
     };
+  }
+  private attachedPhotos(account: Account, ids: unknown): Schema["MediaRef"][] {
+    if (!Array.isArray(ids) || ids.length > 10 || new Set(ids).size !== ids.length ||
+        ids.some((id) => typeof id !== "string")) {
+      throw new ApiError("VALIDATION_FAILED", "사진은 중복 없이 최대 10장까지 첨부할 수 있어요.", 422);
+    }
+    return ids.map((id) => {
+      const media = this.db.media[id];
+      if (media?.profileId === account.profile.id) return { id, url: media.url };
+      const attached = Object.values(account.records)
+        .flatMap((record) => record.representativeRecord?.photos ?? [])
+        .find((photo) => photo.id === id);
+      if (attached) return attached;
+      throw new ApiError("MEDIA_NOT_AVAILABLE", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", 422);
+    });
+  }
+
+  private canReadPlaceRecord(viewer: Account, owner: Account, record: PlaceRecord) {
+    if (viewer.profile.id === owner.profile.id) return true;
+    return !owner.profile.restricted && record.visibility === "public" &&
+      (owner.profile.visibility !== "private" || viewer.followingIds.includes(owner.profile.id));
+  }
+
+  private profileReviews(viewer: Account, profileId: string, placeId?: string): ReviewFeedEntry[] {
+    const owner = this.accountForProfile(profileId);
+    if (!owner) {
+      return sampleReviews.filter(({ record }) => record.author.id === profileId &&
+        (placeId === undefined || record.placeId === placeId));
+    }
+
+    const author = profileSummary(owner.profile);
+    const isOwner = viewer.profile.id === profileId;
+    const records = placeId === undefined ? Object.values(owner.records) : [owner.records[placeId]];
+    return records.flatMap((savedRecord) => {
+      const review = savedRecord?.representativeRecord;
+      if (!review || (!isOwner && review.restricted) || !this.canReadPlaceRecord(viewer, owner, savedRecord)) return [];
+      const place = places.find(({ id }) => id === savedRecord.placeId);
+      if (!place) return [];
+      const { id, rating, review: text, photos, updatedAt } = review;
+      return [{
+        place,
+        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt },
+      }];
+    });
+  }
+
+  private followingReviews(viewer: Account, placeId?: string) {
+    return [...new Set(viewer.followingIds)]
+      .flatMap((profileId) => this.profileReviews(viewer, profileId, placeId))
+      .sort((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt));
   }
   async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const result = await this.dispatch<unknown>(method, path, body);
@@ -419,6 +477,56 @@ export class MockEngine {
       }
     }
     const account = this.account();
+    if (path === "/api/v1/posts" && method === "POST") {
+      const { text, photoIds, placeId } = body ?? {};
+      if (typeof placeId !== "string" || !placeId.trim())
+        throw new ApiError("VALIDATION_FAILED", "게시글을 남길 장소를 선택해 주세요.", 422);
+      const place = places.find(({ id }) => id === placeId);
+      if (!place) throw new ApiError("NOT_FOUND", "게시글을 남길 장소를 찾을 수 없어요.", 404);
+      if (typeof text !== "string" || text.length > 2000)
+        throw new ApiError("VALIDATION_FAILED", "게시글은 2,000자 이하로 입력해 주세요.", 422);
+      const photos = this.attachedPhotos(account, photoIds);
+      if (!text.trim() && !photos.length)
+        throw new ApiError("VALIDATION_FAILED", "글이나 사진을 추가해 주세요.", 422);
+      const post: StoredPost = {
+        id: `post-${crypto.randomUUID()}`,
+        profileId: account.profile.id,
+        placeId,
+        text: text.trim(),
+        photos,
+        createdAt: new Date().toISOString(),
+      };
+      const previous = this.db.posts;
+      this.db.posts = [post, ...previous];
+      try {
+        this.persist();
+      } catch (error) {
+        this.db.posts = previous;
+        throw error;
+      }
+      return postSummary(post, account.profile, place);
+    }
+    if (path === "/api/v1/posts" && method === "GET") {
+      const placeId = query.get("placeId");
+      if (placeId !== null && !places.some(({ id }) => id === placeId))
+        throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
+      const visible = new Set([account.profile.id, ...account.followingIds]);
+      const authors = new Map(otherProfiles.map((profile) => [profile.id, profile]));
+      for (const { profile } of Object.values(this.db.accounts)) {
+        if (profile.restricted && profile.id !== account.profile.id) visible.delete(profile.id);
+        authors.set(profile.id, profile);
+      }
+      const items = [...this.db.posts, ...samplePosts]
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .flatMap((post) => {
+          if (!visible.has(post.profileId) || (placeId !== null && post.placeId !== placeId)) return [];
+          const author = authors.get(post.profileId);
+          // Older mock data can include posts created before a place was required.
+          const place = places.find(({ id }) => id === post.placeId);
+          return author && place ? [postSummary(post, author, place)] : [];
+        });
+      return { items, nextCursor: null } satisfies Page<Post>;
+    }
     if (method === "GET" && path === "/api/v1/profiles") {
       const term = query.get("query")?.trim().toLowerCase();
       if (!term || term.length > 30)
@@ -472,12 +580,19 @@ export class MockEngine {
       const targetId = decodeURIComponent(
         (profilePlacesMatch ?? profileRecordMatch)![1],
       );
-      if (!otherProfiles.some((profile) => profile.id === targetId))
+      const owner = this.accountForProfile(targetId);
+      const unknown = !owner && !otherProfiles.some((profile) => profile.id === targetId);
+      const restricted = owner?.profile.restricted && targetId !== account.profile.id;
+      if (unknown || restricted)
         throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
       if (profilePlacesMatch)
         return {
           items: places
-            .filter((place) => savedByProfile(targetId, place.id))
+            .filter((place) => {
+              if (!owner) return savedByProfile(targetId, place.id);
+              const record = owner.records[place.id];
+              return record?.saved && this.canReadPlaceRecord(account, owner, record);
+            })
             .map(
               ({
                 id,
@@ -495,16 +610,13 @@ export class MockEngine {
                 primaryType,
                 businessStatus,
                 photo,
-                effectiveIconCode: primaryType.iconCode,
+                effectiveIconCode: owner?.records[id]?.savedPlaceIconCode ?? primaryType.iconCode,
               }),
             ),
           nextCursor: null,
         } satisfies Schema["ProfileSavedPlacePage"];
       const placeId = decodeURIComponent(profileRecordMatch![2]);
-      const entry = allFeed.find(
-        (item) =>
-          item.record.author.id === targetId && item.place.id === placeId,
-      );
+      const [entry] = this.profileReviews(account, targetId, placeId);
       if (!entry) throw new ApiError("NOT_FOUND", "남긴 기록이 없어요.", 404);
       return entry.record;
     }
@@ -733,33 +845,10 @@ export class MockEngine {
         else if (patch.representativeRecord) {
           const old = current.representativeRecord;
           const rep = patch.representativeRecord;
-          if (
-            rep.photoIds &&
-            (rep.photoIds.length > 10 ||
-              new Set(rep.photoIds).size !== rep.photoIds.length)
-          )
-            throw new ApiError(
-              "VALIDATION_FAILED",
-              "사진은 중복 없이 최대 10장까지 첨부할 수 있어요.",
-              422,
-            );
           const photos =
             rep.photoIds === undefined
               ? (old?.photos ?? [])
-              : rep.photoIds.map((photoId) => {
-                const media = this.db.media[photoId];
-                if (media?.profileId === account.profile.id)
-                  return { id: photoId, url: media.url };
-                const attached = Object.values(account.records)
-                  .flatMap((r) => r.representativeRecord?.photos ?? [])
-                  .find((photo) => photo.id === photoId);
-                if (attached) return attached;
-                throw new ApiError(
-                  "MEDIA_NOT_AVAILABLE",
-                  "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.",
-                  422,
-                );
-              });
+              : this.attachedPhotos(account, rep.photoIds);
           const value = {
             id: old?.id ?? `own-${id}`,
             rating:
@@ -802,12 +891,7 @@ export class MockEngine {
         throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
       if (placeMatch[2] === "following-records")
         return {
-          items: allFeed
-            .filter(
-              (f) =>
-                f.place.id === place.id &&
-                account.followingIds.includes(f.record.author.id),
-            )
+          items: this.followingReviews(account, place.id)
             .map((f) => f.record),
           nextCursor: null,
         };
@@ -836,14 +920,13 @@ export class MockEngine {
     }
     if (path === "/api/v1/feed")
       return {
-        items: allFeed
-          .filter((f) => account.followingIds.includes(f.record.author.id))
+        items: this.followingReviews(account)
           .map((f) => ({
             ...f,
             place: this.summary(f.place, account),
           })),
         nextCursor: null,
-      };
+      } satisfies Page<ReviewFeedEntry>;
     if (path === "/api/v1/me/notifications")
       return {
         items: [

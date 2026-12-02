@@ -2,7 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
-import { useFeed } from "@/features/feed/queries";
+import { useFollowingReviewFeed } from "@/features/feed/queries";
 import { MapCanvas } from "@/features/places/components/map-canvas";
 import { Loading } from "@/shared/ui/components";
 import { RECENT_DAYS, recentPlaces } from "../recent-places";
@@ -36,7 +36,7 @@ export function HomeMap({
   onOpenPlaceFeed: (id: string) => void;
   onClosePlaceFeed: () => void;
 }) {
-  const feed = useFeed();
+  const feed = useFollowingReviewFeed();
   const location = useCurrentLocation();
   const mobile = useSyncExternalStore(subscribeToViewport, isMobileViewport, isMobileOnServer);
   const [selected, setSelected] = useState<string>();

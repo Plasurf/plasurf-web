@@ -16,7 +16,7 @@ export default async function PlacePage({
       key={`${placeId}-${query.tab ?? "info"}-${query.write ?? "0"}`}
       id={placeId}
       initialTab={
-        query.tab === "my" || query.tab === "following" ? query.tab : "info"
+        query.tab === "my" || query.tab === "following" || query.tab === "posts" ? query.tab : "info"
       }
     />
   );
