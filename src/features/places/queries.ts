@@ -1,35 +1,45 @@
 "use client";
-import { queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api/client";
-import type { RecordPatch } from "../../lib/api/types";
+import type { RecordPatch, Schema } from "../../lib/api/types";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
 import { readAllPages } from "@/lib/api/pagination";
 import { discoverySource } from "@/lib/discovery/source";
 import { updateRecordCache } from "./cache";
 
-export function useExplorePlaces({
-  query,
-  scope,
-  enabled = true,
-}: {
-  query: string;
-  scope: "all" | "saved" | "following";
-  enabled?: boolean;
-}) {
+// Explore queries share the "explore" key so saves and follows refresh them
+// (see the invalidation in places/cache.ts and profiles/cache.ts).
+export function usePlaceSearch(query: string, { enabled = true } = {}) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.account(accountId), "explore", scope, query],
-    enabled: !!accountId && enabled,
+    queryKey: [...keys.account(accountId), "explore", "search", query],
+    enabled: !!accountId && !!query && enabled,
+    queryFn: async ({ signal }) =>
+      (await readAllPages((options) => api.search(query, options), signal)).items,
+  });
+}
+
+export type MapArea = {
+  bounds: Schema["MapQuery"]["bounds"];
+  center: Schema["Position"];
+};
+
+// The map in explore treats the visible area as the search condition:
+// a keyword searches places nearby (closest first), no keyword shows what
+// people I follow saved in that area.
+export function useAreaPlaces(area: MapArea | undefined, query: string) {
+  const accountId = useAccountId();
+  return useQuery({
+    queryKey: [...keys.account(accountId), "explore", "area", query, area],
+    enabled: !!accountId && !!area,
+    placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
-      if (scope === "saved")
-        return (await readAllPages((options) => api.records("saved", undefined, options), signal)).items.map((item) => item.place);
-      if (scope === "following")
-        return (await readAllPages((options) => api.map({
-          view: "following", limit: options.limit ?? 100, cursor: options.cursor,
-          bounds: { south: 37.53, north: 37.56, west: 127.03, east: 127.07 },
-        }, signal), signal)).items;
-      return query ? (await readAllPages((options) => api.search(query, options), signal)).items : discoverySource.places();
+      const { bounds, center } = area!;
+      return (await readAllPages((options) => {
+        const page = { bounds, limit: options.limit ?? 100, cursor: options.cursor };
+        return api.map(query ? { ...page, view: "search", query, origin: center } : { ...page, view: "following" }, signal);
+      }, signal)).items;
     },
   });
 }

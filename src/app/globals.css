@@ -2218,33 +2218,19 @@ select:focus-visible {
   background: #fff;
   box-shadow: 0 1px 4px #0000000d;
 }
-.explore-filter-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
+.explore-type-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 16px;
 }
-.explore-filter-row > .ig-explore-categories {
-  margin-bottom: 0;
-  min-width: 0;
-  flex: 1;
-}
-.explore-scope {
+.explore-type-chips > button {
   flex-shrink: 0;
-  min-height: 34px;
-  padding: 7px 9px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #fff;
-  color: #404040;
-  font-size: 0.8125rem;
-  cursor: pointer;
+  font-weight: 500;
 }
-.explore-search-summary {
-  font-size: 0.875rem;
-  color: #737373;
-  margin-bottom: 18px;
+.explore-type-chips > button.active {
+  background: #101010;
+  color: #fff;
 }
 .explore-map-layout {
   height: 620px;
@@ -2253,22 +2239,6 @@ select:focus-visible {
 .explore-map-layout .map-result-header > p {
   margin: 0;
   font-size: 0.875rem;
-}
-@media (max-width: 767px) {
-  .explore-filter-row {
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-  .explore-filter-row > .ig-explore-categories {
-    flex-basis: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-  .explore-filter-row .ig-explore-categories > button {
-    flex-shrink: 0;
-  }
 }
 @media (max-width: 650px) {
   .explore-map-layout {

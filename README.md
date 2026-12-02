@@ -45,7 +45,7 @@ pnpm -C ../plasurf-web-original dev --port 3001
 
 **새로 만들기 → 게시글 쓰기**에서 먼저 장소를 고르고 사진이나 글을 올린다. 한 장소에 여러 게시글을 올릴 수 있다. 장소 상세의 **게시글** 탭에서도 그곳의 글을 읽고 쓸 수 있다. 게시글 조회·작성은 현재 mock의 `GET/POST /api/v1/posts`에서 동작한다.
 
-검색·새로 만들기·알림은 한 줄 아이콘 도구로 사용한다. 장소 탐색과 지도는 `/explore`에서 **사진·지도**로 전환하며 검색어·장소 유형·조회 범위를 유지한다. 예전 `/map` 주소도 통합 탐색의 지도로 이동한다.
+검색·새로 만들기·알림은 한 줄 아이콘 도구로 사용한다. 장소 탐색은 `/explore`에서 **둘러보기·지도**로 나눈다. 둘러보기는 검색어가 없으면 큐레이션 모음과 유형 타일을, 검색어가 있으면 결과 그리드를 보여준다. 지도는 보이는 지역을 조건으로 지인이 저장한 곳이나 검색 결과를 찾고, 지도를 옮기면 **이 지역에서 다시 찾기**로 갱신한다. 예전 `/map` 주소도 탐색 지도로 이동한다.
 
 내 장소는 별도 메뉴 없이 프로필에서 확인한다. **전체·저장한 곳·기록 남긴 곳·가고 싶은 곳·다녀온 곳·방문 미설정·나만 보기**를 원형 이미지 필터 한 줄로 제공한다. 이미지는 각 목록의 첫 장소 카드와 같으며, 빈 목록에는 기본 이미지를 표시한다. 전체 목록은 저장한 장소와 기록이 있는 장소를 중복 없이 합친다. 이름 검색과 사진·지도 보기를 제공하고, 이전 `/saved` 주소도 해당 필터로 이동한다.
 
@@ -76,7 +76,7 @@ src/features/
   places/                # 장소 조회·저장·설정, 지도
   profiles/              # 내/다른 프로필, 팔로우, 프로필 편집
   feed/                  # 피드·추천·알림
-  explore/               # 검색·사진/지도 탐색 화면
+  explore/               # 큐레이션·검색 결과·지역 지도 탐색
   reviews/               # 작성·임시저장·리뷰 보기
 src/shared/
   query/                 # QueryClient, 계정별 키와 캐시 갱신 경계
@@ -104,11 +104,11 @@ src/lib/discovery/       # 추천 기능의 데이터 공급 경계
 
 | 화면                  | 경로                                                  | 연결한 API 계약                                                                                                      |
 | --------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후`                    | `GET /api/v1/feed`, 탐색 큐레이션, `GET /api/v1/places?query=…`                                                                          |
+| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후`                    | `GET /api/v1/feed`, 탐색 큐레이션(로컬 모음), `GET /api/v1/places?query=…`                                              |
 | 리뷰 작성             | `/places/p1/review`                                   | `GET /places/{id}`, `PATCH /me/place-records/{id}`                                                                   |
 | 장소 상세             | `/places/p1`                                          | `GET /places/{id}`, `PATCH /me/place-records/{id}`                                                                   |
 | 프로필 장소 / 기록    | `/profile?view=saved`, `/profile?view=recorded`       | `GET /me/place-records?view=saved\|recorded`                                                                         |
-| 탐색의 지도 보기      | `/explore?display=map`, `/explore?display=map&q=오후` | 동일 목록의 좌표 재사용, 지인 장소는 `POST /map/places/query`                                                        |
+| 탐색의 지역 지도      | `/explore?display=map`, `/explore?display=map&q=오후` | `POST /map/places/query` (`following`, 검색어가 있으면 `search`)                                                     |
 | 지인의 발견           | `/feed`                                               | `GET /feed`, 장소별 `following-records`, `saved-by-following`                                                        |
 | 내 프로필             | `/profile`                                            | `GET/PATCH /me/profile`                                                                                              |
 | 다른 회원 프로필      | `/profiles/suggested-hana`                            | `GET /profiles/{id}`, `GET /profiles/{id}/saved-places`, `GET /profiles/{id}/places/{placeId}/representative-record` |

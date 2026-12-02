@@ -3,79 +3,64 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, Map, Search, X } from "lucide-react";
-import { useExplorePlaces } from "@/features/places/queries";
 import { usePlaceOptions } from "@/features/places/queries";
-import { EmptyState, Loading } from "@/shared/ui/components";
-import { PlacesMap } from "@/features/places/components/places-map";
-import { ExplorePlaceCard } from "./explore-place-card";
-import styles from "./explore-place-card.module.css";
+import { parseCenter, type CollectionId, type ExploreUpdate } from "../curation";
+import { ExploreAreaMap } from "./explore-area-map";
+import { ExploreCollection, ExploreCuration } from "./explore-curation";
+import { ExploreResults } from "./explore-results";
 
+// Explore answers "where should I go?". With no keyword it curates; a keyword
+// switches to search results. The map is a separate tool that treats the
+// visible area as the condition ("what is around here?").
 export function ExploreScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const query = params.get("q")?.trim() ?? "";
   const types = usePlaceOptions().data?.types ?? [];
   const requestedType = params.get("type");
-  const category = types.some((t) => t.code === requestedType)
-    ? requestedType
-    : "all";
-  const scope =
-    params.get("scope") === "saved"
-      ? "saved"
-      : params.get("scope") === "following"
-        ? "following"
-        : "all";
+  const type = types.find((t) => t.code === requestedType);
+  const requestedCollection = params.get("collection");
+  const collection: CollectionId | undefined =
+    requestedCollection === "following" || requestedCollection === "popular"
+      ? requestedCollection
+      : undefined;
   const map = params.get("display") === "map";
+  const center = parseCenter(params.get("at"));
   const [draft, setDraft] = useState(query);
-  const [selected, setSelected] = useState<string>();
-  const resultsQuery = useExplorePlaces({ query, scope });
-  const results = resultsQuery.data ?? [];
-  const busy = resultsQuery.isPending;
-  const error = resultsQuery.error?.message ?? "";
 
-  function update(patch: Record<string, string | null>) {
+  const update: ExploreUpdate = (patch) => {
     const next = new URLSearchParams(params.toString());
     for (const [key, value] of Object.entries(patch)) {
       if (value === null) next.delete(key);
       else next.set(key, value);
     }
     router.replace(`/explore${next.size ? `?${next}` : ""}`, { scroll: false });
-  }
+  };
   useEffect(() => {
     setDraft(query);
   }, [query]);
-  const shown = results.filter(
-    (p) =>
-      (category === "all" || p.primaryType.code === category) &&
-      (!query || p.name.includes(query)),
-  );
-  const scopeLabel =
-    scope === "saved"
-      ? "저장한 장소"
-      : scope === "following"
-        ? "지인이 모은 장소"
-        : "전체 장소";
+
   return (
-    <div className={`ig-explore ${map ? "explore-map-mode" : ""}`}>
+    <div className="ig-explore">
       <div className="ig-page-title explore-page-title">
         <h1>장소 탐색</h1>
         <div
           className="explore-display-switch"
           role="group"
-          aria-label="장소 표시 방식"
+          aria-label="장소 찾는 방식"
         >
           <button
             type="button"
             aria-pressed={!map}
-            onClick={() => update({ display: null })}
+            onClick={() => update({ display: null, at: null })}
           >
             <LayoutGrid size={16} />
-            사진
+            둘러보기
           </button>
           <button
             type="button"
             aria-pressed={map}
-            onClick={() => update({ display: "map" })}
+            onClick={() => update({ display: "map", collection: null })}
           >
             <Map size={16} />
             지도
@@ -84,15 +69,16 @@ export function ExploreScreen() {
       </div>
       <form
         className="ig-explore-search"
+        role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          update({ q: draft.trim() || null });
+          update({ q: draft.trim() || null, collection: null });
         }}
       >
         <Search size={18} />
         <input
           aria-label="검색할 장소 이름"
-          placeholder="장소 이름으로 검색"
+          placeholder={map ? "이 지역에서 장소 이름 검색" : "장소 이름으로 검색"}
           value={draft}
           maxLength={200}
           onChange={(e) => setDraft(e.target.value)}
@@ -110,92 +96,20 @@ export function ExploreScreen() {
           </button>
         )}
       </form>
-      <div className="explore-filter-row">
-        <div className="ig-explore-categories" aria-label="장소 유형">
-          {[{ code: "all", name: "전체" }, ...types].map((type) => (
-            <button
-              type="button"
-              key={type.code}
-              aria-pressed={category === type.code}
-              className={category === type.code ? "active" : ""}
-              onClick={() =>
-                update({ type: type.code === "all" ? null : type.code })
-              }
-            >
-              {type.name}
-            </button>
-          ))}
-        </div>
-        <select
-          className="explore-scope"
-          aria-label="탐색할 장소 범위"
-          value={scope}
-          onChange={(e) =>
-            update({ scope: e.target.value === "all" ? null : e.target.value })
-          }
-        >
-          <option value="all">전체 장소</option>
-          <option value="following">지인이 모은 곳</option>
-          <option value="saved">저장한 곳</option>
-        </select>
-      </div>
-      {query && (
-        <p className="explore-search-summary">
-          ‘{query}’ 검색 결과{!busy && ` ${shown.length}곳`}
-        </p>
-      )}
-      {busy ? (
-        <Loading />
-      ) : error ? (
-        <EmptyState
-          title="장소를 불러오지 못했어요"
-          description={error}
-          action={
-            <button
-              className="button"
-              onClick={() => void resultsQuery.refetch()}
-            >
-              다시 시도
-            </button>
-          }
+      {map ? (
+        <ExploreAreaMap
+          query={query}
+          type={type?.code}
+          types={types}
+          center={center}
+          update={update}
         />
-      ) : !shown.length ? (
-        <EmptyState
-          title={query ? "검색 결과가 없어요" : "조건에 맞는 장소가 없어요"}
-          description={
-            scope === "following"
-              ? "지인이 모은 장소가 여기에 표시돼요."
-              : scope === "saved"
-                ? "마음에 드는 장소를 저장해 보세요."
-                : "다른 검색어나 장소 유형으로 찾아보세요."
-          }
-          action={
-            <button
-              className="button secondary"
-              onClick={() => update({ q: null, type: null, scope: null })}
-            >
-              전체 장소 보기
-            </button>
-          }
-        />
-      ) : map ? (
-        <PlacesMap
-          places={shown}
-          selected={selected}
-          onSelect={(place) => setSelected(place.id)}
-          label={scopeLabel}
-          onRefresh={
-            scope === "following"
-              ? () => void resultsQuery.refetch()
-              : undefined
-          }
-        />
+      ) : query ? (
+        <ExploreResults query={query} type={type?.code} types={types} update={update} />
+      ) : collection || type ? (
+        <ExploreCollection collection={collection} type={type} />
       ) : (
-        <div className={styles.grid}>
-          {shown.map((place) => (
-            <ExplorePlaceCard key={place.id} place={place} />
-          ))}
-        </div>
+        <ExploreCuration types={types} />
       )}
     </div>
   );

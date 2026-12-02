@@ -52,13 +52,19 @@
 
 검색 아이콘을 누르면 **장소·프로필**을 전환할 수 있는 검색 창이 열린다. 장소 검색은 장소 탐색으로 이어진다. 프로필 검색은 `GET /profiles?query=…`를 사용해 사용자명이 일부 일치하는 계정을 찾고, 정확히 일치하는 사용자명을 먼저 보여준다. 결과 행에는 프로필 사진·닉네임·사용자명을 표시한다. 다른 회원의 결과를 누르면 프로필 요약이 열리고, 요약을 닫으면 검색 결과로 돌아온다. 내 계정 결과는 내 프로필로 이동한다.
 
-## 장소 탐색의 사진·지도 전환
+## 장소 탐색: 둘러보기·검색·지도
 
-주 메뉴의 **장소 탐색**은 `/explore` 하나다. 페이지 상단의 **사진·지도** 전환으로 같은 장소 목록을 다르게 표시한다. 검색어, 장소 유형, 조회 범위와 선택한 장소 상태는 화면 전환 중 유지한다.
+화면마다 답하는 질문을 하나로 나눈다. 홈은 **지인이 최근 어디에 다녀왔는지**(사람·시간), 장소 탐색은 **어디 갈지**(취향)와 **이 근처에 무엇이 있는지**(공간), 프로필은 **내가 모은 곳**을 맡는다. 홈 지도는 최근 7일 지인 기록을 펼친 피드이고, 탐색 지도는 보이는 지역을 조건으로 찾는 도구다.
 
-조회 범위는 전체 장소·지인이 모은 곳·저장한 곳이다. 전체는 로컬 큐레이션 또는 이름 검색, 지인 장소는 `POST /map/places/query`, 저장한 곳은 `GET /me/place-records?view=saved`를 사용한다. 사진과 지도에 같은 검색·유형 필터를 적용한다. 지도 결과에서는 목록과 마커로 장소를 선택하고 상세로 이동할 수 있다.
+주 메뉴의 **장소 탐색**은 `/explore` 하나이며 상단에서 **둘러보기·지도**를 전환한다.
 
-주소에는 `display=map`, `q`, `type`, `scope=saved|following`을 반영한다. 기존 `/map` 주소도 검색 조건을 보존해 `/explore?display=map`으로 이동한다. 장소 상세의 지도 링크는 현재 장소 이름으로 검색한 지도 화면을 연다.
+**둘러보기**(검색어 없음)는 큐레이션이다. 가로로 넘기는 모음 두 줄(**지인이 저장한 곳**, **아직 저장하지 않은 인기 장소**)과 **유형별로 둘러보기** 타일, 지도로 안내하는 **특정 동네에서 찾고 있나요?** 링크를 둔다. 모음은 데스크톱에서 카드 3장과 다음 카드 일부, 1000px 이하 2장, 모바일 한 장 반을 보여준다. **모두 보기**는 `/explore?collection=following|popular`, 유형 타일은 `/explore?type={code}` 그리드로 이어지고 **둘러보기**로 돌아간다. 모음은 `discoverySource`의 장소로 화면에서 구성하며 추천 API가 없는 실제 API 모드에서는 검색·지도를 안내하는 빈 상태를 보여준다. 인기 모음은 내가 저장한 장소를 제외한다.
+
+**검색**(`q`)은 `GET /places?query=`의 결과 그리드다. 결과에 있는 유형만 개수와 함께 칩으로 보여주고 결과를 좁힌다. **이 근처 지도에서 찾기**로 같은 검색어를 지도에서 이어간다.
+
+**지도**(`display=map`)는 보이는 지역이 조건이다. 검색어가 없으면 `POST /map/places/query`의 `following`으로 이 지역에서 지인이 저장한 곳을, 검색어가 있으면 `search`로 지도 중심에서 가까운 순의 결과를 보여준다. 결과가 바뀌어도 지도를 다시 맞추지 않는다. 지도를 옮기거나 확대·축소하면 **이 지역에서 다시 찾기**가 나타나고, 누르기 전까지 목록은 유지한다. 결과가 없어도 지도는 그대로 두고 목록에 안내를 표시한다.
+
+주소에는 `display=map`, `q`, `type`, `collection`, `at=위도,경도`(지도 시작 위치)를 반영한다. 예전 `scope=saved`는 `/profile?filter=saved`로, `/map`은 `/explore?display=map`으로 이동한다. 장소 상세의 **이 근처 둘러보기**와 홈 지도 장소 패널의 **이 근처 더 찾아보기**는 해당 장소를 중심으로 탐색 지도를 연다.
 
 지도 배경은 카카오맵 JavaScript SDK를 사용한다. 탐색·내 프로필·다른 회원 프로필·장소 상세의 공통 지도에 적용하며 기존 API/mock의 실제 위경도로 마커를 배치한다. Plasurf 장소 아이콘·저장 표시·선택 상태와 기록 팝업 연결은 커스텀 오버레이로 유지한다. 지도 이동·확대·축소와 **장소 전체 보기**를 제공하고, 선택이나 저장 상태가 바뀌어도 사용자가 조절한 지도의 범위를 초기화하지 않는다. 필터의 장소 목록이 바뀌면 범위를 다시 맞추며 크기 변경 시 SDK `relayout`을 호출한다. SDK는 지도 진입 시 한 번만 로드하고 로딩·실패·재시도 상태를 표시한다. 기본 지도 출처 표시는 유지한다.
 
@@ -167,7 +173,7 @@
 | 프로필별 임시 글 관리          | [review-draft.ts](../../src/lib/review-draft.ts)                                  |
 | 작성 전 장소 선택              | [place-picker.tsx](../../src/features/reviews/components/place-picker.tsx)        |
 
-통합 탐색은 [discover.tsx](../../src/features/explore/components/discover.tsx), 지도 표시는 [places-map.tsx](../../src/features/places/components/places-map.tsx)에 있다.
+탐색 화면은 [discover.tsx](../../src/features/explore/components/discover.tsx)가 나누고 둘러보기는 [explore-curation.tsx](../../src/features/explore/components/explore-curation.tsx), 검색은 [explore-results.tsx](../../src/features/explore/components/explore-results.tsx), 지역 지도는 [explore-area-map.tsx](../../src/features/explore/components/explore-area-map.tsx)가 맡는다. 지도 표시는 [places-map.tsx](../../src/features/places/components/places-map.tsx)에 있다.
 
 프로필과 통합 목록은 [profile.tsx](../../src/features/profiles/components/profile.tsx), [profile-places.tsx](../../src/features/profiles/components/profile-places.tsx)에 있다.
 

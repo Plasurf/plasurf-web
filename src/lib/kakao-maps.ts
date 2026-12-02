@@ -5,6 +5,8 @@ export interface KakaoLatLng {
 export interface KakaoBounds {
   extend(position: KakaoLatLng): void;
   contain(position: KakaoLatLng): boolean;
+  getSouthWest(): KakaoLatLng;
+  getNorthEast(): KakaoLatLng;
 }
 export interface KakaoMap {
   setCenter(position: KakaoLatLng): void;

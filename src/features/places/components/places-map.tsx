@@ -7,6 +7,7 @@ import { Bookmark, ChevronRight, MapPin, RefreshCw } from "lucide-react";
 import type { Place } from "@/lib/api/types";
 import { TypeIcon } from "@/shared/ui/components";
 import { MapCanvas } from "@/features/places/components/map-canvas";
+import type { MapArea } from "@/features/places/queries";
 import { PlaceImage } from "@/shared/ui/place-image";
 
 export function PlacesMap({
@@ -15,12 +16,23 @@ export function PlacesMap({
   onSelect,
   label,
   onRefresh,
+  refreshLabel = "이 지역 다시 살펴보기",
+  empty,
+  fit,
+  initialCenter,
+  onIdle,
 }: {
   places: Place[];
   selected?: string;
   onSelect: (place: Place) => void;
   label: string;
   onRefresh?: () => void;
+  refreshLabel?: string;
+  /** Shown in the result list when there are no places; the map stays usable. */
+  empty?: React.ReactNode;
+  fit?: boolean;
+  initialCenter?: Place["position"];
+  onIdle?: (area: MapArea) => void;
 }) {
   const records = useMyRecordIndex();
   const active = places.find((place) => place.id === selected) ?? places[0];
@@ -33,6 +45,7 @@ export function PlacesMap({
             <strong>{places.length}</strong>
           </p>
         </div>
+        {!places.length && empty}
         <div className="map-result-list">
           {places.map((place) => (
             <button
@@ -63,10 +76,17 @@ export function PlacesMap({
         </div>
       </aside>
       <div className="interactive-map">
-        <MapCanvas places={places} selected={active?.id} onSelect={onSelect} />
+        <MapCanvas
+          places={places}
+          selected={active?.id}
+          onSelect={onSelect}
+          fit={fit}
+          initialCenter={initialCenter}
+          onIdle={onIdle}
+        />
         {onRefresh && (
           <button className="area-search button secondary" onClick={onRefresh}>
-            <RefreshCw size={15} />이 지역 다시 살펴보기
+            <RefreshCw size={15} />{refreshLabel}
           </button>
         )}
         {active && (

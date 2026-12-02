@@ -9,6 +9,7 @@ import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { nearbyMapHref } from "@/features/explore/curation";
 import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Copy, Flag, MapPin, PenLine, Star } from "lucide-react";
 import { usePlace, useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 
@@ -318,10 +319,10 @@ export function PlaceDetailScreen({
                 <MapCanvas places={[place]} selected={id} simple />
               </div>
               <Link
-                href={`/explore?display=map&q=${encodeURIComponent(place.name)}`}
+                href={nearbyMapHref(place.position)}
                 className="text-link"
               >
-                지도에서 보기
+                이 근처 둘러보기
                 <ArrowUpRight size={14} />
               </Link>
             </section>

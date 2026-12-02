@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { nearbyMapHref } from "@/features/explore/curation";
 import { ChevronRight, X } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
 import type { FeedItem } from "@/features/feed/timeline";
@@ -51,6 +52,13 @@ export function HomePlaceFeed({
             </Link>
           </h2>
           <p>{place.address}</p>
+          <Link
+            href={nearbyMapHref(place.position)}
+            className={`text-link ${styles.nearbyLink}`}
+          >
+            이 근처 더 찾아보기
+            <ChevronRight size={14} aria-hidden="true" />
+          </Link>
         </div>
         {onClose && (
           <button type="button" className="icon-button" aria-label="장소 피드 닫기" onClick={onClose}>

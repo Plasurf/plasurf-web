@@ -1,11 +1,12 @@
 "use client";
 import { useMyRecordIndex } from "@/features/places/hooks";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, LocateFixed, Minus, Plus, Scan } from "lucide-react";
 import type { Place } from "@/lib/api/types";
 import type { KakaoOverlay } from "@/lib/kakao-maps";
+import type { MapArea } from "@/features/places/queries";
 import { TypeIcon } from "@/shared/ui/components";
 import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap, type KakaoMapRuntime } from "../use-kakao-map";
 import styles from "./map-canvas.module.css";
@@ -27,6 +28,7 @@ function validPosition(place: MapPlace) {
 
 export function MapCanvas<T extends MapPlace>({
   places, selected, onSelect, simple = false, currentLocation, markerBadge,
+  fit = true, initialCenter, onIdle,
 }: {
   places: T[];
   selected?: string;
@@ -34,6 +36,11 @@ export function MapCanvas<T extends MapPlace>({
   simple?: boolean;
   currentLocation?: CurrentLocation;
   markerBadge?: string;
+  /** Refit the view whenever the place list changes. Area search turns this off so results never move the map. */
+  fit?: boolean;
+  initialCenter?: Place["position"];
+  /** Called with the visible area after the map settles (load, pan, zoom). */
+  onIdle?: (area: MapArea) => void;
 }) {
   const records = useMyRecordIndex();
   const { surface, runtime, error, level, retry } = useKakaoMap();
@@ -65,8 +72,37 @@ export function MapCanvas<T extends MapPlace>({
   }, [runtime, position]);
 
   useEffect(() => {
-    if (!position) fitPlaces();
-  }, [fitPlaces, position]);
+    if (fit && !position) fitPlaces();
+  }, [fit, fitPlaces, position]);
+  const startLatitude = initialCenter?.latitude;
+  const startLongitude = initialCenter?.longitude;
+  useEffect(() => {
+    if (!runtime || startLatitude === undefined || startLongitude === undefined) return;
+    runtime.map.setCenter(new runtime.maps.LatLng(startLatitude, startLongitude));
+    runtime.map.setLevel(4);
+  }, [runtime, startLatitude, startLongitude]);
+  const reportIdle = useEffectEvent((area: MapArea) => onIdle?.(area));
+  const reportsIdle = !!onIdle;
+  useEffect(() => {
+    if (!runtime || !reportsIdle) return;
+    const { maps, map } = runtime;
+    const report = () => {
+      const bounds = map.getBounds();
+      const southWest = bounds.getSouthWest();
+      const northEast = bounds.getNorthEast();
+      const center = map.getCenter();
+      reportIdle({
+        bounds: {
+          south: southWest.getLat(), west: southWest.getLng(),
+          north: northEast.getLat(), east: northEast.getLng(),
+        },
+        center: { latitude: center.getLat(), longitude: center.getLng() },
+      });
+    };
+    maps.event.addListener(map, "idle", report);
+    report();
+    return () => maps.event.removeListener(map, "idle", report);
+  }, [runtime, reportsIdle]);
   useEffect(centerOnLocation, [centerOnLocation]);
   useEffect(() => {
     if (!runtime || !position) return;
@@ -81,13 +117,20 @@ export function MapCanvas<T extends MapPlace>({
     });
     return () => marker.setMap(null);
   }, [runtime, position]);
+  // Bring a newly selected place into view once. Depend on the selection and
+  // its coordinates only: list re-renders (e.g. after the user pans) must not
+  // pull the camera back to the selected marker.
+  const selectedPlace = places.find((item) => item.id === selected);
+  const selectedPoint = selectedPlace && validPosition(selectedPlace)
+    ? [selectedPlace.position.latitude, selectedPlace.position.longitude] as const
+    : undefined;
+  const selectedLatitude = selectedPoint?.[0];
+  const selectedLongitude = selectedPoint?.[1];
   useEffect(() => {
-    if (!runtime || !selected) return;
-    const place = places.find((item) => item.id === selected);
-    if (!place || !validPosition(place)) return;
-    const point = new runtime.maps.LatLng(place.position.latitude, place.position.longitude);
+    if (!runtime || !selected || selectedLatitude === undefined || selectedLongitude === undefined) return;
+    const point = new runtime.maps.LatLng(selectedLatitude, selectedLongitude);
     if (!runtime.map.getBounds().contain(point)) runtime.map.panTo(point);
-  }, [runtime, selected, places]);
+  }, [runtime, selected, selectedLatitude, selectedLongitude]);
 
   return (
     <div

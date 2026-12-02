@@ -4,7 +4,7 @@ import { PlaceImage } from "@/shared/ui/place-image";
 
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { useExplorePlaces } from "@/features/places/queries";
+import { usePlaceSearch } from "@/features/places/queries";
 import { useMyRecords } from "@/features/places/queries";
 import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
@@ -19,11 +19,7 @@ export function PlacePicker({ onClose, onSelect, forPost = false }: {
   const places = useDiscoveryPlaces().data ?? [];
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
-  const search = useExplorePlaces({
-    query: submitted ?? "",
-    scope: "all",
-    enabled: submitted !== null,
-  });
+  const search = usePlaceSearch(submitted ?? "", { enabled: submitted !== null });
   const results = submitted === null ? null : (search.data ?? []);
   const busy = submitted !== null && search.isPending;
   const error = submitted !== null ? (search.error?.message ?? "") : "";

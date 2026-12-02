@@ -24,7 +24,7 @@ const navigation = [
 const flows = [
   {
     label: "장소를 발견하고 저장하기",
-    copy: "검색 · 장소 상세 · 북마크",
+    copy: "추천 둘러보기 · 검색 · 장소 상세 · 북마크",
     href: "/explore",
     api: "GET /places → GET /places/{id} → PATCH /me/place-records/{id}",
   },
@@ -35,10 +35,10 @@ const flows = [
     api: "GET /me/place-records?view=saved | recorded",
   },
   {
-    label: "지도에서 살펴보기",
-    copy: "내 저장 장소와 지인의 저장 장소",
+    label: "지도에서 이 지역 찾기",
+    copy: "지역의 지인 장소 · 지역 이름 검색",
     href: "/explore?display=map",
-    api: "목록 좌표 재사용 · POST /map/places/query",
+    api: "POST /map/places/query (following | search)",
   },
   {
     label: "팔로잉의 기록 읽기",
