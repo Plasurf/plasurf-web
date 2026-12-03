@@ -1,4 +1,6 @@
 "use client";
+import { MAX_MEMO } from "@/lib/data/records";
+import { textLength } from "@/lib/data/text";
 import layoutStyles from "./place-detail.module.css";
 import { Check, LockKeyhole } from "lucide-react";
 import type { PlaceDetail, PlaceRecord, Profile } from "@/lib/api/types";
@@ -36,7 +38,7 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
             id="place-memo"
             className="place-memo-input"
             value={memo}
-            maxLength={500}
+            aria-invalid={textLength(memo) > MAX_MEMO || undefined}
             disabled={busy}
             onChange={(e) => setMemo(e.target.value)}
             placeholder="다음에 올 때 기억할 것"
@@ -47,7 +49,9 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
               <LockKeyhole size={12} />
               나만 볼 수 있어요
             </span>
-            <span>{memo.length} / 500</span>
+            <span className={textLength(memo) > MAX_MEMO ? "field-error" : undefined}>
+              {textLength(memo)} / {MAX_MEMO}
+            </span>
           </div>
           {editError && (
             <p className="field-error" role="alert">
@@ -66,7 +70,7 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
             <button
               type="submit"
               className="button"
-              disabled={busy || memo === (record.memo ?? "")}
+              disabled={busy || memo === (record.memo ?? "") || textLength(memo) > MAX_MEMO}
             >
               {busy ? "저장 중…" : "저장"}
             </button>

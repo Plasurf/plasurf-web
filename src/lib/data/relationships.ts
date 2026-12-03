@@ -1,4 +1,4 @@
-import { runMock } from "./mock";
+import { mockClient } from "./mock";
 import type { FollowRequest, FollowState, ProfileRef, ProfileSuggestion, Relationship } from "./types";
 
 /**
@@ -28,16 +28,16 @@ export type RelationshipsClient = {
   suggestions(): Promise<ProfileSuggestion[]>;
 };
 
-export const relationships: RelationshipsClient = {
-  get: (id) => runMock((store) => store.relationship(id)),
-  follow: (id) => runMock((store) => store.follow(id)),
-  unfollow: (id) => runMock((store) => store.unfollow(id)),
-  requests: (direction) => runMock((store) => store.followRequests(direction)),
-  decideRequest: (id, decision) => runMock((store) => store.decideFollowRequest(id, decision)),
-  closeFriends: () => runMock((store) => store.closeFriends()),
-  setCloseFriend: (id, on) => runMock((store) => store.setCloseFriend(id, on)),
-  blocked: () => runMock((store) => store.blockedProfiles()),
-  block: (id) => runMock((store) => store.setBlocked(id, true)),
-  unblock: (id) => runMock((store) => store.setBlocked(id, false)),
-  suggestions: () => runMock((store) => store.suggestedProfiles()),
-};
+export const relationships = mockClient<RelationshipsClient>("relationships", {
+  get: (store, id) => store.relationship(id),
+  follow: (store, id) => store.follow(id),
+  unfollow: (store, id) => store.unfollow(id),
+  requests: (store, direction) => store.followRequests(direction),
+  decideRequest: (store, id, decision) => store.decideFollowRequest(id, decision),
+  closeFriends: (store) => store.closeFriends(),
+  setCloseFriend: (store, id, on) => store.setCloseFriend(id, on),
+  blocked: (store) => store.blockedProfiles(),
+  block: (store, id) => store.setBlocked(id, true),
+  unblock: (store, id) => store.setBlocked(id, false),
+  suggestions: (store) => store.suggestedProfiles(),
+});

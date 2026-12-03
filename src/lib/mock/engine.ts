@@ -4,7 +4,8 @@ import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRe
 import { savedByProfile, suggestedFeed } from "./suggestions";
 import { DataError } from "../data/errors";
 import type {
-  AreaPlaces, AreaQuery, FollowRequest, FollowState, MapHighlight, Page as DataPage, Place, PlaceDetail, PlaceOptions,
+  AreaPlaces, AreaQuery, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, OwnReview, Page as DataPage, Place,
+  PlaceDetail, PlaceOptions, Review, ReviewPatch,
   ProfileRef, ProfileSuggestion, Relationship, ReportReason, ReportReceipt, ReportSnapshot, ReportTarget,
 } from "../data/types";
 import { mapHighlights } from "./highlights";
@@ -231,6 +232,102 @@ export class MockEngine {
   private placeFor(place: Place, viewer: Account | undefined): Place {
     return viewer ? this.summary(place, viewer)
       : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null };
+  }
+
+  // ---- My place records (data client: lib/data/records.ts) ----
+
+  myPlaceRecords(view: "saved" | "recorded"): DataPage<MyPlaceEntry> {
+    const account = this.account();
+    const items = Object.values(account.records)
+      .filter((record) => view === "saved" ? record.saved
+        : record.memo || record.visitStatus || record.representativeRecord)
+      .flatMap((record) => {
+        const place = places.find(({ id }) => id === record.placeId);
+        return place ? [{ place: this.summary(place, account), record }] : [];
+      });
+    return { items, nextCursor: null };
+  }
+
+  updatePlaceRecord(placeId: string, patch: RecordPatch): PlaceRecord {
+    const account = this.account();
+    if (!places.some(({ id }) => id === placeId))
+      throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    const current = account.records[placeId] ?? emptyRecord(placeId);
+    const next: PlaceRecord = { ...current };
+    if ("saved" in patch) next.saved = !!patch.saved;
+    if ("memo" in patch) {
+      const memo = normalizeText(patch.memo ?? "");
+      if (textLength(memo) > 500)
+        throw new DataError("MEMO_TOO_LONG", "메모는 500자 이하로 입력해 주세요.", "invalid");
+      next.memo = memo || null;
+    }
+    if ("visitStatus" in patch) {
+      if (![null, "wantToGo", "visited"].includes(patch.visitStatus ?? null))
+        throw new DataError("VISIT_STATUS_INVALID", "방문 상태를 다시 골라 주세요.", "invalid");
+      next.visitStatus = patch.visitStatus ?? null;
+    }
+    if (patch.visibility !== undefined) {
+      if (!["public", "closeFriends", "private"].includes(patch.visibility))
+        throw new DataError("VISIBILITY_INVALID", "공개 범위를 다시 골라 주세요.", "invalid");
+      next.visibility = patch.visibility;
+    }
+    if ("savedPlaceIconCode" in patch) next.savedPlaceIconCode = patch.savedPlaceIconCode ?? null;
+    if (patch.savedPlaceIconCode && !next.saved)
+      throw new DataError("SAVED_PLACE_REQUIRED", "장소를 저장한 후 아이콘을 선택해 주세요.", "invalid");
+    if (patch.representativeRecord === null) next.representativeRecord = null;
+    else if (patch.representativeRecord) next.representativeRecord = this.nextReview(account, current.representativeRecord, patch.representativeRecord);
+    // An icon belongs to a saved place; a first save or review is public by default.
+    if (!next.saved) next.savedPlaceIconCode = null;
+    if (next.visibility === null && (next.saved || next.representativeRecord)) next.visibility = "public";
+    const previous = account.records[placeId];
+    account.records[placeId] = next;
+    try {
+      this.persist();
+    } catch (error) {
+      if (previous) account.records[placeId] = previous;
+      else delete account.records[placeId];
+      throw error;
+    }
+    return next;
+  }
+
+  /** The review after a patch (policy: 대표 리뷰), or null when emptied. */
+  private nextReview(account: Account, old: OwnReview | null, patch: ReviewPatch): OwnReview | null {
+    const rating = patch.rating === undefined ? old?.rating ?? null : patch.rating;
+    if (rating !== null && (rating < 1 || rating > 5 || (rating * 2) % 1 !== 0))
+      throw new DataError("RATING_INVALID", "별점은 1~5점 사이 0.5점 단위로 입력해 주세요.", "invalid");
+    // Whitespace-only text counts as no text.
+    const text = patch.review === undefined ? old?.review ?? null : normalizeText(patch.review ?? "") || null;
+    if (text && textLength(text) > 2000)
+      throw new DataError("REVIEW_TOO_LONG", "리뷰는 2,000자 이하로 입력해 주세요.", "invalid");
+    const photos = patch.photoIds === undefined ? old?.photos ?? [] : this.attachedPhotos(account, patch.photoIds);
+    if (rating === null && !text && !photos.length) {
+      // A new review needs content; emptying an existing one deletes it.
+      if (!old) throw new DataError("REVIEW_EMPTY", "별점, 글, 사진 중 하나 이상 남겨 주세요.", "invalid");
+      return null;
+    }
+    const now = new Date().toISOString();
+    const changed = !old || old.rating !== rating || old.review !== text ||
+      old.photos.map(({ id }) => id).join() !== photos.map(({ id }) => id).join();
+    return {
+      // Same review across edits; a review written after deletion is new.
+      id: old?.id ?? `review-${crypto.randomUUID()}`,
+      rating,
+      review: text,
+      photos,
+      updatedAt: changed ? now : old.updatedAt,
+      writtenAt: old?.writtenAt ?? old?.updatedAt ?? now,
+      // Editing does not lift a restriction.
+      restricted: old?.restricted ?? false,
+    };
+  }
+
+  /** Reviews of the place by profiles I follow that I may see. */
+  friendReviews(placeId: string): Review[] {
+    const account = this.account();
+    if (!places.some(({ id }) => id === placeId))
+      throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    return this.followingReviews(account, placeId).map(({ record }) => record);
   }
 
   // ---- Places (data client: lib/data/places.ts). Guests may call these. ----
@@ -1113,131 +1210,6 @@ export class MockEngine {
         throw error;
       }
       return account.profile;
-    }
-    if (path === "/api/v1/me/place-records" && method === "GET") {
-      const view = query.get("view");
-      if (view !== "saved" && view !== "recorded")
-        throw new ApiError(
-          "VALIDATION_FAILED",
-          "목록 종류를 선택해 주세요.",
-          400,
-        );
-      const visit = query.get("visitStatus");
-      return {
-        items: Object.values(account.records)
-          .filter(
-            (r) =>
-              (view === "saved"
-                ? r.saved
-                : r.memo || r.visitStatus || r.representativeRecord) &&
-              (!visit ||
-                (visit === "unset"
-                  ? r.visitStatus === null
-                  : r.visitStatus === visit)),
-          )
-          .map((record) => ({
-            place: this.summary(
-              places.find((p) => p.id === record.placeId)!,
-              account,
-            ),
-            record,
-          })),
-        nextCursor: null,
-      };
-    }
-    const recordMatch = path.match(/^\/api\/v1\/me\/place-records\/([^/]+)$/);
-    if (recordMatch) {
-      const id = decodeURIComponent(recordMatch[1]);
-      if (!places.some((p) => p.id === id))
-        throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
-      const current = account.records[id] ?? emptyRecord(id);
-      if (method === "GET") return current;
-      if (method === "PATCH") {
-        const patch = body as RecordPatch;
-        if (
-          (patch.memo?.length ?? 0) > 500 ||
-          (patch.representativeRecord?.review?.length ?? 0) > 2000
-        )
-          throw new ApiError(
-            "VALIDATION_FAILED",
-            "글자 수를 확인해 주세요.",
-            422,
-          );
-        const rating = patch.representativeRecord?.rating;
-        if (
-          rating != null &&
-          (rating < 1 || rating > 5 || (rating * 2) % 1 !== 0)
-        )
-          throw new ApiError(
-            "VALIDATION_FAILED",
-            "별점은 1~5점 사이 0.5점 단위로 입력해 주세요.",
-            422,
-          );
-        const next = { ...current };
-        for (const key of [
-          "saved",
-          "memo",
-          "visitStatus",
-          "visibility",
-          "savedPlaceIconCode",
-        ] as const) {
-          if (key in patch) Object.assign(next, { [key]: patch[key] });
-        }
-        if (patch.savedPlaceIconCode && !next.saved)
-          throw new ApiError(
-            "SAVED_PLACE_REQUIRED",
-            "장소를 저장한 후 아이콘을 선택해 주세요.",
-            422,
-          );
-        if (patch.representativeRecord === null)
-          next.representativeRecord = null;
-        else if (patch.representativeRecord) {
-          const old = current.representativeRecord;
-          const rep = patch.representativeRecord;
-          const photos =
-            rep.photoIds === undefined
-              ? (old?.photos ?? [])
-              : this.attachedPhotos(account, rep.photoIds);
-          const value = {
-            id: old?.id ?? `own-${id}`,
-            rating:
-              rep.rating === undefined ? (old?.rating ?? null) : rep.rating,
-            review:
-              rep.review === undefined ? (old?.review ?? null) : rep.review,
-            photos,
-            updatedAt: new Date().toISOString(),
-            restricted: false,
-          };
-          next.representativeRecord =
-            value.rating || value.review || value.photos.length ? value : null;
-        }
-        if (!next.saved) next.savedPlaceIconCode = null;
-        if (
-          next.visibility === null &&
-          (next.saved || next.representativeRecord)
-        )
-          next.visibility = "public";
-        const previous = account.records[id];
-        account.records[id] = next;
-        try {
-          this.persist();
-        } catch (error) {
-          if (previous) account.records[id] = previous;
-          else delete account.records[id];
-          throw error;
-        }
-        return next;
-      }
-    }
-    // Friends' reviews of a place move with the records area.
-    const followingRecordsMatch = path.match(/^\/api\/v1\/places\/([^/]+)\/following-records$/);
-    if (followingRecordsMatch) {
-      const place = places.find((p) => p.id === decodeURIComponent(followingRecordsMatch[1]));
-      if (!place) throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
-      return {
-        items: this.followingReviews(account, place.id).map((f) => f.record),
-        nextCursor: null,
-      };
     }
     if (path === "/api/v1/feed")
       return {

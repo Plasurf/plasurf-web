@@ -1,4 +1,4 @@
-import { runMock } from "./mock";
+import { mockClient } from "./mock";
 import type {
   AreaPlaces, AreaQuery, MapHighlight, Page, Place, PlaceDetail, PlaceOptions, ProfileRef,
 } from "./types";
@@ -29,14 +29,14 @@ export type PlacesClient = {
   recommended(): Promise<Place[]>;
 };
 
-export const places: PlacesClient = {
-  search: (query) => runMock((store) => store.searchPlaces(query)),
-  searchArea: (area, query) => runMock((store) => store.placesInArea(area, query)),
-  followingInArea: (area) => runMock((store) => store.followingPlacesInArea(area)),
-  get: (id) => runMock((store) => store.placeDetail(id)),
-  savers: (id, cursor) => runMock((store) => store.placeSavers(id, cursor)),
-  options: () => runMock((store) => store.placeOptions()),
-  description: (id) => runMock((store) => store.placeDescription(id)),
-  highlights: () => runMock((store) => store.placeHighlights()),
-  recommended: () => runMock((store) => store.recommendedPlaces()),
-};
+export const places = mockClient<PlacesClient>("places", {
+  search: (store, query) => store.searchPlaces(query),
+  searchArea: (store, area, query) => store.placesInArea(area, query),
+  followingInArea: (store, area) => store.followingPlacesInArea(area),
+  get: (store, id) => store.placeDetail(id),
+  savers: (store, id, cursor) => store.placeSavers(id, cursor),
+  options: (store) => store.placeOptions(),
+  description: (store, id) => store.placeDescription(id),
+  highlights: (store) => store.placeHighlights(),
+  recommended: (store) => store.recommendedPlaces(),
+});

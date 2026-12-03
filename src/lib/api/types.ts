@@ -5,8 +5,7 @@ export type ConnectionDirection = "followers" | "following";
 // Places are domain types now (lib/data); kept here for unmigrated imports.
 export type { Place, PlaceDetail } from "../data/types";
 import type { Place } from "../data/types";
-export type PlaceRecord = Schema["MyPlaceRecord"];
-export type RecordPatch = Schema["MyPlaceRecordPatch"];
+export type { PlaceRecord, RecordPatch } from "../data/types";
 export type Profile = Schema["MemberProfile"];
 export type Session = Schema["Session"];
 // Embedded places use the domain place (its business status includes 휴업).

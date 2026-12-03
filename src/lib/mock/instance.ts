@@ -1,10 +1,21 @@
 import { MockEngine } from "./engine";
 
+declare global {
+  interface Window {
+    /** The mock store, for browser tests that prepare data (mock mode only). */
+    __plasurfStore?: MockEngine;
+  }
+}
+
 let engine: MockEngine | undefined;
 
 /** The one mock store, shared by the MSW routes and the data clients. */
 export function mockEngine() {
-  return (engine ??= new MockEngine(window.localStorage));
+  if (!engine) {
+    engine = new MockEngine(window.localStorage);
+    window.__plasurfStore = engine;
+  }
+  return engine;
 }
 
 /** Tests outside a browser point the data clients at their own store. */

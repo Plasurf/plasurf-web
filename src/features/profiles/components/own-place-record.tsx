@@ -1,5 +1,6 @@
 "use client";
 
+import type { MyPlaceEntry } from "@/lib/data/types";
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Flag, LockKeyhole, Star } from "lucide-react";
@@ -13,7 +14,7 @@ export function OwnPlaceRecord({
   entry,
   onClose,
 }: {
-  entry: Schema["MyPlaceRecordEntry"];
+  entry: MyPlaceEntry;
   onClose: () => void;
 }) {
   const current = useMyPlaceRecord(entry.place.id);
@@ -71,7 +72,7 @@ export function OwnPlaceRecord({
 }
 
 function RecordCover({ place, photos }: {
-  place: Schema["MyPlaceRecordEntry"]["place"];
+  place: MyPlaceEntry["place"];
   photos: Schema["MediaRef"][];
 }) {
   const [selected, setSelected] = useState(0);

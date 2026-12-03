@@ -1,5 +1,6 @@
 import test from "node:test";
 import { places } from "../src/lib/data/places";
+import { records } from "../src/lib/data/records";
 import { setMockEngine } from "../src/lib/mock/instance";
 import assert from "node:assert/strict";
 import { setupServer } from "msw/node";
@@ -121,16 +122,16 @@ test("Query shares concurrent reads and refreshes saved collections without chan
     client.setQueryData(keys.place("other", "p1"), other);
     const savedOptions = {
       queryKey: keys.records("demo", "saved"),
-      queryFn: () => api.records("saved"),
+      queryFn: () => records.mine("saved"),
     };
     await client.fetchQuery(savedOptions);
     stop = new QueryObserver(client, savedOptions).subscribe(() => {});
-    const record = await api.patchRecord("p1", {
+    const record = await records.update("p1", {
       saved: true,
       memo: "남겨 둘 메모",
     });
     await updateRecordCache(client, "demo", "p1", record);
-    const saved = client.getQueryData<Awaited<ReturnType<typeof api.records>>>(
+    const saved = client.getQueryData<Awaited<ReturnType<typeof records.mine>>>(
       keys.records("demo", "saved"),
     )!;
     assert.equal(
@@ -256,7 +257,7 @@ test("late mutations cannot recreate private caches after logout", async () => {
   const client = createQueryClient();
   try {
     const detail = await places.get("p1");
-    const record = await api.patchRecord("p1", { saved: true });
+    const record = await records.update("p1", { saved: true });
     client.setQueryData(keys.place("demo", "p1"), detail);
     client.setQueryData(keys.session, { state: "anonymous" });
     client.removeQueries({ queryKey: ["account"] });

@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { placeOptions, recordOptions, useMyRecords, usePatchRecord } from "./queries";
 import { useAccountId } from "@/features/auth/queries";
-import type { PlaceRecord, RecordPatch, Schema } from "@/lib/api/types";
+import type { MyPlaceEntry, Page, PlaceRecord, RecordPatch } from "@/lib/data/types";
 
 export function useMyRecordIndex() {
   const saved = useMyRecords("saved");
@@ -20,7 +20,7 @@ export function useMyRecordIndex() {
 export function useMyPlaceRecord(id: string) {
   const accountId = useAccountId();
   const select = useCallback(
-    (page: Schema["MyPlaceRecordPage"]) => page.items.find(({ place }) => place.id === id)?.record,
+    (page: Page<MyPlaceEntry>) => page.items.find(({ place }) => place.id === id)?.record,
     [id],
   );
   const detail = useQuery({ ...placeOptions(accountId, id), enabled: false, select: (data) => data.myRecord });

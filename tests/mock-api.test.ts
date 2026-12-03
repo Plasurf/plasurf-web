@@ -11,6 +11,7 @@ import type {
   Page,
   PlaceDetail,
   PlaceRecord,
+  RecordPatch,
   Post,
   Schema,
   Session,
@@ -29,11 +30,16 @@ function setup() {
   };
   return { storage, engine: new MockEngine(storage) };
 }
-const savedPath = "/api/v1/me/place-records/p1";
+const savedPath = "p1";
+// The records store methods (lib/data/records.ts), promise-returning so the
+// tests can await and reject them like before.
+const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) => store.updatePlaceRecord(id, patch);
+const myRecords = async (store: MockEngine, view: "saved" | "recorded") => store.myPlaceRecords(view);
+const friendReviewsPage = async (store: MockEngine, id: string) => ({ items: store.friendReviews(id), nextCursor: null });
 
 test("multiple posts can link to a place without replacing its single review", async () => {
   const { engine, storage } = setup();
-  const before = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const before = await patchRecord(engine, "p1", {
     saved: true,
     savedPlaceIconCode: "heart",
     representativeRecord: { rating: 4, review: "처음 작성한 장소 리뷰" },
@@ -42,17 +48,17 @@ test("multiple posts can link to a place without replacing its single review", a
   const second = await engine.request<Post>("POST", "/api/v1/posts", { text: "같은 장소의 두 번째 게시글", photoIds: [], placeId: "p1" });
   assert.notEqual(first.id, second.id);
   assert.equal(first.place.id, "p1");
-  assert.deepEqual(await engine.request("GET", savedPath), before);
+  assert.deepEqual(engine.placeDetail("p1").myRecord, before);
   await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "장소 없는 게시글", photoIds: [] }), { status: 422 });
   await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "없는 장소", photoIds: [], placeId: "invalid" }), { status: 404 });
   await assert.rejects(engine.request("POST", "/api/v1/posts", { text: " ", photoIds: [], placeId: "p1" }), { status: 422 });
   await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { status: 422 });
 
-  const updated = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const updated = await patchRecord(engine, "p1", {
     representativeRecord: { rating: 5, review: "수정한 장소 리뷰" },
   });
   assert.equal(updated.representativeRecord?.id, before.representativeRecord?.id);
-  await engine.request("PATCH", "/api/v1/me/place-records/p2", {
+  await patchRecord(engine, "p2", {
     saved: true, visibility: "private", representativeRecord: { review: "비공개 리뷰" },
   });
 
@@ -78,7 +84,7 @@ test("multiple posts can link to a place without replacing its single review", a
   const feed = await reloaded.request<Page<ReviewFeedEntry>>("GET", "/api/v1/feed");
   assert.deepEqual(feed.items.filter(({ place }) => place.id === "p1").map(({ record }) => record.review), ["수정한 장소 리뷰"]);
   assert.equal(feed.items.some(({ record }) => record.review === "비공개 리뷰"), false);
-  const reviews = await reloaded.request<Schema["RepresentativeRecordPage"]>("GET", "/api/v1/places/p1/following-records");
+  const reviews = await friendReviewsPage(reloaded, "p1");
   assert.deepEqual(reviews.items.map(({ review }) => review), ["수정한 장소 리뷰"]);
   const profilePath = `/api/v1/profiles/${demo.profile.id}`;
   const savedPlaces = await reloaded.request<Schema["ProfileSavedPlacePage"]>("GET", `${profilePath}/saved-places`);
@@ -174,7 +180,7 @@ test("profile search prioritizes exact usernames and excludes restricted profile
 
 test("public profile collections and records belong to the target profile and stay separate from my private data", async () => {
   const { engine } = setup();
-  await engine.request("PATCH", "/api/v1/me/place-records/p6", {
+  await patchRecord(engine, "p6", {
     saved: true,
     memo: "나만의 메모",
     visibility: "private",
@@ -263,10 +269,7 @@ test("follow recommendations persist once, update the following feed and can be 
     "/api/v1/me/profile",
   );
   assert.equal(before.followingCount, 3);
-  const records = await engine.request(
-    "GET",
-    "/api/v1/me/place-records?view=saved",
-  );
+  const records = await myRecords(engine, "saved");
   const path = "/api/v1/profiles/suggested-hana";
   const candidate = await engine.request<Schema["OtherProfile"]>("GET", path);
   assert.equal(candidate.viewer?.following, false);
@@ -319,7 +322,7 @@ test("follow recommendations persist once, update the following feed and can be 
     false,
   );
   assert.deepEqual(
-    await reloaded.request("GET", "/api/v1/me/place-records?view=saved"),
+    await myRecords(reloaded, "saved"),
     records,
   );
 });
@@ -351,20 +354,14 @@ test("a new account only sees the people it follows across feed, place records, 
     feed.items.map((item) => item.record.author.id),
     ["suggested-hana"],
   );
-  const records = await engine.request<Schema["RepresentativeRecordPage"]>(
-    "GET",
-    "/api/v1/places/p6/following-records",
-  );
+  const records = await friendReviewsPage(engine, "p6");
   assert.deepEqual(
     records.items.map((item) => item.author.id),
     ["suggested-hana"],
   );
   assert.deepEqual(
     (
-      await engine.request<Schema["RepresentativeRecordPage"]>(
-        "GET",
-        "/api/v1/places/p1/following-records",
-      )
+      await friendReviewsPage(engine, "p1")
     ).items,
     [],
   );
@@ -451,14 +448,14 @@ test("a failed follow write restores the relationship and its count", async () =
 
 test("choosing a custom icon can save an unsaved place while retaining its existing records", async () => {
   const { engine } = setup();
-  const original = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const original = await patchRecord(engine, "p1", {
     memo: "다음엔 창가 자리",
     visitStatus: "visited",
     visibility: "private",
     representativeRecord: { rating: 4.5, review: "기억할 장소" },
   });
   assert.equal(original.saved, false);
-  const saved = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const saved = await patchRecord(engine, "p1", {
     saved: true,
     savedPlaceIconCode: "heart",
   });
@@ -488,10 +485,7 @@ test("profile photos persist after reload, survive text-only edits and can be re
     "GET",
     "/api/v1/me/profile",
   );
-  const places = await engine.request(
-    "GET",
-    "/api/v1/me/place-records?view=saved",
-  );
+  const places = await myRecords(engine, "saved");
   const photo = await engine.request<Schema["UploadedMedia"]>(
     "POST",
     "/api/v1/media",
@@ -526,7 +520,7 @@ test("profile photos persist after reload, survive text-only edits and can be re
   assert.equal(removed.bio, "새로운 소개");
   assert.equal(removed.nickname, "사진 있는 서퍼");
   assert.deepEqual(
-    await reloaded.request("GET", "/api/v1/me/place-records?view=saved"),
+    await myRecords(reloaded, "saved"),
     places,
   );
   assert.equal(
@@ -641,12 +635,12 @@ test("photo-only posts retain image order after reload and can remove individual
     "/api/v1/media",
     photoUpload(),
   );
-  await engine.request("PATCH", savedPath, {
+  await patchRecord(engine, "p1", {
     memo: "나만의 메모",
     visitStatus: "visited",
     visibility: "private",
   });
-  const post = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const post = await patchRecord(engine, "p1", {
     representativeRecord: {
       rating: null,
       review: null,
@@ -663,7 +657,7 @@ test("photo-only posts retain image order after reload and can remove individual
     ),
   );
   const reloaded = new MockEngine(storage);
-  const edited = await reloaded.request<PlaceRecord>("PATCH", savedPath, {
+  const edited = await patchRecord(reloaded, "p1", {
     representativeRecord: { review: "사진에 남긴 한 줄", photoIds: [first.id] },
   });
   assert.deepEqual(
@@ -673,7 +667,7 @@ test("photo-only posts retain image order after reload and can remove individual
   assert.equal(edited.memo, "나만의 메모");
   assert.equal(edited.visitStatus, "visited");
   assert.equal(edited.visibility, "private");
-  const cleared = await reloaded.request<PlaceRecord>("PATCH", savedPath, {
+  const cleared = await patchRecord(reloaded, "p1", {
     representativeRecord: { photoIds: [] },
   });
   assert.deepEqual(cleared.representativeRecord?.photos, []);
@@ -688,13 +682,13 @@ test("photo attachments reject unknown, duplicate and another account's media", 
     photoUpload(),
   );
   await assert.rejects(
-    engine.request("PATCH", savedPath, {
+    patchRecord(engine, "p1", {
       representativeRecord: { photoIds: [uploaded.id, uploaded.id] },
     }),
     { code: "VALIDATION_FAILED" },
   );
   await assert.rejects(
-    engine.request("PATCH", savedPath, {
+    patchRecord(engine, "p1", {
       representativeRecord: { photoIds: ["missing"] },
     }),
     { code: "MEDIA_NOT_AVAILABLE" },
@@ -710,7 +704,7 @@ test("photo attachments reject unknown, duplicate and another account's media", 
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const other = new MockEngine(storage);
   await assert.rejects(
-    other.request("PATCH", savedPath, {
+    patchRecord(other, "p1", {
       representativeRecord: { photoIds: [uploaded.id] },
     }),
     { code: "MEDIA_NOT_AVAILABLE" },
@@ -752,7 +746,7 @@ test("a storage failure leaves the original post intact for retry", async () => 
   const before = engine.placeDetail("p3");
   rejectWrites = true;
   await assert.rejects(
-    engine.request("PATCH", "/api/v1/me/place-records/p3", {
+    patchRecord(engine, "p3", {
       representativeRecord: { review: "저장에 실패할 글" },
     }),
     { code: "STORAGE_UNAVAILABLE" },
@@ -768,9 +762,7 @@ test("review text updates preserve previously attached photos", async () => {
   snapshot.accounts.demo.records.p3.representativeRecord.photos = photos;
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const engine = new MockEngine(storage);
-  const updated = await engine.request<PlaceRecord>(
-    "PATCH",
-    "/api/v1/me/place-records/p3",
+  const updated = await patchRecord(engine, "p3",
     { representativeRecord: { rating: 5, review: "다시 들러도 좋았어요." } },
   );
   assert.deepEqual(updated.representativeRecord?.photos, photos);
@@ -778,20 +770,20 @@ test("review text updates preserve previously attached photos", async () => {
 
 test("writing and editing a review leaves place shortcuts unchanged", async () => {
   const { engine } = setup();
-  await engine.request("PATCH", savedPath, {
+  await patchRecord(engine, "p1", {
     saved: true,
     memo: "오후 창가",
     visitStatus: "wantToGo",
     savedPlaceIconCode: "coffee",
     visibility: "private",
   });
-  await engine.request("PATCH", savedPath, {
+  await patchRecord(engine, "p1", {
     representativeRecord: {
       rating: 4.5,
       review: "커피가 좋았어요.\n창가에서 읽는 책도.",
     },
   });
-  const edited = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const edited = await patchRecord(engine, "p1", {
     representativeRecord: {
       rating: null,
       review: "글만 남기는 리뷰로 수정했어요.",
@@ -811,20 +803,17 @@ test("writing and editing a review leaves place shortcuts unchanged", async () =
 
 test("saving twice stays unique across logout, re-login and a new browser engine", async () => {
   const { engine, storage } = setup();
-  await engine.request("PATCH", savedPath, { saved: true });
-  await engine.request("PATCH", savedPath, { saved: true });
+  await patchRecord(engine, "p1", { saved: true });
+  await patchRecord(engine, "p1", { saved: true });
   await engine.request("DELETE", "/api/v1/auth/session");
   await assert.rejects(
-    engine.request("GET", "/api/v1/me/place-records?view=saved"),
+    myRecords(engine, "saved"),
     { code: "AUTHENTICATION_REQUIRED", status: 401 },
   );
   const reloaded = new MockEngine(storage);
   await reloaded.request("POST", "/api/v1/auth/kakao/start");
   reloaded.simulateOAuthRedirect();
-  const page = await reloaded.request<Schema["MyPlaceRecordPage"]>(
-    "GET",
-    "/api/v1/me/place-records?view=saved",
-  );
+  const page = await myRecords(reloaded, "saved");
   assert.equal(page.items.filter((e) => e.place.id === "p1").length, 1);
   const detail = reloaded.placeDetail("p1");
   assert.equal(detail.myRecord?.saved, true);
@@ -833,28 +822,22 @@ test("saving twice stays unique across logout, re-login and a new browser engine
 
 test("unsaving clears the custom icon and preserves memo, visit state and representative record", async () => {
   const { engine } = setup();
-  await engine.request("PATCH", savedPath, {
+  await patchRecord(engine, "p1", {
     saved: true,
     memo: "창가 자리",
     visitStatus: "visited",
     savedPlaceIconCode: "heart",
     representativeRecord: { rating: 4.5, review: "좋은 공간" },
   });
-  const record = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const record = await patchRecord(engine, "p1", {
     saved: false,
   });
   assert.equal(record.savedPlaceIconCode, null);
   assert.equal(record.memo, "창가 자리");
   assert.equal(record.visitStatus, "visited");
   assert.equal(record.representativeRecord?.rating, 4.5);
-  const saved = await engine.request<Schema["MyPlaceRecordPage"]>(
-    "GET",
-    "/api/v1/me/place-records?view=saved",
-  );
-  const recorded = await engine.request<Schema["MyPlaceRecordPage"]>(
-    "GET",
-    "/api/v1/me/place-records?view=recorded",
-  );
+  const saved = await myRecords(engine, "saved");
+  const recorded = await myRecords(engine, "recorded");
   assert.equal(
     saved.items.some((e) => e.place.id === "p1"),
     false,
@@ -864,34 +847,60 @@ test("unsaving clears the custom icon and preserves memo, visit state and repres
     true,
   );
   await assert.rejects(
-    engine.request("PATCH", savedPath, { savedPlaceIconCode: "star" }),
+    patchRecord(engine, "p1", { savedPlaceIconCode: "star" }),
     { code: "SAVED_PLACE_REQUIRED" },
   );
 });
 
 test("partial record updates preserve omitted fields and normalize an empty representative record to null", async () => {
   const { engine } = setup();
-  await engine.request("PATCH", savedPath, {
+  await patchRecord(engine, "p1", {
     memo: "keep",
     representativeRecord: { rating: 5, review: "review" },
   });
-  const first = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const first = await patchRecord(engine, "p1", {
     representativeRecord: { rating: null },
   });
   assert.equal(first.representativeRecord?.review, "review");
   assert.equal(first.memo, "keep");
   assert.equal(first.saved, false);
-  const second = await engine.request<PlaceRecord>("PATCH", savedPath, {
+  const second = await patchRecord(engine, "p1", {
     representativeRecord: { review: null, photoIds: [] },
   });
   assert.equal(second.representativeRecord, null);
   assert.equal(second.memo, "keep");
   await assert.rejects(
-    engine.request("PATCH", savedPath, {
+    patchRecord(engine, "p1", {
       representativeRecord: { rating: 4.2 },
     }),
-    { code: "VALIDATION_FAILED" },
+    { code: "RATING_INVALID" },
   );
+});
+
+test("representative reviews follow the policy: content required, emptied means deleted, ids and restrictions kept", async () => {
+  const { engine } = setup();
+  // A new review needs a rating, text or photo; whitespace-only text is none.
+  await assert.rejects(patchRecord(engine, "p4", { representativeRecord: { review: "   " } }), { code: "REVIEW_EMPTY" });
+  const written = await patchRecord(engine, "p4", { visitStatus: "visited", representativeRecord: { review: " 다시 가고 싶어요 " } });
+  const review = written.representativeRecord!;
+  assert.equal(review.review, "다시 가고 싶어요", "trimmed and normalized");
+  // Editing keeps the review id and its first-written time.
+  const edited = (await patchRecord(engine, "p4", { representativeRecord: { rating: 4 } })).representativeRecord!;
+  assert.equal(edited.id, review.id);
+  assert.equal(edited.writtenAt, review.writtenAt);
+  // Saving or a memo does not touch the review's feed time.
+  const saved = (await patchRecord(engine, "p4", { saved: true, memo: "창가 자리" })).representativeRecord!;
+  assert.equal(saved.updatedAt, edited.updatedAt);
+  // Emptying deletes it; the rest of the record stays. Writing again is a new review.
+  const emptied = await patchRecord(engine, "p4", { representativeRecord: { rating: null, review: "", photoIds: [] } });
+  assert.equal(emptied.representativeRecord, null);
+  assert.deepEqual([emptied.saved, emptied.memo, emptied.visitStatus], [true, "창가 자리", "visited"]);
+  const again = (await patchRecord(engine, "p4", { representativeRecord: { rating: 5 } })).representativeRecord!;
+  assert.notEqual(again.id, review.id);
+  // Lengths are code points after NFC: 2,000 emoji fit, the memo stops at 500.
+  await patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2000) } });
+  await assert.rejects(patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2001) } }), { code: "REVIEW_TOO_LONG" });
+  await assert.rejects(patchRecord(engine, "p4", { memo: "가".repeat(501) }), { code: "MEMO_TOO_LONG" });
 });
 
 test("signup enforces verification and current consent versions, creates an isolated account and supports re-login", async () => {
@@ -944,21 +953,15 @@ test("signup enforces verification and current consent versions, creates an isol
   );
   const session = await engine.request<Session>("POST", "/api/v1/signup", body);
   assert.equal(session.state, "authenticated");
-  const empty = await engine.request<Schema["MyPlaceRecordPage"]>(
-    "GET",
-    "/api/v1/me/place-records?view=saved",
-  );
+  const empty = await myRecords(engine, "saved");
   assert.deepEqual(empty.items, []);
-  await engine.request("PATCH", savedPath, { saved: true });
+  await patchRecord(engine, "p1", { saved: true });
   await engine.request("DELETE", "/api/v1/auth/session");
   const reloaded = new MockEngine(storage);
   reloaded.simulateOAuthRedirect();
   assert.equal(
     (
-      await reloaded.request<Schema["MyPlaceRecordPage"]>(
-        "GET",
-        "/api/v1/me/place-records?view=saved",
-      )
+      await myRecords(reloaded, "saved")
     ).items.length,
     1,
   );
@@ -966,7 +969,7 @@ test("signup enforces verification and current consent versions, creates an isol
 
 test("name search returns matching locations, empty search results and consistent saved flags", async () => {
   const { engine } = setup();
-  await engine.request("PATCH", savedPath, { saved: true });
+  await patchRecord(engine, "p1", { saved: true });
   const page = engine.searchPlaces("오후");
   assert.equal(page.length, 1);
   assert.equal(page[0].savedByMe, true);
@@ -1001,7 +1004,7 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
     (await expired.request<Session>("GET", "/api/v1/auth/session")).state,
     "anonymous",
   );
-  await assert.rejects(expired.request("PATCH", savedPath, { saved: true }), {
+  await assert.rejects(patchRecord(expired, "p1", { saved: true }), {
     status: 401,
   });
   storage.setItem(STORAGE_KEY, "invalid json");

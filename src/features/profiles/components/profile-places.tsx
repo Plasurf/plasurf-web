@@ -1,9 +1,9 @@
 "use client";
 
+import type { MyPlaceEntry } from "@/lib/data/types";
 import { useState } from "react";
 import Link from "next/link";
 import { LayoutGrid, Map, Search } from "lucide-react";
-import type { Schema } from "@/lib/api/types";
 import { EmptyState, Loading } from "@/shared/ui/components";
 import { MapCanvas } from "@/features/places/components/map-canvas";
 import { ProfilePlaceCard } from "./profile-place-card";
@@ -18,7 +18,7 @@ export function ProfilePlaces({
   query,
   onQueryChange,
 }: {
-  entries: Schema["MyPlaceRecordEntry"][];
+  entries: MyPlaceEntry[];
   busy: boolean;
   error: string;
   filter: ProfileFilter;

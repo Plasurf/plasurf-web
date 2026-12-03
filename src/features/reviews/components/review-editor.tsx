@@ -1,4 +1,6 @@
 "use client";
+import { MAX_REVIEW_TEXT } from "@/lib/data/records";
+import { textLength } from "@/lib/data/text";
 import { emptyPlaceRecord } from "@/lib/data/place-record";
 import layoutStyles from "./review-composer.module.css";
 
@@ -42,7 +44,12 @@ export function ReviewEditor({ id }: { id: string }) {
   // The editor is members only; a guest never gets here without a record.
   const record = detail.myRecord ?? emptyPlaceRecord(detail.place.id);
   const existing = record.representativeRecord;
-  const hasContent = rating !== null || !!review.trim() || !!photos.length;
+  // Counted like the server: trimmed, NFC, code points (공통 입력 기준).
+  const reviewLength = textLength(review);
+  const tooLong = reviewLength > MAX_REVIEW_TEXT;
+  const hasContent = rating !== null || reviewLength > 0 || !!photos.length;
+  // Emptying an existing review deletes it (policy: 대표 리뷰).
+  const deleting = !hasContent && !!existing;
   const visibility = record.visibility ?? "public";
   const VisibilityIcon =
     visibility === "private"
@@ -76,11 +83,13 @@ export function ReviewEditor({ id }: { id: string }) {
           type="submit"
           form="post-form"
           className="post-publish"
-          disabled={busy || uploading || !hasContent}
+          disabled={busy || uploading || tooLong || (!hasContent && !existing)}
         >
           {busy
             ? "저장 중…"
-            : existing
+            : deleting
+              ? "리뷰 삭제"
+              : existing
               ? "완료"
               : visibility === "private"
                 ? "저장하기"
@@ -154,7 +163,7 @@ export function ReviewEditor({ id }: { id: string }) {
             className="post-caption"
             value={review}
             disabled={busy}
-            maxLength={2000}
+            aria-invalid={tooLong || undefined}
             onChange={(e) => update({ review: e.target.value })}
             placeholder="이곳에서의 이야기를 남겨보세요…"
             aria-describedby="post-caption-count"
@@ -176,8 +185,8 @@ export function ReviewEditor({ id }: { id: string }) {
                     : "사진 추가"}
               </span>
             </button>
-            <span id="post-caption-count">
-              {review.length.toLocaleString()} / 2,000
+            <span id="post-caption-count" className={tooLong ? "field-error" : undefined}>
+              {reviewLength.toLocaleString()} / {MAX_REVIEW_TEXT.toLocaleString()}
             </span>
           </div>
           <div className="post-location">

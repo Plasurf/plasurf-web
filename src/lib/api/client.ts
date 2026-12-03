@@ -54,26 +54,6 @@ export const api = {
     }),
   completeSignup: (body: Schema["SignupCompletion"]) =>
     request<Session>("POST", "/signup", body),
-  followingRecords: (id: string, options: PageOptions = {}) =>
-    request<Schema["RepresentativeRecordPage"]>(
-      "GET",
-      `/places/${encodeURIComponent(id)}/following-records?${pageQuery(options)}`, undefined, options.signal,
-    ),
-  records: (
-    view: "saved" | "recorded",
-    visitStatus?: "wantToGo" | "visited" | "unset",
-    options: PageOptions = {},
-  ) =>
-    request<Schema["MyPlaceRecordPage"]>(
-      "GET",
-      `/me/place-records?view=${view}${visitStatus ? `&visitStatus=${visitStatus}` : ""}&${pageQuery(options)}`, undefined, options.signal,
-    ),
-  patchRecord: (id: string, patch: RecordPatch) =>
-    request<PlaceRecord>(
-      "PATCH",
-      `/me/place-records/${encodeURIComponent(id)}`,
-      patch,
-    ),
   profile: () => request<Profile>("GET", "/me/profile"),
   searchProfiles: (query: string, options: PageOptions = {}) => {
     const params = new URLSearchParams(pageQuery(options));

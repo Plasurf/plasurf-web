@@ -58,9 +58,6 @@ export type ReportReceipt = {
 
 // ---- Places (product policy: 장소와 회원 기록, 장소와 프로필 검색) ----
 
-// The current profile's record for a place moves with the records area;
-// until then it keeps the old shape.
-import type { PlaceRecord } from "../api/types";
 
 export type Position = { latitude: number; longitude: number };
 
@@ -127,3 +124,72 @@ export type MapHighlight =
 
 /** A profile suggested to follow, with an optional reason line. */
 export type ProfileSuggestion = { profile: ProfileRef & { bio: string | null; followerCount: number; followingCount: number }; reason?: string };
+
+// ---- My place records (product policy: 내 장소 기록의 구성, 대표 리뷰) ----
+
+export type MediaRef = { id: string; url: string };
+
+export type VisitStatus = "wantToGo" | "visited";
+
+/** Shared by a place's saved fact and representative review. */
+export type RecordVisibility = "public" | "closeFriends" | "private";
+
+/** My representative review of a place: one per profile and place. */
+export type OwnReview = {
+  /** Kept across edits; a review written again after deletion gets a new id. */
+  id: string;
+  /** 1–5 in 0.5 steps. */
+  rating: number | null;
+  /** Up to 2,000 code points; whitespace-only text counts as none. */
+  review: string | null;
+  /** Up to 10. */
+  photos: MediaRef[];
+  /** Last content change: orders the feed. */
+  updatedAt: string;
+  /** First written: NEW counts from here, edits do not renew it. */
+  writtenAt?: string;
+  /** Under a visibility restriction; editing does not lift it. */
+  restricted: boolean;
+};
+
+/**
+ * The current profile's record for one place. Each part is independent:
+ * a place can have a memo, visit status or review without being saved.
+ */
+export type PlaceRecord = {
+  placeId: string;
+  saved: boolean;
+  /** Only while saved. */
+  savedPlaceIconCode: string | null;
+  /** Up to 500 code points, shown only to me. */
+  memo: string | null;
+  visitStatus: VisitStatus | null;
+  visibility: RecordVisibility | null;
+  representativeRecord: OwnReview | null;
+};
+
+export type ReviewPatch = { rating?: number | null; review?: string | null; photoIds?: string[] };
+
+/** Only the given fields change; `null` clears an optional one. */
+export type RecordPatch = {
+  saved?: boolean;
+  savedPlaceIconCode?: string | null;
+  memo?: string | null;
+  visitStatus?: VisitStatus | null;
+  visibility?: RecordVisibility;
+  /** null deletes the review; empty fields on an existing review delete it too. */
+  representativeRecord?: ReviewPatch | null;
+};
+
+export type MyPlaceEntry = { place: Place; record: PlaceRecord };
+
+/** A representative review as others see it. */
+export type Review = {
+  id: string;
+  placeId: string;
+  author: ProfileRef;
+  rating: number | null;
+  review: string | null;
+  photos: MediaRef[];
+  updatedAt: string;
+};

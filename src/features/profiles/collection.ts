@@ -1,6 +1,6 @@
-import type { Schema } from "@/lib/api/types";
+import type { MyPlaceEntry } from "@/lib/data/types";
 
-type Entry = Schema["MyPlaceRecordEntry"];
+type Entry = MyPlaceEntry;
 
 export const profileFilters = [
   { key: "all", name: "전체" },

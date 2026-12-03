@@ -6,6 +6,7 @@ import { keys } from "../../shared/query/keys";
 import { useAccountId, usePublicDataReady } from "../auth/queries";
 import { readAllPages } from "@/lib/api/pagination";
 import { places } from "@/lib/data/places";
+import { records } from "@/lib/data/records";
 import { updateRecordCache } from "./cache";
 import { MAP_PAGE_LIMIT, snapArea, type MapArea } from "./map-area";
 
@@ -62,7 +63,7 @@ export const recordOptions = (
 ) =>
   queryOptions({
     queryKey: keys.records(accountId, view),
-    queryFn: ({ signal }) => readAllPages((options) => api.records(view, undefined, options), signal),
+    queryFn: () => records.mine(view),
     enabled: !!accountId,
   });
 export function usePlace(id: string) {
@@ -76,7 +77,7 @@ export function useFollowingRecords(id: string) {
   const accountId = useAccountId();
   return useQuery({
     queryKey: [...keys.account(accountId), "following-records", id],
-    queryFn: ({ signal }) => readAllPages((options) => api.followingRecords(id, options), signal),
+    queryFn: async () => ({ items: await records.friendsReviews(id), nextCursor: null }),
     enabled: !!accountId && !!id,
   });
 }
@@ -109,7 +110,7 @@ export function usePatchRecord() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: RecordPatch }) =>
-      api.patchRecord(id, patch),
+      records.update(id, patch),
     onSuccess: (record, { id }) =>
       updateRecordCache(client, accountId, id, record),
   });

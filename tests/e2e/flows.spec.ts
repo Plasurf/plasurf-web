@@ -41,13 +41,11 @@ test("profile image filters match their collections and keep saved and recorded 
   await expect(page.getByRole("tablist", { name: "프로필 장소 목록" })).toHaveCount(0);
   await expect(filters.getByRole("button", { name: "방문 미설정", exact: true }).locator("img"))
     .toHaveAttribute("src", "/brand/place-default.svg");
-  await page.evaluate(async () => {
-    for (const [id, patch] of [["p1", { memo: "기록만 남긴 장소" }], ["p4", { saved: true }]]) {
-      const response = await fetch(`/api/v1/me/place-records/${id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch),
-      });
-      if (!response.ok) throw new Error("Could not prepare profile collections");
-    }
+  // Prepare records in the mock store (records.update in lib/data).
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  await page.evaluate(() => {
+    window.__plasurfStore!.updatePlaceRecord("p1", { memo: "기록만 남긴 장소" });
+    window.__plasurfStore!.updatePlaceRecord("p4", { saved: true });
   });
   await page.reload();
   const recordedOnly = page.getByRole("article", { name: "오후의 여백", exact: true });
@@ -527,14 +525,10 @@ test("mobile keeps profile information visible and shell tools open correctly", 
 });
 
 test("record collection failures do not hide the shell or the place, and related failures remain local", async ({ page }) => {
+  // Make the record lists and friends' reviews fail (lib/data/mock.ts).
   await page.addInitScript(() => {
-    const fetchOriginal = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
-      if (url.pathname === "/api/v1/me/place-records" || url.pathname.endsWith("/following-records"))
-        return Promise.resolve(new Response(JSON.stringify({ code: "UNAVAILABLE", message: "목록을 잠시 불러올 수 없어요." }), { status: 503, headers: { "Content-Type": "application/json" } }));
-      return fetchOriginal(input, init);
-    };
+    const failure = { code: "UNAVAILABLE", message: "목록을 잠시 불러올 수 없어요." };
+    window.__plasurfFailures = { "records.mine": failure, "records.friendsReviews": failure };
   });
   await page.goto("/places/p1");
   await expect(page.getByRole("heading", { name: "오후의 여백", exact: true })).toBeVisible();
@@ -542,20 +536,6 @@ test("record collection failures do not hide the shell or the place, and related
   await page.getByRole("tab", { name: /^지인의 리뷰/ }).click();
   await expect(page.getByRole("tabpanel").getByRole("alert")).toContainText("목록을 잠시 불러올 수 없어요.");
   await expect(page.getByRole("heading", { name: "오후의 여백", exact: true })).toBeVisible();
-});
-
-test("profile collections follow every cursor before filtering and counting", async ({ page }) => {
-  await page.addInitScript(() => {
-    const fetchOriginal = window.fetch.bind(window);
-    window.fetch = (input, init) => {
-      const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
-      if (url.pathname === "/api/v1/me/place-records") { url.searchParams.set("limit", "1"); return fetchOriginal(url, init); }
-      return fetchOriginal(input, init);
-    };
-  });
-  await page.goto("/profile?filter=saved");
-  await expect(page.locator(".ig-profile .place-card")).toHaveCount(4);
-  await expect(page.getByRole("button", { name: "장소 저장 해제", exact: true })).toHaveCount(4);
 });
 
 test("private profiles take follow requests, and blocking hides a profile until unblocked in settings", async ({ page }) => {

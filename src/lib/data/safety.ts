@@ -1,4 +1,4 @@
-import { runMock } from "./mock";
+import { mockClient } from "./mock";
 import type { ReportReason, ReportReceipt, ReportSnapshot, ReportTarget } from "./types";
 
 /** Report notes: at most this many code points (see text.ts). */
@@ -18,7 +18,7 @@ export type SafetyClient = {
   report(input: { target: ReportTarget; version: string; reason: ReportReason; note?: string }): Promise<ReportReceipt>;
 };
 
-export const safety: SafetyClient = {
-  snapshot: (target) => runMock((store) => store.reportSnapshot(target)),
-  report: (input) => runMock((store) => store.report(input)),
-};
+export const safety = mockClient<SafetyClient>("safety", {
+  snapshot: (store, target) => store.reportSnapshot(target),
+  report: (store, input) => store.report(input),
+});

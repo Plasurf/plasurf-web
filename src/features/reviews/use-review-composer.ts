@@ -1,4 +1,6 @@
 "use client";
+import { MAX_REVIEW_TEXT } from "@/lib/data/records";
+import { textLength } from "@/lib/data/text";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMyProfile } from "@/features/profiles/queries";
@@ -71,12 +73,10 @@ export function useReviewComposer(id: string) {
 
   async function submit() {
     const next = contentRef.current;
-    if (
-      !detail ||
-      busy ||
-      uploadLock.current ||
-      (next.rating === null && !next.review.trim() && !next.photos.length)
-    )
+    const empty = next.rating === null && !textLength(next.review) && !next.photos.length;
+    const existing = detail?.myRecord?.representativeRecord;
+    // A new review needs content; emptying an existing one deletes it.
+    if (!detail || busy || uploadLock.current || (empty && !existing) || textLength(next.review) > MAX_REVIEW_TEXT)
       return;
     setBusy(true);
     setError("");
@@ -93,7 +93,7 @@ export function useReviewComposer(id: string) {
           clearReviewDraft(window.localStorage, profile.id, id);
         } catch { }
       }
-      notify("장소 이야기를 남겼어요.");
+      notify(empty ? "리뷰를 삭제했어요. 저장·메모·방문 상태는 그대로예요." : "장소 이야기를 남겼어요.");
       router.push(`/places/${id}?tab=my`);
     } catch (e) {
       setError((e as Error).message);
