@@ -1712,6 +1712,17 @@ body:has(.review-fullscreen) .toast {
   font-weight: 600;
   margin-left: auto;
 }
+.reading-review-author .reading-review-report {
+  width: 30px;
+  height: 30px;
+  color: #9a9a9a;
+}
+.reading-review-author .review-score + .reading-review-report {
+  margin-left: 0;
+}
+.reading-review-author > .reading-review-report:nth-child(3) {
+  margin-left: auto;
+}
 .review-score > svg {
   color: #bbbbbb;
 }

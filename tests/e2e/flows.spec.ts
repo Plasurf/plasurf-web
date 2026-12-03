@@ -629,3 +629,13 @@ test("notifications stay unread until one is opened, and the bell counts them", 
   await page.reload();
   await expect(bell).toHaveAccessibleName(/읽지 않은 알림 1개/);
 });
+
+test("friends' reviews on a place can be reported", async ({ page }) => {
+  await page.goto("/places/p1");
+  await page.getByRole("tab", { name: /지인의 리뷰/ }).click();
+  await page.getByRole("button", { name: /님의 리뷰 신고$/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: /신고/ });
+  await expect(dialog.getByText(/오후의 여백 리뷰/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});

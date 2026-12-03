@@ -13,7 +13,9 @@ import { useUIStore } from "@/shared/ui/provider";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { nearbyMapHref } from "@/features/home/map-places";
-import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Copy, Flag, MapPin, PenLine, Star } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Copy, Flag, MapPin, PenLine, ShieldAlert, Star } from "lucide-react";
+import type { FeedReview } from "@/lib/data/types";
+import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import { usePlace, useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 
 import { visibilityOptions, visitOptions } from "../options";
@@ -49,6 +51,7 @@ function MemberPlaceDetail({
   const error = detailQuery.error?.message ?? "";
   const following = followingQuery.data?.items ?? [];
   const savers = saversQuery.data?.items ?? [];
+  const [reportingReview, setReportingReview] = useState<FeedReview | null>(null);
   const [tab, setTab] = useState<"info" | "following" | "posts">(
     initialTab === "posts" ? "posts" : initialTab === "following" ? "following" : "info",
   );
@@ -359,6 +362,15 @@ function MemberPlaceDetail({
                           {r.rating.toFixed(1)}
                         </span>
                       )}
+                      <button
+                        type="button"
+                        className="icon-button reading-review-report"
+                        aria-label={`@${r.author.username}님의 리뷰 신고`}
+                        title="리뷰 신고"
+                        onClick={() => setReportingReview(r)}
+                      >
+                        <ShieldAlert size={15} />
+                      </button>
                     </div>
                     {r.review && <p>{r.review}</p>}
                     {r.photos.length > 0 && (
@@ -382,6 +394,13 @@ function MemberPlaceDetail({
         </div>
       </div>
 
+      {reportingReview && (
+        <ReportDialog
+          target={{ kind: "review", reviewId: reportingReview.id }}
+          subject={`@${reportingReview.author.username}님의 ${place.name} 리뷰`}
+          onClose={() => setReportingReview(null)}
+        />
+      )}
       <PlaceRecordDialogs id={id} record={record} place={place} profile={profile ?? null} editing={editing} />
     </div>
   );

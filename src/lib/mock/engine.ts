@@ -1099,7 +1099,9 @@ export class MockEngine {
       // Posts cannot be edited yet: one version.
       return { authorId: post.profileId, version: "1" };
     }
-    const review = [...sampleReviews, ...this.followingReviews(account)]
+    // Review ids are "author:review": any review the reporter can see now.
+    const authorId = target.reviewId.split(":")[0];
+    const review = [...sampleReviews, ...this.followingReviews(account), ...this.profileReviews(account, authorId)]
       .find(({ record }) => record.id === target.reviewId);
     if (!review || this.blocked(account, review.record.author.id)) throw missing();
     const { rating, review: text, photos } = review.record;

@@ -17,6 +17,7 @@ import { PlaceImage } from "@/shared/ui/place-image";
 import { ProfilePlaceCard } from "./profile-place-card";
 import { MapCanvas } from "@/features/places/components/map-canvas";
 import { ReviewViewer } from "@/features/reviews/components/review-viewer";
+import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import { ProfilePhoto } from "./profile-photo";
 import { ProfileName } from "./profile-name";
 import { ProfileBio } from "./profile-bio";
@@ -250,6 +251,7 @@ function PublicPlaceRecord({
   onClose: () => void;
 }) {
   const recordQuery = useProfileRecord(profile.id, place.id);
+  const [reporting, setReporting] = useState(false);
   const record = recordQuery.data;
   const busy = recordQuery.isPending;
   const error =
@@ -257,13 +259,20 @@ function PublicPlaceRecord({
       ? ""
       : (recordQuery.error?.message ?? "");
   if (!busy && record)
-    return (
+    return reporting ? (
+      <ReportDialog
+        target={{ kind: "review", reviewId: record.id }}
+        subject={`@${profile.username}님의 ${place.name} 리뷰`}
+        onClose={() => setReporting(false)}
+      />
+    ) : (
       <ReviewViewer
         review={record}
         profile={profile}
         placeName={place.name}
         placeHref={`/places/${place.id}`}
         onClose={onClose}
+        onReport={() => setReporting(true)}
       />
     );
   return (

@@ -147,3 +147,12 @@ test("opening one notification reads it; listing them does not", async () => {
   assert.equal((await notifications(store)).unreadCount, after.unreadCount, "opening twice counts once");
   fails(() => store.openNotification("missing"), "NOTIFICATION_NOT_FOUND");
 });
+
+test("a review seen on a public profile I don't follow can be reported", async () => {
+  const store = setup();
+  const [saved] = store.profileSavedPlaces("suggested-hana");
+  const review = store.profileReview("suggested-hana", saved.id);
+  const target = { kind: "review" as const, reviewId: review.id };
+  const receipt = store.report({ target, version: store.reportSnapshot(target).version, reason: "spam" });
+  assert.equal(receipt.alreadyReported, false);
+});

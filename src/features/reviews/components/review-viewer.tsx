@@ -4,7 +4,7 @@ import layoutStyles from "./../../places/components/place-detail.module.css";
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, MapPin, PenLine, Star, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, MapPin, PenLine, ShieldAlert, Star, Trash2 } from "lucide-react";
 import type { OwnReview, Review } from "@/lib/data/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { RestrictionNote } from "@/shared/ui/restriction";
@@ -17,6 +17,7 @@ export function ReviewViewer({
   editHref,
   onClose,
   onDelete,
+  onReport,
   title,
   children,
 }: {
@@ -27,6 +28,8 @@ export function ReviewViewer({
   editHref?: string;
   onClose: () => void;
   onDelete?: () => void;
+  /** Someone else's review: offer to report it. */
+  onReport?: () => void;
   title?: string;
   children?: ReactNode;
 }) {
@@ -113,6 +116,14 @@ export function ReviewViewer({
           )}
           {editHref && "restricted" in review && review.restricted && <RestrictionNote target="review" />}
           {children}
+          {onReport && (
+            <footer className="review-viewer-actions">
+              <button type="button" onClick={onReport}>
+                <ShieldAlert size={16} />
+                리뷰 신고
+              </button>
+            </footer>
+          )}
           {editHref && onDelete && (
             <footer className="review-viewer-actions">
               <Link href={editHref} onClick={onClose}>
