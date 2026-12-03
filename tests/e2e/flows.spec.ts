@@ -591,3 +591,21 @@ test("guests browse explore and a place's public page, and login brings them bac
   await expect(page).toHaveURL(/\/places\/p1$/);
   await expect(page.getByRole("tab", { name: /지인의 리뷰/ })).toBeVisible();
 });
+
+test("authors see their own restricted review and profile with the restriction status", async ({ page }) => {
+  await page.goto("/places/p1");
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  await page.evaluate(() => {
+    const store = window.__plasurfStore!;
+    store.updatePlaceRecord("p1", { representativeRecord: { rating: 4, review: "제한될 리뷰" } });
+    store.setRestriction({ kind: "review", placeId: "p1" }, true);
+    store.setRestriction({ kind: "profile" }, true);
+  });
+  await page.reload();
+  const summary = page.getByRole("button", { name: "내 리뷰 전체 보기" });
+  await expect(summary.getByText("노출 제한", { exact: true })).toBeVisible();
+  await summary.click();
+  await expect(page.getByRole("dialog").getByText(/이 리뷰는 다른 회원에게 보이지 않아요/)).toBeVisible();
+  await page.goto("/profile");
+  await expect(page.getByText(/내 프로필이 다른 회원에게 보이지 않아요/)).toBeVisible();
+});

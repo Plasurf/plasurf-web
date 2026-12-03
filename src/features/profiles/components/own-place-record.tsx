@@ -8,6 +8,7 @@ import { useMyPlaceRecord } from "@/features/places/hooks";
 import type { PlaceRecord, Schema } from "@/lib/api/types";
 import { Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
+import { RestrictedBadge } from "@/shared/ui/restriction";
 import styles from "./own-place-record.module.css";
 
 export function OwnPlaceRecord({
@@ -39,6 +40,7 @@ export function OwnPlaceRecord({
           <div className={styles.reviewHeading}>
             <h3>내 리뷰</h3>
             <div className={styles.reviewMeta}>
+              {review.restricted && <RestrictedBadge />}
               {review.rating !== null && (
                 <span className={styles.rating} aria-label={`별점 ${review.rating}점`}>
                   <Star size={13} fill="currentColor" aria-hidden="true" />

@@ -2,7 +2,7 @@
 import styles from "./primitives.module.css";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, Coffee, Compass, Flag, Heart, MapPin, Palette, Star, Trees, Utensils, X } from "lucide-react";
+import { BookOpen, Coffee, Compass, Flag, Heart, MapPin, Palette, Star, Trees, Utensils, Wine, X } from "lucide-react";
 
 export function TypeIcon({ type, size = 20 }: { type: string; size?: number }) {
   const Icon =
@@ -16,6 +16,8 @@ export function TypeIcon({ type, size = 20 }: { type: string; size?: number }) {
         book: BookOpen,
         culture: Palette,
         palette: Palette,
+        bar: Wine,
+        wine: Wine,
         park: Trees,
         trees: Trees,
         heart: Heart,

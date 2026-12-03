@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, MapPin, PenLine, Star, Trash2 } from "lucide-react";
 import type { Schema } from "@/lib/api/types";
 import { Avatar, Modal } from "@/shared/ui/components";
+import { RestrictionNote } from "@/shared/ui/restriction";
 
 export function ReviewViewer({
   review,
@@ -110,6 +111,7 @@ export function ReviewViewer({
           {review.review && (
             <p className="review-viewer-copy">{review.review}</p>
           )}
+          {editHref && "restricted" in review && review.restricted && <RestrictionNote target="review" />}
           {children}
           {editHref && onDelete && (
             <footer className="review-viewer-actions">

@@ -3,6 +3,7 @@ import type { Place, Schema } from "../api/types";
 export const types: Schema["PlaceType"][] = [
   { code: "cafe", name: "카페", iconCode: "coffee" },
   { code: "restaurant", name: "음식점", iconCode: "utensils" },
+  { code: "bar", name: "술집", iconCode: "wine" },
   { code: "bookstore", name: "서점", iconCode: "book" },
   { code: "culture", name: "문화 공간", iconCode: "palette" },
   { code: "park", name: "공원", iconCode: "trees" },
@@ -95,6 +96,7 @@ const samples = [
   ["p11", "한 그릇 식당", "서울 성동구 연무장7길 15", 37.5426, 127.0462, "restaurant", "table.jpg", 188],
   ["p12", "뚝섬 피크닉 마당", "서울 성동구 뚝섬로 290", 37.5408, 127.0425, "park", null, 152],
   ["p13", "갤러리 소소", "서울 성동구 성수일로8길 30", 37.5469, 127.0538, "culture", null, 37],
+  ["p14", "골목 끝 바", "서울 성동구 성수이로14길 6", 37.5451, 127.0559, "bar", null, 22],
 ] as const;
 
 export const places: Place[] = samples.map(
@@ -127,4 +129,5 @@ export const descriptions: Record<string, string> = {
   p11: "점심마다 줄이 생기는 한 그릇 밥집. 제철 반찬이 매주 바뀌어요.",
   p12: "돗자리를 펴고 쉬기 좋은 강변 잔디밭. 주말 오후에는 작은 플리마켓이 열려요.",
   p13: "젊은 작가의 작은 전시가 2주마다 바뀌는 공간. 창밖으로 성수 골목이 보여요.",
+  p14: "늦은 저녁 조용히 한 잔 하기 좋은 작은 바. 계절 칵테일과 가벼운 안주가 있어요.",
 };

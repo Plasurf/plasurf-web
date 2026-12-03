@@ -15,6 +15,7 @@ import settingsStyles from "./profile-settings.module.css";
 import { ProfileConnections } from "./profile-connections";
 import type { ConnectionDirection } from "@/lib/api/types";
 import { PlaceImage } from "@/shared/ui/place-image";
+import { RestrictionNote } from "@/shared/ui/restriction";
 import { useProfileCollection } from "../queries";
 import { filterProfileEntries, profileFilters, readProfileFilter, type ProfileFilter } from "../collection";
 
@@ -73,6 +74,7 @@ export function ProfileScreen() {
             </span>
           </div>
           <ProfileBio key={bio} text={bio} />
+          {profile.restricted && <RestrictionNote target="profile" />}
           <div className="ig-profile-statline">
             <button onClick={() => showCollection("recorded")}>
               내 기록 <b>{recordedCount}</b>

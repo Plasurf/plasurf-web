@@ -436,6 +436,18 @@ test("choosing a custom icon can save an unsaved place while retaining its exist
   assert.deepEqual(saved.representativeRecord, original.representativeRecord);
 });
 
+test("a new place record starts public, memo-only too, and keeps its visibility", async () => {
+  const { engine } = setup();
+  const memoOnly = await patchRecord(engine, "p13", { memo: "다음 전시 때 다시" });
+  assert.equal(memoOnly.saved, false);
+  assert.equal(memoOnly.visibility, "public");
+  await patchRecord(engine, "p13", { visibility: "closeFriends" });
+  const saved = await patchRecord(engine, "p13", { saved: true });
+  const unsaved = await patchRecord(engine, "p13", { saved: false });
+  assert.equal(saved.visibility, "closeFriends");
+  assert.equal(unsaved.visibility, "closeFriends", "unsaving does not reset it");
+});
+
 function photoUpload() {
   const form = new FormData();
   const bytes = Uint8Array.from(

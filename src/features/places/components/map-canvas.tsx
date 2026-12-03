@@ -246,7 +246,7 @@ export function MapCanvas<T extends MapPlace>({
           <PlaceMarker
             key={place.id} runtime={runtime} place={place}
             selected={isSelected} saved={!!records[place.id]?.saved}
-            iconCode={place.effectiveIconCode ?? records[place.id]?.savedPlaceIconCode ?? place.primaryType.code}
+            iconCode={place.effectiveIconCode ?? place.primaryType.code}
             simple={simple || compact}
             dot={compact && (compactBadges || !badge)}
             badge={badge}

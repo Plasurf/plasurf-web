@@ -177,6 +177,20 @@ export class MockEngine {
       );
     }
   }
+  /**
+   * Stand-in for an operator's restriction (admin console, not a member
+   * action): restrict or lift the current profile or one of its reviews.
+   */
+  setRestriction(target: { kind: "profile" } | { kind: "review"; placeId: string }, restricted: boolean) {
+    const account = this.account();
+    if (target.kind === "profile") account.profile.restricted = restricted;
+    else {
+      const review = account.records[target.placeId]?.representativeRecord;
+      if (!review) throw new DataError("REVIEW_NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
+      review.restricted = restricted;
+    }
+    this.persist();
+  }
   private account() {
     this.expireSession();
     if (this.db.session.state !== "authenticated")
@@ -527,9 +541,10 @@ export class MockEngine {
       throw new DataError("SAVED_PLACE_REQUIRED", "장소를 저장한 후 아이콘을 선택해 주세요.", "invalid");
     if (patch.representativeRecord === null) next.representativeRecord = null;
     else if (patch.representativeRecord) next.representativeRecord = this.nextReview(account, current.representativeRecord, patch.representativeRecord);
-    // An icon belongs to a saved place; a first save or review is public by default.
+    // An icon belongs to a saved place.
     if (!next.saved) next.savedPlaceIconCode = null;
-    if (next.visibility === null && (next.saved || next.representativeRecord)) next.visibility = "public";
+    // Policy: a record starts PUBLIC when first created (memo-only too) and keeps its value.
+    if (next.visibility === null) next.visibility = "public";
     const previous = account.records[placeId];
     account.records[placeId] = next;
     try {

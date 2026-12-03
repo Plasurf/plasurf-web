@@ -1,4 +1,5 @@
 "use client";
+import { RestrictedBadge } from "@/shared/ui/restriction";
 import { BUSINESS_STATUS_LABEL, BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { SaveButton } from "@/features/places/components/save-button";
@@ -239,6 +240,7 @@ function MemberPlaceDetail({
               <span className="place-review-summary-heading">
                 <strong>내 리뷰</strong>
                 <span>{dateLabel(review.updatedAt)}</span>
+                {review.restricted && <RestrictedBadge />}
                 {review.rating !== null && (
                   <span className="place-review-summary-score">
                     <Star size={13} fill="currentColor" />
