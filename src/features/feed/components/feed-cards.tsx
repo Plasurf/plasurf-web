@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Flag, MapPin, MoreHorizontal, Send, Star } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
+import { useMyProfile } from "@/features/profiles/queries";
+import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import type { Post, ReviewFeedEntry, Schema } from "@/lib/api/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
@@ -131,8 +133,10 @@ function PlaceReviewCard({
   const current = useMyPlaceRecord(entry.place.id);
   const patchRecord = useRecordActions();
   const notify = useUIStore((state) => state.notify);
+  const viewer = useMyProfile().data;
   const [menu, setMenu] = useState(false);
   const [share, setShare] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const { place, record } = entry;
   const photo = record.photos[0];
@@ -229,9 +233,27 @@ function PlaceReviewCard({
               장소 정보 보기
             </Link>
             <button onClick={copy}>장소 링크 복사</button>
+            {viewer && viewer.id !== record.author.id && (
+              <button
+                className="ig-action-danger"
+                onClick={() => {
+                  setMenu(false);
+                  setReporting(true);
+                }}
+              >
+                리뷰 신고
+              </button>
+            )}
             <button onClick={() => setMenu(false)}>취소</button>
           </div>
         </Modal>
+      )}
+      {reporting && (
+        <ReportDialog
+          target={{ kind: "representativeRecord", recordId: record.id }}
+          subject={`@${record.author.username}님의 ${place.name} 리뷰`}
+          onClose={() => setReporting(false)}
+        />
       )}
       {share && (
         <Modal title="장소 공유하기" onClose={() => setShare(false)}>

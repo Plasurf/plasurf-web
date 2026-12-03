@@ -25,6 +25,7 @@
   top: calc(100% + 6px);
   left: 0;
   width: 100%;
+  min-width: 176px;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -62,4 +63,9 @@
     min-width: 0;
     min-height: 44px;
   }
+}
+
+/* Shown on the 팔로잉 button for a close friend. */
+.closeFriend {
+  color: var(--accent);
 }

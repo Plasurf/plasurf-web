@@ -187,7 +187,15 @@
 }
 
 .followActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 12px;
+}
+
+.followActions > p {
+  flex-basis: 100%;
 }
 
 @media (min-width: 768px) {
@@ -411,9 +419,13 @@
   }
 
   .followActions {
-    display: grid;
     grid-column: 1 / -1;
     margin-top: 0;
+  }
+
+  /* The follow button takes the row; ⋯ stays beside it. */
+  .followActions > :first-child:not(:last-child) {
+    flex: 1;
   }
 }
 @media (max-width: 767px) {

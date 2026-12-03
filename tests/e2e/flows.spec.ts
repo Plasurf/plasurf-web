@@ -15,8 +15,10 @@ test("profile settings preserve draft edits between tabs and keep logout inside 
   await expect(dialog.getByPlaceholder("나를 부르는 이름")).toHaveValue("설정에서 편집 중");
   await profileTab.focus();
   await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("tab", { name: "친한 친구", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("End");
   await expect(accountTab).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowRight");
   await expect(profileTab).toHaveAttribute("aria-selected", "true");
   await dialog.getByRole("button", { name: "취소", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -554,4 +556,34 @@ test("profile collections follow every cursor before filtering and counting", as
   await page.goto("/profile?filter=saved");
   await expect(page.locator(".ig-profile .place-card")).toHaveCount(4);
   await expect(page.getByRole("button", { name: "장소 저장 해제", exact: true })).toHaveCount(4);
+});
+
+test("private profiles take follow requests, and blocking hides a profile until unblocked in settings", async ({ page }) => {
+  await page.goto("/profiles/suggested-taeo");
+  await expect(page.getByRole("heading", { name: "비공개 프로필이에요" })).toBeVisible();
+  await page.getByRole("button", { name: "taeo.walks 팔로우", exact: true }).click();
+  await page.getByRole("button", { name: "taeo.walks 요청됨", exact: true }).click();
+  await page.getByRole("button", { name: "요청 취소", exact: true }).click();
+  await expect(page.getByRole("button", { name: "taeo.walks 팔로우", exact: true })).toBeVisible();
+
+  await page.goto("/profiles/friend-1");
+  await page.getByRole("button", { name: "jiyoon.zip 팔로잉", exact: true }).click();
+  await page.getByRole("button", { name: "친한 친구로 지정", exact: true }).click();
+  await expect(page.getByLabel("친한 친구", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "@jiyoon.zip 더 보기", exact: true }).click();
+  await page.getByRole("button", { name: "차단하기", exact: true }).click();
+  await page.getByRole("button", { name: "차단", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "차단한 프로필이에요" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /jiyoon\.zip 팔로/ })).toHaveCount(0);
+
+  await page.goto("/profile");
+  await page.getByRole("button", { name: "프로필 설정", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "설정", exact: true });
+  await dialog.getByRole("tab", { name: "차단 관리", exact: true }).click();
+  await dialog.getByRole("button", { name: "차단 해제", exact: true }).click();
+  await page.getByRole("dialog", { name: "차단 해제", exact: true }).getByRole("button", { name: "차단 해제", exact: true }).click();
+  await expect(dialog.getByText("차단한 사람이 없어요.")).toBeVisible();
+  await page.goto("/profiles/friend-1");
+  // Unblocking restores neither the follow nor the close friend designation.
+  await expect(page.getByRole("button", { name: "jiyoon.zip 팔로우", exact: true })).toBeVisible();
 });

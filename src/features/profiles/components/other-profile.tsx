@@ -1,13 +1,14 @@
 "use client";
 import layoutStyles from "./profile-layout.module.css";
 import { useMyProfile } from "@/features/profiles/queries";
-import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bookmark, LayoutGrid, Map, Search } from "lucide-react";
-import { useOtherProfile, useProfileCards, useFollowProfile, useProfileRecord } from "@/features/profiles/queries";
+import { useOtherProfile, useProfileCards, useProfileRecord } from "@/features/profiles/queries";
+import { ProfileSafetyMenu } from "@/features/relationships/components/profile-safety-menu";
+import { useFollowActions } from "@/features/relationships/use-follow-actions";
 import { ApiError, type ConnectionDirection, type Schema } from "@/lib/api/types";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
@@ -22,20 +23,21 @@ import { ProfileFollowButton } from "./profile-follow-button";
 
 export function OtherProfileScreen({ id }: { id: string }) {
   const { data: viewer } = useMyProfile();
-  const notify = useUIStore((state) => state.notify);
   const router = useRouter();
   const targetId = viewer?.id === id ? "" : id;
   const personQuery = useOtherProfile(targetId);
   const cardsQuery = useProfileCards(targetId);
-  const followMutation = useFollowProfile();
   const details = personQuery.data;
+  const followActions = useFollowActions(id, details);
   const places = cardsQuery.data ?? [];
-  const busy = personQuery.isPending || cardsQuery.isPending;
-  const followingBusy = followMutation.isPending;
-  const failure = personQuery.error ?? cardsQuery.error;
+  // A private profile I don't follow (or a block) keeps its places to itself:
+  // that is a state of the page, not a failure.
+  const locked = cardsQuery.error instanceof ApiError && cardsQuery.error.status === 403;
+  const blocked = !!details && details.viewer === null;
+  const busy = personQuery.isPending || (cardsQuery.isPending && !locked);
+  const failure = personQuery.error ?? (locked ? null : cardsQuery.error);
   const error = failure?.message ?? "";
   const missing = failure instanceof ApiError && failure.status === 404;
-  const followError = followMutation.error?.message ?? "";
   const [query, setQuery] = useState("");
   const [map, setMap] = useState(false);
   const [selected, setSelected] = useState<Schema["ProfileSavedPlace"]>();
@@ -43,16 +45,6 @@ export function OtherProfileScreen({ id }: { id: string }) {
   useEffect(() => {
     if (viewer?.id === id) router.replace("/profile");
   }, [viewer?.id, id, router]);
-  async function toggleFollow() {
-    if (!details?.viewer || followingBusy) return;
-    const following = details.viewer.following;
-    try {
-      await followMutation.mutateAsync({ profileId: id, follow: !following });
-      notify(following ? "팔로우를 해제했어요." : "팔로우했어요.");
-    } catch {
-      /* The mutation error is rendered near the action. */
-    }
-  }
   if (busy) return <Loading text="프로필을 불러오는 중…" />;
   if (error || !details)
     return (
@@ -96,7 +88,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
             <ProfileName nickname={person.nickname} username={person.username} />
           </div>
           {person.bio && <ProfileBio key={person.bio} text={person.bio} />}
-          <div className="ig-profile-statline">
+          {!blocked && <div className="ig-profile-statline">
             <span>
               저장한 장소 <b>{places.length}</b>
             </span>
@@ -106,22 +98,28 @@ export function OtherProfileScreen({ id }: { id: string }) {
             <button type="button" aria-label={`팔로잉 ${person.followingCount}명 목록 보기`} aria-haspopup="dialog" onClick={() => setConnections("following")}>
               팔로잉 <b>{person.followingCount.toLocaleString("ko-KR")}</b>
             </button>
+          </div>}
+          <div className={layoutStyles.followActions}>
+            {!blocked && (
+              <ProfileFollowButton username={person.username} {...followActions} />
+            )}
+            <ProfileSafetyMenu profile={person} blocked={blocked} />
+            {followActions.error && (
+              <p className="follow-suggestion-feedback" role="alert">{followActions.error}</p>
+            )}
           </div>
-          {details.viewer && (
-            <div className={layoutStyles.followActions}>
-              <ProfileFollowButton
-                username={person.username}
-                following={details.viewer.following}
-                busy={followingBusy}
-                onToggleFollow={toggleFollow}
-              />
-              {followError && (
-                <p className="follow-suggestion-feedback" role="alert">{followError}</p>
-              )}
-            </div>
-          )}
         </div>
       </header>
+      {blocked || locked ? (
+        <EmptyState
+          title={blocked ? "차단한 프로필이에요" : "비공개 프로필이에요"}
+          description={blocked
+            ? "서로의 기록과 팔로우 목록을 볼 수 없어요. ⋯ 메뉴에서 차단을 해제할 수 있어요."
+            : followActions.requested
+              ? "팔로우 요청을 보냈어요. 승인되면 저장한 장소를 볼 수 있어요."
+              : "팔로우 요청이 승인되면 저장한 장소를 볼 수 있어요."}
+        />
+      ) : <>
       <div className="ig-profile-grid-tabs">
         <h2 className="other-profile-collection-heading">
           <Bookmark size={15} />
@@ -189,6 +187,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
           ))}
         </div>
       )}
+      </>}
       {selected && (
         <PublicPlaceRecord
           key={selected.id}

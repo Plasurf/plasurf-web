@@ -125,6 +125,20 @@ export const api = {
     return request<Page<Post>>("GET", `/posts?${query}`, undefined, options.signal);
   },
   createPost: (post: NewPost) => request<Post>("POST", "/posts", post),
+  followRequests: (direction: "received" | "sent", options: PageOptions = {}) =>
+    request<Schema["FollowRequestPage"]>("GET", `/me/follow-requests?direction=${direction}&${pageQuery(options)}`, undefined, options.signal),
+  decideFollowRequest: (id: string, decision: Schema["FollowDecision"]["decision"]) =>
+    request<Schema["FollowRequest"]>("PATCH", `/me/follow-requests/${encodeURIComponent(id)}`, { decision }),
+  closeFriends: (options: PageOptions = {}) =>
+    request<Schema["ProfilePage"]>("GET", `/me/close-friends?${pageQuery(options)}`, undefined, options.signal),
+  setCloseFriend: (id: string, closeFriend: boolean) =>
+    request<void>(closeFriend ? "PUT" : "DELETE", `/me/close-friends/${encodeURIComponent(id)}`),
+  blocks: (options: PageOptions = {}) =>
+    request<Schema["ProfilePage"]>("GET", `/me/blocks?${pageQuery(options)}`, undefined, options.signal),
+  setBlocked: (id: string, blocked: boolean) =>
+    request<void>(blocked ? "PUT" : "DELETE", `/me/blocks/${encodeURIComponent(id)}`),
+  report: (submission: Schema["ReportSubmission"]) =>
+    request<Schema["ReportReceipt"]>("POST", "/reports", submission),
   notifications: (options: PageOptions = {}) =>
     request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
   map: (body: Schema["MapQuery"], signal?: AbortSignal) =>

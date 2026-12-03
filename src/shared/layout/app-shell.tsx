@@ -12,6 +12,7 @@ import { api } from "@/lib/api/client";
 import { mockMode } from "@/lib/api/runtime";
 import { demoControls } from "@/lib/demo";
 import { useNotifications } from "@/features/feed/queries";
+import { NotificationItem } from "@/features/relationships/components/notification-item";
 import { useUIStore } from "@/shared/ui/provider";
 import { Avatar, Loading, Modal } from "@/shared/ui/components";
 import { CreateMenu } from "@/features/posts/components/create-menu";
@@ -345,26 +346,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <>
               <h3 className="ig-notification-title">최근 알림</h3>
               {notifications.map((n, i) => (
-                <div className="notification-item" key={n.id}>
-                  <Avatar
-                    name={n.actor?.nickname ?? "회원"}
-                    photo={n.actor?.photo}
-                    index={i}
-                  />
-                  <p>
-                    <strong>{n.actor?.username ?? "회원"}</strong>님이{" "}
-                    {n.kind === "followerAdded"
-                      ? "나를 팔로우하기 시작했어요."
-                      : "팔로우 요청을 수락했어요."}
-                    <small>
-                      {new Date(n.createdAt).toLocaleDateString("ko-KR", {
-                        timeZone: "Asia/Seoul",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                    </small>
-                  </p>
-                </div>
+                <NotificationItem key={n.id} notification={n} index={i} />
               ))}
             </>
           )}

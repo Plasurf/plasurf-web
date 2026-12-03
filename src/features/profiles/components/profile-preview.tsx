@@ -1,8 +1,8 @@
 "use client";
-import { useUIStore } from "@/shared/ui/provider";
 
 import Link from "next/link";
-import { useOtherProfile, useFollowProfile, useProfileCards } from "@/features/profiles/queries";
+import { useOtherProfile, useProfileCards } from "@/features/profiles/queries";
+import { useFollowActions } from "@/features/relationships/use-follow-actions";
 import type { Schema } from "@/lib/api/types";
 import { Modal } from "@/shared/ui/components";
 import { ProfilePhoto } from "./profile-photo";
@@ -18,27 +18,12 @@ export function ProfilePreview({
   onClose: () => void;
   onNavigate?: () => void;
 }) {
-  const notify = useUIStore((state) => state.notify);
   const cards = useProfileCards(profile.id);
   const personQuery = useOtherProfile(profile.id);
-  const followMutation = useFollowProfile();
   const details = personQuery.data;
-  const busy = followMutation.isPending;
-  const error = (personQuery.error ?? followMutation.error)?.message ?? "";
+  const followActions = useFollowActions(profile.id, details);
+  const error = (personQuery.error?.message ?? followActions.error) || "";
   const person = details?.profile ?? profile;
-  const following = !!details?.viewer?.following;
-  async function toggleFollow() {
-    if (busy) return;
-    try {
-      await followMutation.mutateAsync({
-        profileId: person.id,
-        follow: !following,
-      });
-      notify(following ? "팔로우를 해제했어요." : "팔로우했어요.");
-    } catch {
-      /* Displayed below the profile summary. */
-    }
-  }
   return (
     <Modal title={person.username} onClose={onClose}>
       <div className="friend-profile-preview">
@@ -59,13 +44,9 @@ export function ProfilePreview({
           </span>
         </div>
         <div className="profile-preview-actions">
-          <ProfileFollowButton
-            username={person.username}
-            following={following}
-            busy={busy}
-            loading={!details}
-            onToggleFollow={toggleFollow}
-          />
+          {details?.viewer !== null && (
+            <ProfileFollowButton username={person.username} {...followActions} loading={!details} />
+          )}
           <Link
             className="button secondary"
             href={`/profiles/${encodeURIComponent(person.id)}`}
@@ -80,7 +61,6 @@ export function ProfilePreview({
           <p>{error}</p>
           <button
             onClick={() => {
-              followMutation.reset();
               void personQuery.refetch();
             }}
           >

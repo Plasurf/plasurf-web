@@ -39,7 +39,37 @@ type Account = {
   profile: Profile;
   records: Record<string, PlaceRecord>;
   followingIds: string[];
+  closeFriendIds: string[];
+  blockedIds: string[];
+  /** Followers this profile ended (block, removal); static mock data keeps them otherwise. */
+  removedFollowerIds: string[];
 };
+type StoredFollowRequest = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  state: Schema["FollowRequest"]["state"];
+  createdAt: string;
+  /** Decided by the recipient (not by turning public): keeps its notification. */
+  decidedByRecipient?: true;
+};
+type StoredReport = {
+  id: string;
+  reporterId: string;
+  target: Schema["SafetyTarget"];
+  reason: Schema["ReportSubmission"]["reason"];
+  description: string | null;
+  createdAt: string;
+};
+// Mock members other than the demo accounts that keep their profile private:
+// following them sends a request that stays pending.
+const privateMockProfiles = new Set(["suggested-taeo"]);
+// Requests waiting for the demo profile; listed while it is private and
+// approved automatically when it turns public again (policy).
+const seedFollowRequests = (): StoredFollowRequest[] => [
+  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-02T09:30:00Z" },
+  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-01T13:10:00Z" },
+];
 type Database = {
   version: 1;
   media: Record<string, { profileId: string; url: string }>;
@@ -49,6 +79,8 @@ type Database = {
   identity: string;
   verifiedEmail: string | null;
   challenge: { email: string; expiresAt: number; sentAt: number } | null;
+  followRequests: StoredFollowRequest[];
+  reports: StoredReport[];
 };
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 const expires = () => new Date(Date.now() + 86_400_000).toISOString();
@@ -68,12 +100,17 @@ const initial = (): Database => ({
       profile: structuredClone(demoProfile),
       records: seedRecords(),
       followingIds: friends.map((p) => p.id),
+      closeFriendIds: [],
+      blockedIds: [],
+      removedFollowerIds: [],
     },
   },
   session: memberSession("demo", demoProfile.id),
   identity: "demo",
   verifiedEmail: null,
   challenge: null,
+  followRequests: seedFollowRequests(),
+  reports: [],
 });
 
 export class MockEngine {
@@ -91,9 +128,14 @@ export class MockEngine {
     }
     this.db.media ??= {};
     this.db.posts ??= [];
+    this.db.followRequests ??= seedFollowRequests();
+    this.db.reports ??= [];
     for (const account of Object.values(this.db.accounts)) {
       account.followingIds ??=
         account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
+      account.closeFriendIds ??= [];
+      account.blockedIds ??= [];
+      account.removedFollowerIds ??= [];
       account.profile.followingCount = account.followingIds.length;
     }
     this.persist();
@@ -180,13 +222,36 @@ export class MockEngine {
       return owner?.followingIds ?? mockFollowingIds(profileId);
     }
     const accountIds = new Set(accounts.map((item) => item.profile.id));
+    const removed = new Set(this.accountForProfile(profileId)?.removedFollowerIds ?? []);
+    const approved = this.db.followRequests
+      .filter((request) => request.recipientId === profileId && request.state === "approved")
+      .map((request) => request.senderId);
     return [...new Set([
       ...mockFollowerIds(profileId).filter((id) => !accountIds.has(id)),
+      ...approved,
       ...accounts.filter((item) => item.followingIds.includes(profileId)).map((item) => item.profile.id),
-    ])];
+    ])].filter((id) => !removed.has(id));
   }
   private accountForProfile(id: string) {
     return Object.values(this.db.accounts).find(({ profile }) => profile.id === id);
+  }
+  private isPrivate(id: string) {
+    const owner = this.accountForProfile(id);
+    return owner ? owner.profile.visibility === "private" : privateMockProfiles.has(id);
+  }
+  /** Either side blocked the other (only the viewer's own blocks exist in the mock). */
+  private blocked(viewer: Account, id: string) {
+    return viewer.blockedIds.includes(id) || !!this.accountForProfile(id)?.blockedIds.includes(viewer.profile.id);
+  }
+  private summaryOf(id: string): Schema["ProfileSummary"] | undefined {
+    const info = this.profileInfo(id);
+    return info && profileSummary(info);
+  }
+  private followRequest(request: StoredFollowRequest): Schema["FollowRequest"] {
+    const sender = this.summaryOf(request.senderId);
+    const recipient = this.summaryOf(request.recipientId);
+    if (!sender || !recipient) throw new ApiError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", 404);
+    return { id: request.id, sender, recipient, state: request.state, createdAt: request.createdAt };
   }
 
   private profileInfo(id: string): Schema["ProfileInfo"] | undefined {
@@ -469,6 +534,9 @@ export class MockEngine {
           profile,
           records: {},
           followingIds: [],
+          closeFriendIds: [],
+          blockedIds: [],
+          removedFollowerIds: [],
         };
         this.db.session = memberSession(this.db.identity, profile.id);
         this.db.challenge = null;
@@ -538,7 +606,7 @@ export class MockEngine {
         else profiles.set(profile.id, profile);
       }
       const matches = [...profiles.values()]
-        .filter(({ username }) => username.toLowerCase().includes(term))
+        .filter(({ id, username }) => username.toLowerCase().includes(term) && !account.blockedIds.includes(id))
         .sort((a, b) => {
           const aExact = a.username.toLowerCase() === term;
           const bExact = b.username.toLowerCase() === term;
@@ -554,7 +622,8 @@ export class MockEngine {
       const owner = Object.values(this.db.accounts).find((item) => item.profile.id === targetId);
       if (targetId !== account.profile.id && owner?.profile.restricted)
         throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
-      if (targetId !== account.profile.id && owner?.profile.visibility === "private")
+      if (targetId !== account.profile.id && (this.blocked(account, targetId) ||
+          (this.isPrivate(targetId) && !account.followingIds.includes(targetId))))
         throw new ApiError("FORBIDDEN", "이 목록은 비공개예요.", 403);
       const direction = query.get("direction");
       const cursor = query.get("cursor") ?? "0";
@@ -585,6 +654,10 @@ export class MockEngine {
       const restricted = owner?.profile.restricted && targetId !== account.profile.id;
       if (unknown || restricted)
         throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+      if (this.blocked(account, targetId))
+        throw new ApiError("FORBIDDEN", "차단한 프로필의 기록은 볼 수 없어요.", 403);
+      if (!owner && privateMockProfiles.has(targetId) && !account.followingIds.includes(targetId))
+        throw new ApiError("FORBIDDEN", "비공개 프로필이에요.", 403);
       if (profilePlacesMatch)
         return {
           items: places
@@ -635,41 +708,172 @@ export class MockEngine {
       const target = this.profileInfo(targetId);
       if (!target)
         throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
-      if (profileMatch && !profileMatch[2] && method === "GET")
+      if (profileMatch && !profileMatch[2] && method === "GET") {
+        const pending = this.db.followRequests.find((request) =>
+          request.senderId === account.profile.id && request.recipientId === targetId && request.state === "pending");
         return {
           profile: target,
-          viewer: {
+          // Blocked relationships show basic information only.
+          viewer: this.blocked(account, targetId) ? null : {
             following: account.followingIds.includes(targetId),
-            outgoingRequestId: null,
+            outgoingRequestId: pending?.id ?? null,
           },
         } satisfies Schema["OtherProfile"];
+      }
       const follow = !!profileMatch?.[2] && method === "POST";
       const unfollow = !!unfollowMatch && method === "DELETE";
+      if (follow && this.blocked(account, targetId))
+        throw new ApiError("FOLLOW_UNAVAILABLE", "차단한 프로필은 팔로우할 수 없어요.", 409);
+      if (follow && !account.followingIds.includes(targetId) && this.isPrivate(targetId)) {
+        const existing = this.db.followRequests.find((request) =>
+          request.senderId === account.profile.id && request.recipientId === targetId && request.state === "pending");
+        if (existing) return { status: "requested", requestId: existing.id };
+        const request: StoredFollowRequest = {
+          id: `request-${crypto.randomUUID()}`,
+          senderId: account.profile.id,
+          recipientId: targetId,
+          state: "pending",
+          createdAt: new Date().toISOString(),
+        };
+        this.db.followRequests.push(request);
+        this.persist();
+        return { status: "requested", requestId: request.id };
+      }
       if (follow || unfollow) {
         const previous = account.followingIds;
+        const previousClose = account.closeFriendIds;
         account.followingIds = follow
           ? [...new Set([...previous, targetId])]
           : previous.filter((id) => id !== targetId);
+        // Unfollowing also ends the close friend designation (not restored on refollow).
+        if (unfollow) account.closeFriendIds = previousClose.filter((id) => id !== targetId);
         account.profile.followingCount = account.followingIds.length;
         try {
           this.persist();
         } catch (error) {
           account.followingIds = previous;
+          account.closeFriendIds = previousClose;
           account.profile.followingCount = previous.length;
           throw error;
         }
         return follow ? { status: "following" } : undefined;
       }
     }
-    if (
-      path === "/api/v1/me/notifications" &&
-      account.profile.id !== demoProfile.id
-    )
-      return { items: [], nextCursor: null };
+    if (path === "/api/v1/me/follow-requests" && method === "GET") {
+      const direction = query.get("direction");
+      if (direction !== "received" && direction !== "sent")
+        throw new ApiError("VALIDATION_FAILED", "요청 방향을 선택해 주세요.", 400);
+      const items = this.db.followRequests
+        .filter((request) => request.state === "pending" && (direction === "received"
+          // Received requests only wait while the profile is private.
+          ? request.recipientId === account.profile.id && account.profile.visibility === "private"
+          : request.senderId === account.profile.id))
+        .filter((request) => !this.blocked(account, direction === "received" ? request.senderId : request.recipientId))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((request) => this.followRequest(request));
+      return { items, nextCursor: null } satisfies Schema["FollowRequestPage"];
+    }
+    const requestMatch = path.match(/^\/api\/v1\/me\/follow-requests\/([^/]+)$/);
+    if (requestMatch && method === "PATCH") {
+      const request = this.db.followRequests.find(({ id }) => id === decodeURIComponent(requestMatch[1]));
+      const decision = body.decision;
+      if (decision !== "approve" && decision !== "reject" && decision !== "cancel")
+        throw new ApiError("VALIDATION_FAILED", "처리 방법을 선택해 주세요.", 400);
+      const received = request?.recipientId === account.profile.id;
+      const sent = request?.senderId === account.profile.id;
+      if (!request || (!received && !sent))
+        throw new ApiError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", 404);
+      if (received ? decision === "cancel" : decision !== "cancel")
+        throw new ApiError("FORBIDDEN", "이 요청을 처리할 수 없어요.", 403);
+      if (request.state !== "pending")
+        throw new ApiError("FOLLOW_REQUEST_ALREADY_HANDLED", "이미 처리된 팔로우 요청이에요.", 409);
+      request.state = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "cancelled";
+      if (received) request.decidedByRecipient = true;
+      this.persist();
+      return this.followRequest(request);
+    }
+    if (path === "/api/v1/me/close-friends" && method === "GET")
+      return {
+        items: account.closeFriendIds
+          .filter((id) => account.followingIds.includes(id))
+          .flatMap((id) => this.summaryOf(id) ?? []),
+        nextCursor: null,
+      } satisfies Schema["ProfilePage"];
+    const closeFriendMatch = path.match(/^\/api\/v1\/me\/close-friends\/([^/]+)$/);
+    if (closeFriendMatch && (method === "PUT" || method === "DELETE")) {
+      const targetId = decodeURIComponent(closeFriendMatch[1]);
+      if (method === "PUT") {
+        if (!this.profileInfo(targetId)) throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+        if (!account.followingIds.includes(targetId))
+          throw new ApiError("FOLLOW_REQUIRED", "내가 팔로우한 프로필만 친한 친구로 지정할 수 있어요.", 409);
+        account.closeFriendIds = [...new Set([...account.closeFriendIds, targetId])];
+      } else account.closeFriendIds = account.closeFriendIds.filter((id) => id !== targetId);
+      this.persist();
+      return undefined;
+    }
+    if (path === "/api/v1/me/blocks" && method === "GET")
+      return {
+        items: account.blockedIds.flatMap((id) => this.summaryOf(id) ?? []),
+        nextCursor: null,
+      } satisfies Schema["ProfilePage"];
+    const blockMatch = path.match(/^\/api\/v1\/me\/blocks\/([^/]+)$/);
+    if (blockMatch && (method === "PUT" || method === "DELETE")) {
+      const targetId = decodeURIComponent(blockMatch[1]);
+      if (method === "PUT") {
+        if (targetId === account.profile.id)
+          throw new ApiError("STATE_CONFLICT", "자신을 차단할 수 없어요.", 409);
+        if (!this.profileInfo(targetId)) throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+        // Blocking ends follows both ways, close friends and pending requests.
+        account.blockedIds = [...new Set([...account.blockedIds, targetId])];
+        account.followingIds = account.followingIds.filter((id) => id !== targetId);
+        account.closeFriendIds = account.closeFriendIds.filter((id) => id !== targetId);
+        account.removedFollowerIds = [...new Set([...account.removedFollowerIds, targetId])];
+        account.profile.followingCount = account.followingIds.length;
+        for (const request of this.db.followRequests) {
+          if (request.state !== "pending") continue;
+          if (request.senderId === account.profile.id && request.recipientId === targetId) request.state = "cancelled";
+          if (request.senderId === targetId && request.recipientId === account.profile.id) request.state = "rejected";
+        }
+      } else account.blockedIds = account.blockedIds.filter((id) => id !== targetId);
+      this.persist();
+      return undefined;
+    }
+    if (path === "/api/v1/reports" && method === "POST") {
+      const submission = body as Partial<Schema["ReportSubmission"]>;
+      const target = submission.target;
+      const reasons = ["spam", "harassment", "hate", "sexualContent", "impersonation", "other"];
+      if (!target || !reasons.includes(String(submission.reason)) ||
+          (submission.description !== undefined && (typeof submission.description !== "string" || submission.description.length > 1000)))
+        throw new ApiError("VALIDATION_FAILED", "신고 사유와 설명을 확인해 주세요.", 422);
+      if (target.kind === "profile") {
+        if (target.profileId === account.profile.id)
+          throw new ApiError("VALIDATION_FAILED", "자신을 신고할 수 없어요.", 422);
+        if (!this.profileInfo(target.profileId)) throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
+      } else if (target.kind === "representativeRecord") {
+        const review = [...sampleReviews, ...this.followingReviews(account)]
+          .find(({ record }) => record.id === target.recordId);
+        if (!review) throw new ApiError("NOT_FOUND", "리뷰를 찾을 수 없어요.", 404);
+        if (review.record.author.id === account.profile.id)
+          throw new ApiError("VALIDATION_FAILED", "내 리뷰는 신고할 수 없어요.", 422);
+      } else throw new ApiError("VALIDATION_FAILED", "신고 대상을 확인해 주세요.", 422);
+      const key = JSON.stringify(target);
+      if (this.db.reports.some((report) => report.reporterId === account.profile.id && JSON.stringify(report.target) === key))
+        throw new ApiError("REPORT_ALREADY_PENDING", "이미 신고한 대상이에요. 검토가 끝나면 반영돼요.", 409);
+      const report: StoredReport = {
+        id: `report-${crypto.randomUUID()}`,
+        reporterId: account.profile.id,
+        target,
+        reason: submission.reason!,
+        description: submission.description?.trim() || null,
+        createdAt: new Date().toISOString(),
+      };
+      this.db.reports.push(report);
+      this.persist();
+      return { id: report.id, createdAt: report.createdAt } satisfies Schema["ReportReceipt"];
+    }
     if (
       account.profile.followingCount === 0 &&
       (path === "/api/v1/feed" ||
-        path === "/api/v1/me/notifications" ||
         path.endsWith("/following-records") ||
         path.endsWith("/saved-by-following") ||
         (path === "/api/v1/map/places/query" && body.view === "following"))
@@ -757,6 +961,10 @@ export class MockEngine {
       if (patch.visibility) next.visibility = patch.visibility;
       const previous = account.profile;
       account.profile = next;
+      // Turning public approves every waiting request (no new-follower notice).
+      if (previous.visibility === "private" && next.visibility === "public")
+        for (const request of this.db.followRequests)
+          if (request.recipientId === next.id && request.state === "pending") request.state = "approved";
       try {
         this.persist();
       } catch (error) {
@@ -927,26 +1135,46 @@ export class MockEngine {
           })),
         nextCursor: null,
       } satisfies Page<ReviewFeedEntry>;
-    if (path === "/api/v1/me/notifications")
+    if (path === "/api/v1/me/notifications") {
+      // Received requests: actionable while pending (the profile is private),
+      // kept without an action once the recipient decided them.
+      const requests = this.db.followRequests
+        .filter((request) => request.recipientId === account.profile.id && (
+          request.decidedByRecipient ||
+          (request.state === "pending" && account.profile.visibility === "private")))
+        .flatMap((request): Schema["Notification"][] => {
+          const actor = this.summaryOf(request.senderId);
+          return actor ? [{
+            id: `notification-${request.id}`,
+            kind: "followRequestReceived",
+            createdAt: request.createdAt,
+            actor,
+            followRequestId: request.state === "pending" ? request.id : null,
+          }] : [];
+        });
+      const samples: Schema["Notification"][] = account.profile.id !== demoProfile.id ? [] : [
+        {
+          id: "n1",
+          kind: "followerAdded",
+          createdAt: "2026-11-30T04:00:00Z",
+          actor: profileSummary(friends[0]),
+          followRequestId: null,
+        },
+        {
+          id: "n2",
+          kind: "followRequestApproved",
+          createdAt: "2026-11-29T08:00:00Z",
+          actor: profileSummary(friends[1]),
+          followRequestId: null,
+        },
+      ];
       return {
-        items: [
-          {
-            id: "n1",
-            kind: "followerAdded",
-            createdAt: "2026-11-30T04:00:00Z",
-            actor: profileSummary(friends[0]),
-            followRequestId: null,
-          },
-          {
-            id: "n2",
-            kind: "followRequestApproved",
-            createdAt: "2026-11-29T08:00:00Z",
-            actor: profileSummary(friends[1]),
-            followRequestId: null,
-          },
-        ],
+        items: [...requests, ...samples]
+          .filter((item) => !item.actor || !this.blocked(account, item.actor.id))
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
         nextCursor: null,
-      };
+      } satisfies Schema["NotificationPage"];
+    }
     throw new ApiError("NOT_FOUND", "요청한 화면을 찾을 수 없어요.", 404);
   }
 }

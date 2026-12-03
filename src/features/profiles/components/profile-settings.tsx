@@ -7,13 +7,17 @@ import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import type { Profile } from "@/lib/api/types";
 import { Modal } from "@/shared/ui/components";
+import { BlockedProfilesPanel, CloseFriendsPanel } from "@/features/relationships/components/relationship-panels";
 import { ProfileEditor } from "./profile-editor";
 import styles from "./profile-settings.module.css";
 
 const tabs = [
   { key: "profile", name: "프로필 편집" },
+  { key: "closeFriends", name: "친한 친구" },
+  { key: "blocked", name: "차단 관리" },
   { key: "account", name: "계정 설정" },
 ] as const;
+type Tab = (typeof tabs)[number]["key"];
 
 export function ProfileSettings({
   profile,
@@ -24,7 +28,7 @@ export function ProfileSettings({
 }) {
   const router = useRouter();
   const refresh = useRefreshSession();
-  const [tab, setTab] = useState<"profile" | "account">("profile");
+  const [tab, setTab] = useState<Tab>("profile");
   const [editingBusy, setEditingBusy] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -73,7 +77,9 @@ export function ProfileSettings({
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
-              const next = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+              const last = tabs.length - 1;
+              const next = event.key === "Home" ? 0 : event.key === "End" ? last
+                : event.key === "ArrowRight" ? (index + 1) % tabs.length : (index + last) % tabs.length;
               select(next);
               tabRefs.current[next]?.focus();
             }}
@@ -89,6 +95,22 @@ export function ProfileSettings({
         hidden={tab !== "profile"}
       >
         <ProfileEditor profile={profile} onClose={onClose} onBusyChange={setEditingBusy} />
+      </div>
+      <div
+        role="tabpanel"
+        id="settings-panel-closeFriends"
+        aria-labelledby="settings-tab-closeFriends"
+        hidden={tab !== "closeFriends"}
+      >
+        <CloseFriendsPanel profileId={profile.id} active={tab === "closeFriends"} />
+      </div>
+      <div
+        role="tabpanel"
+        id="settings-panel-blocked"
+        aria-labelledby="settings-tab-blocked"
+        hidden={tab !== "blocked"}
+      >
+        <BlockedProfilesPanel active={tab === "blocked"} />
       </div>
       <div
         role="tabpanel"

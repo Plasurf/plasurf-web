@@ -1952,6 +1952,9 @@ select:focus-visible {
 :where(svg.lucide-star[fill="currentColor"]) {
   color: var(--star);
 }
+.ig-action-list > .ig-action-danger {
+  color: var(--red);
+}
 .visually-hidden {
   position: absolute;
   width: 1px;

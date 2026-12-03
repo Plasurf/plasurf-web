@@ -17,13 +17,17 @@
 
 .tabs {
   display: flex;
-  gap: 24px;
+  gap: 22px;
   margin-bottom: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
   border-bottom: 1px solid var(--line);
 }
 
 .tabs > button {
   position: relative;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 0 0 13px;
   color: var(--muted);
   font-size: 0.875rem;
@@ -39,7 +43,7 @@
   content: "";
   position: absolute;
   right: 0;
-  bottom: -1px;
+  bottom: 0;
   left: 0;
   height: 2px;
   background: var(--accent);
