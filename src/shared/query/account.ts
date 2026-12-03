@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { Session } from "../../lib/api/types";
+import type { Session } from "../../lib/data/types";
 import { keys } from "./keys";
 
 export function isCurrentAccount(

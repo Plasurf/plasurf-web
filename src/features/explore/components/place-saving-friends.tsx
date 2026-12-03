@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { UsersRound } from "lucide-react";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { usePlaceSavers } from "@/features/places/queries";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import { Avatar, Loading, Modal } from "@/shared/ui/components";
@@ -18,7 +18,7 @@ export function PlaceSavingFriends({
   const query = usePlaceSavers(placeId);
   const people = query.data?.items ?? [];
   const [open, setOpen] = useState(false);
-  const [person, setPerson] = useState<Schema["ProfileSummary"]>();
+  const [person, setPerson] = useState<ProfileRef>();
 
   return (
     <>

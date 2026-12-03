@@ -1,4 +1,5 @@
-import { ApiError, type ReviewFeedEntry, type Page, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
+import type { ProfileInfo } from "./data";
+import type { ConsentItem, Page, PlaceRecord, RecordPatch, Session } from "../data/types";
 import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRecords, types } from "./data";
 import { savedByProfile, suggestedFeed } from "./suggestions";
 import { DataError } from "../data/errors";
@@ -26,7 +27,7 @@ const otherProfiles = connectionProfiles;
 export const STORAGE_KEY = "plasurf.prototype.v1";
 import { DEMO_CODE } from "../demo";
 export { DEMO_CODE } from "../demo";
-export const consents: Schema["ConsentItem"][] = [
+export const consents: ConsentItem[] = [
   {
     key: "termsOfService",
     version: "2026-11",
@@ -51,7 +52,7 @@ export const consents: Schema["ConsentItem"][] = [
 ];
 type Account = {
   email: string;
-  profile: Profile;
+  profile: MyProfile;
   records: Record<string, PlaceRecord>;
   followingIds: string[];
   closeFriendIds: string[];
@@ -177,11 +178,7 @@ export class MockEngine {
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.db));
     } catch {
-      throw new ApiError(
-        "STORAGE_UNAVAILABLE",
-        "브라우저 저장 공간을 사용할 수 없어요. 저장 공간 설정을 확인해 주세요.",
-        503,
-      );
+      throw new DataError("STORAGE_UNAVAILABLE", "브라우저 저장 공간을 사용할 수 없어요. 저장 공간 설정을 확인해 주세요.", "unavailable");
     }
   }
   /**
@@ -201,18 +198,10 @@ export class MockEngine {
   private account() {
     this.expireSession();
     if (this.db.session.state !== "authenticated")
-      throw new ApiError(
-        "AUTHENTICATION_REQUIRED",
-        "로그인 후 이용할 수 있어요.",
-        401,
-      );
+      throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
     const account = this.db.accounts[this.db.session.accountId];
     if (!account)
-      throw new ApiError(
-        "AUTHENTICATION_REQUIRED",
-        "다시 로그인해 주세요.",
-        401,
-      );
+      throw new DataError("AUTHENTICATION_REQUIRED", "다시 로그인해 주세요.", "unauthenticated");
     return account;
   }
   private expireSession() {
@@ -227,11 +216,7 @@ export class MockEngine {
   private signup() {
     this.expireSession();
     if (this.db.session.state !== "signupRequired")
-      throw new ApiError(
-        "AUTHENTICATION_REQUIRED",
-        "가입을 다시 시작해 주세요.",
-        401,
-      );
+      throw new DataError("AUTHENTICATION_REQUIRED", "가입을 다시 시작해 주세요.", "unauthenticated");
   }
   selectIdentity(kind: "existing" | "new") {
     if (kind === "new") this.db.identity = `surfer-${Date.now()}`;
@@ -346,7 +331,7 @@ export class MockEngine {
     const accepted = form.acceptedConsents;
     if (!consents.every((c) => accepted.some((a) => a.key === c.key && a.version === c.version)))
       throw new DataError("CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");
-    const profile: Profile = {
+    const profile: MyProfile = {
       ...structuredClone(demoProfile),
       id: `profile-${this.db.identity}`,
       username,
@@ -464,7 +449,7 @@ export class MockEngine {
     return info;
   }
 
-  private viewOf(viewer: Account, info: Schema["ProfileInfo"]): ProfileView {
+  private viewOf(viewer: Account, info: ProfileInfo): ProfileView {
     const { id, username, nickname, photo, bio, followerCount, followingCount } = info;
     // Counts follow the lists' visibility (policy: 저장 수와 관계 수).
     const visible = this.listsVisible(viewer, id);
@@ -481,7 +466,7 @@ export class MockEngine {
     const term = normalizeText(query).toLowerCase();
     if (!term || textLength(term) > 30)
       throw new DataError("SEARCH_QUERY_REQUIRED", "사용자명 검색어를 확인해 주세요.", "invalid");
-    const candidates = new Map<string, Schema["ProfileInfo"]>(otherProfiles.map((profile) => [profile.id, profile]));
+    const candidates = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
     for (const { profile } of Object.values(this.db.accounts)) {
       if (profile.restricted && profile.id !== viewer.profile.id) candidates.delete(profile.id);
       else candidates.set(profile.id, profile);
@@ -579,7 +564,7 @@ export class MockEngine {
    * profiles' posts for any member, private ones for approved followers.
    */
   private visiblePosts(account: Account): Post[] {
-    const authors = new Map<string, Schema["ProfileInfo"]>(otherProfiles.map((profile) => [profile.id, profile]));
+    const authors = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
     for (const { profile } of Object.values(this.db.accounts)) authors.set(profile.id, profile);
     const canSee = (authorId: string) => {
       if (authorId === account.profile.id) return true;
@@ -1124,7 +1109,7 @@ export class MockEngine {
     };
   }
 
-  private profileInfo(id: string): Schema["ProfileInfo"] | undefined {
+  private profileInfo(id: string): ProfileInfo | undefined {
     const base = this.accountForProfile(id)?.profile ??
       otherProfiles.find((item) => item.id === id);
     if (!base) return undefined;
@@ -1135,10 +1120,10 @@ export class MockEngine {
       followingCount: this.connectionIds(id, "following").length,
     };
   }
-  private attachedPhotos(account: Account, ids: unknown): Schema["MediaRef"][] {
+  private attachedPhotos(account: Account, ids: unknown): MediaRef[] {
     if (!Array.isArray(ids) || ids.length > 10 || new Set(ids).size !== ids.length ||
         ids.some((id) => typeof id !== "string")) {
-      throw new ApiError("VALIDATION_FAILED", "사진은 중복 없이 최대 10장까지 첨부할 수 있어요.", 422);
+      throw new DataError("VALIDATION_FAILED", "사진은 중복 없이 최대 10장까지 첨부할 수 있어요.", "invalid");
     }
     return ids.map((id) => {
       const media = this.db.media[id];
@@ -1147,7 +1132,7 @@ export class MockEngine {
         .flatMap((record) => record.representativeRecord?.photos ?? [])
         .find((photo) => photo.id === id);
       if (attached) return attached;
-      throw new ApiError("MEDIA_NOT_AVAILABLE", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", 422);
+      throw new DataError("MEDIA_NOT_AVAILABLE", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
     });
   }
 
@@ -1157,7 +1142,7 @@ export class MockEngine {
       (owner.profile.visibility !== "private" || viewer.followingIds.includes(owner.profile.id));
   }
 
-  private profileReviews(viewer: Account, profileId: string, placeId?: string): ReviewFeedEntry[] {
+  private profileReviews(viewer: Account, profileId: string, placeId?: string): ReviewEntry[] {
     const owner = this.accountForProfile(profileId);
     if (!owner) {
       return sampleReviews.filter(({ record }) => record.author.id === profileId &&

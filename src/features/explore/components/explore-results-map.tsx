@@ -10,7 +10,7 @@ import { useMapHighlights } from "@/features/home/queries";
 import { useCurrentLocation } from "@/features/home/use-current-location";
 import { MapCanvas, type CameraRequest, type RevealRequest } from "@/features/places/components/map-canvas";
 import type { MapArea } from "@/features/places/queries";
-import type { Schema } from "@/lib/api/types";
+import type { Category } from "@/lib/data/types";
 import { useMobileViewport } from "@/shared/ui/use-mobile-viewport";
 import type { ExploreUpdate } from "../curation";
 import { useMapSearch, type SearchStart } from "../use-map-search";
@@ -43,7 +43,7 @@ export function ExploreResultsMap({
 }: {
   query: string;
   type?: string;
-  types: Schema["PlaceType"][];
+  types: Category[];
   update: ExploreUpdate;
 }) {
   const router = useRouter();

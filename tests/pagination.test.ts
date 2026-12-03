@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readAllPages } from "../src/lib/data/pages";
 import { MockEngine } from "../src/lib/mock/engine";
-import type { Page, Schema } from "../src/lib/api/types";
+import type { Page } from "../src/lib/data/types";
 
 function engine() {
   const data = new Map<string, string>();

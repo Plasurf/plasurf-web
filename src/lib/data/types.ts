@@ -231,6 +231,8 @@ export type FeedItem =
 
 export type ProfileVisibility = "public" | "private";
 
+export type ConnectionDirection = "followers" | "following";
+
 /** My own profile. */
 export type MyProfile = ProfileRef & {
   /** Up to 200 code points; line breaks kept. */

@@ -5,7 +5,7 @@ import { useMyPlaceRecord } from "@/features/places/hooks";
 
 import Link from "next/link";
 import { MapPin, UsersRound } from "lucide-react";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 import { TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { PlaceSavingFriends } from "./place-saving-friends";

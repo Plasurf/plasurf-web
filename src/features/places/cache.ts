@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { PlaceDetail, PlaceRecord } from "../../lib/api/types";
+import type { PlaceDetail, PlaceRecord } from "../../lib/data/types";
 import { keys } from "../../shared/query/keys";
 import { isCurrentAccount } from "../../shared/query/account";
 

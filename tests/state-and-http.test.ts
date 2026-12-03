@@ -16,7 +16,7 @@ import { updateRecordCache } from "../src/features/places/cache";
 import { refreshRelationships } from "../src/features/relationships/queries";
 import { synchronizeSession } from "../src/features/auth/session";
 import { createUIStore } from "../src/shared/ui/store";
-import type { PlaceDetail, Session } from "../src/lib/api/types";
+import type { PlaceDetail, Session } from "../src/lib/data/types";
 
 // Data clients (lib/data) call this store directly, as in the browser.
 function transport() {

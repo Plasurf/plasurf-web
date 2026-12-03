@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { PenLine } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { Loading } from "@/shared/ui/components";
 import { usePlacePosts } from "../queries";
 import styles from "./post.module.css";
@@ -14,7 +14,7 @@ import styles from "./post.module.css";
 export function PlacePosts({ placeId, viewerId }: { placeId: string; viewerId?: string }) {
   const router = useRouter();
   const query = usePlacePosts(placeId);
-  const [author, setAuthor] = useState<Schema["ProfileSummary"]>();
+  const [author, setAuthor] = useState<ProfileRef>();
   const posts = query.data?.items ?? [];
 
   return (

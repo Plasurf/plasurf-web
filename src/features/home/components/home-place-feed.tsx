@@ -9,7 +9,7 @@ import type { FeedItem } from "@/lib/data/types";
 import { useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 import { ProfileListPerson } from "@/features/profiles/components/profile-list-person";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
-import type { Place, Schema } from "@/lib/api/types";
+import type { Place, ProfileRef } from "@/lib/data/types";
 import { Loading } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./home.module.css";
@@ -27,7 +27,7 @@ export function HomePlaceFeed({
   const inPane = !!onClose;
   const panel = useRef<HTMLElement>(null);
   const query = useFollowingRecords(place.id);
-  const [author, setAuthor] = useState<Schema["ProfileSummary"]>();
+  const [author, setAuthor] = useState<ProfileRef>();
   const items = [...(query.data?.items ?? [])]
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .map<FeedItem>((record) => ({ kind: "review", entry: { place, record } }));
@@ -104,7 +104,7 @@ function PlaceSavers({
   onPerson,
 }: {
   placeId: string;
-  onPerson: (profile: Schema["ProfileSummary"]) => void;
+  onPerson: (profile: ProfileRef) => void;
 }) {
   const savers = usePlaceSavers(placeId);
   const people = savers.data?.items ?? [];

@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Schema } from "@/lib/api/types";
+import type { MediaRef } from "@/lib/data/types";
 import { imageProblem, media } from "@/lib/data/media";
 
-type Photo = Schema["MediaRef"];
+type Photo = MediaRef;
 
 export function useComposerMedia({ photos, onPhotosChange, busy, onError }: {
   photos: Photo[];

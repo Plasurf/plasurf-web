@@ -1,6 +1,6 @@
 "use client";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RecordPatch, Schema } from "../../lib/api/types";
+import type { RecordPatch } from "../../lib/data/types";
 import { keys } from "../../shared/query/keys";
 import { useAccountId, usePublicDataReady } from "../auth/queries";
 import { readAllPages } from "@/lib/data/pages";

@@ -6,7 +6,7 @@ import { Search, X } from "lucide-react";
 import { ProfileListPerson } from "@/features/profiles/components/profile-list-person";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import { useProfileSearch } from "@/features/profiles/queries";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { Loading, Modal } from "@/shared/ui/components";
 import styles from "./search-drawer.module.css";
 
@@ -25,7 +25,7 @@ export function SearchDrawer({
   const [mode, setMode] = useState<"places" | "people">("places");
   const [personSearch, setPersonSearch] = useState("");
   const [submitted, setSubmitted] = useState("");
-  const [selected, setSelected] = useState<Schema["ProfileSummary"]>();
+  const [selected, setSelected] = useState<ProfileRef>();
   const searchingPeople = mode === "people";
   const value = searchingPeople ? personSearch : placeSearch;
   const inputLabel = searchingPeople ? "사용자명 검색" : "장소 이름 검색";

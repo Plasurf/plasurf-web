@@ -1,4 +1,4 @@
-import type { Place, Schema } from "@/lib/api/types";
+import type { Category, Place } from "@/lib/data/types";
 
 export type CollectionId = "following" | "popular";
 
@@ -13,7 +13,7 @@ export type Collection = {
 };
 
 export type TypeShelf = {
-  type: Schema["PlaceType"];
+  type: Category;
   cover?: string;
   count: number;
 };
@@ -46,7 +46,7 @@ export function placesOfType(places: Place[], code: string): Place[] {
   return places.filter((place) => place.primaryType.code === code).sort(bySavedCount);
 }
 
-export function buildTypeShelves(places: Place[], types: Schema["PlaceType"][]): TypeShelf[] {
+export function buildTypeShelves(places: Place[], types: Category[]): TypeShelf[] {
   return types
     .map((type) => {
       const matching = placesOfType(places, type.code);

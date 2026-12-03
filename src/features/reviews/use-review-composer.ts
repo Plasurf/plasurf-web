@@ -7,10 +7,10 @@ import { useMyProfile } from "@/features/profiles/queries";
 import { useRecordActions } from "@/features/places/hooks";
 import { useUIStore } from "@/shared/ui/provider";
 import { usePlace } from "@/features/places/queries";
-import type { Schema } from "@/lib/api/types";
+import type { MediaRef } from "@/lib/data/types";
 import { clearReviewDraft, readReviewDraft, saveReviewDraft } from "@/lib/review-draft";
 import { useComposerMedia } from "@/shared/ui/use-composer-media";
-type Photo = Schema["MediaRef"];
+type Photo = MediaRef;
 type Content = { rating: number | null; review: string; photos: Photo[] };
 
 export function useReviewComposer(id: string) {

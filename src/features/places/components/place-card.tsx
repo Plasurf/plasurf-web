@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Bookmark, Check, Flag, MapPin } from "lucide-react";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 
 import { PlaceImage } from "@/shared/ui/place-image";
 

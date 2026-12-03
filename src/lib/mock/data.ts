@@ -1,9 +1,12 @@
-import type { ReviewFeedEntry, PlaceRecord, Profile, Schema } from "../api/types";
+import type { MyProfile, PlaceRecord, ProfileRef, ReviewEntry } from "../data/types";
 
 import { places } from "./catalog";
+
+/** A sample member as the mock keeps it (counts are its own, not the viewer's). */
+export type ProfileInfo = ProfileRef & { bio: string | null; followerCount: number; followingCount: number };
 export { places, types, descriptions } from "./catalog";
 
-export const demoProfile: Profile = {
+export const demoProfile: MyProfile = {
   id: "profile-demo",
   username: "slow.surfer",
   nickname: "서퍼",
@@ -15,7 +18,7 @@ export const demoProfile: Profile = {
   restricted: false,
 };
 
-export const friends: Schema["ProfileInfo"][] = [
+export const friends: ProfileInfo[] = [
   {
     id: "friend-1",
     username: "jiyoon.zip",
@@ -46,13 +49,13 @@ export const friends: Schema["ProfileInfo"][] = [
 ];
 
 export function profileSummary(
-  profile: Schema["ProfileInfo"],
-): Schema["ProfileSummary"] {
+  profile: ProfileInfo,
+): ProfileRef {
   const { id, username, nickname, photo } = profile;
   return { id, username, nickname, photo };
 }
 
-export const feed: ReviewFeedEntry[] = [
+export const feed: ReviewEntry[] = [
   {
     place: places[0],
     record: {

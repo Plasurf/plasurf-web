@@ -4,7 +4,7 @@ import type { ProfileView } from "@/lib/data/types";
 import Link from "next/link";
 import { useOtherProfile, useProfileCards } from "@/features/profiles/queries";
 import { useFollowActions } from "@/features/relationships/use-follow-actions";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { Modal } from "@/shared/ui/components";
 import { ProfilePhoto } from "./profile-photo";
 import { ProfileFollowButton } from "./profile-follow-button";
@@ -15,7 +15,7 @@ export function ProfilePreview({
   onClose,
   onNavigate = onClose,
 }: {
-  profile: Schema["ProfileSummary"] & Partial<ProfileView>;
+  profile: ProfileRef & Partial<ProfileView>;
   onClose: () => void;
   onNavigate?: () => void;
 }) {

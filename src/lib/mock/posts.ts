@@ -1,4 +1,5 @@
-import type { Place, Post, Schema } from "../api/types";
+import type { ProfileInfo } from "./data";
+import type { Place, Post } from "../data/types";
 import { places } from "./catalog";
 import { friends, profileSummary } from "./data";
 
@@ -34,7 +35,7 @@ export const samplePosts: StoredPost[] = [
   },
 ];
 
-export function postSummary(post: StoredPost, author: Schema["ProfileInfo"], place: Place): Post {
+export function postSummary(post: StoredPost, author: ProfileInfo, place: Place): Post {
   const { profileId: _profileId, placeId: _placeId, ...content } = post;
   return {
     ...content,

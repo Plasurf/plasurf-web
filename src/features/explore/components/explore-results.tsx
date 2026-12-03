@@ -1,7 +1,7 @@
 "use client";
 
 import { usePlaceSearch } from "@/features/places/queries";
-import type { Schema } from "@/lib/api/types";
+import type { Category } from "@/lib/data/types";
 import { EmptyState, Loading } from "@/shared/ui/components";
 import type { ExploreUpdate } from "../curation";
 import { ExplorePlaceCard } from "./explore-place-card";
@@ -19,7 +19,7 @@ export function ExploreResults({
 }: {
   query: string;
   type?: string;
-  types: Schema["PlaceType"][];
+  types: Category[];
   /** Show the results on a map instead of a list. */
   onMap: boolean;
   update: ExploreUpdate;

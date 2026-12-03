@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { Avatar } from "@/shared/ui/components";
 import styles from "./profile-list-person.module.css";
 
@@ -10,7 +10,7 @@ export function ProfileListPerson({
   onOpen,
   onNavigate,
 }: {
-  profile: Schema["ProfileSummary"];
+  profile: ProfileRef;
   index: number;
   own: boolean;
   onOpen: () => void;

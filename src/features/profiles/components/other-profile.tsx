@@ -11,7 +11,7 @@ import { Bookmark, LayoutGrid, Map, Search } from "lucide-react";
 import { useOtherProfile, useProfileCards, useProfileRecord } from "@/features/profiles/queries";
 import { ProfileSafetyMenu } from "@/features/relationships/components/profile-safety-menu";
 import { useFollowActions } from "@/features/relationships/use-follow-actions";
-import type { ConnectionDirection, Schema } from "@/lib/api/types";
+import type { ConnectionDirection } from "@/lib/data/types";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { ProfilePlaceCard } from "./profile-place-card";

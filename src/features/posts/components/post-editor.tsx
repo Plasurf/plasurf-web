@@ -10,7 +10,7 @@ import { ArrowLeft, ImagePlus, MapPin } from "lucide-react";
 import { useMyProfile } from "@/features/profiles/queries";
 import { usePlace } from "@/features/places/queries";
 import composerStyles from "@/features/reviews/components/review-composer.module.css";
-import type { Schema } from "@/lib/api/types";
+import type { MediaRef } from "@/lib/data/types";
 import { Avatar, EmptyState, Loading } from "@/shared/ui/components";
 import { ComposerMedia } from "@/shared/ui/composer-media";
 import { useUIStore } from "@/shared/ui/provider";
@@ -26,7 +26,7 @@ export function PostEditor({ placeId }: { placeId: string }) {
   const notify = useUIStore((state) => state.notify);
   const createPost = useCreatePost();
   const [text, setText] = useState("");
-  const [photos, setPhotos] = useState<Schema["MediaRef"][]>([]);
+  const [photos, setPhotos] = useState<MediaRef[]>([]);
   const [error, setError] = useState("");
   const [published, setPublished] = useState(false);
   const publishLock = useRef(false);

@@ -1,11 +1,11 @@
 import { containsPosition, type MapArea } from "@/features/places/map-area";
 import type { MapHighlight } from "@/lib/data/types";
-import type { Place, PlaceDetail, ReviewFeedEntry } from "@/lib/api/types";
+import type { Place, PlaceDetail, ReviewEntry } from "@/lib/data/types";
 
 /** Why a place is on the home map, strongest signal first. */
 export type MapReason =
   | { kind: "search"; query: string }
-  | { kind: "review"; entries: ReviewFeedEntry[] }
+  | { kind: "review"; entries: ReviewEntry[] }
   | { kind: "trending"; weeklySaves: number; rank: number; rankScope: string }
   | { kind: "opened"; openedAt: string }
   | { kind: "saved" };
@@ -45,7 +45,7 @@ export function homeMapFilterParam(filter: HomeMapFilter): string | null {
  * NEW: reviews first written in the last 7 days by profiles I follow
  * (policy: an edit does not renew it), newest change first.
  */
-export function recentReviews(entries: ReviewFeedEntry[], now: number): ReviewFeedEntry[] {
+export function recentReviews(entries: ReviewEntry[], now: number): ReviewEntry[] {
   const cutoff = now - RECENT_DAYS * 86_400_000;
   return entries
     .filter(({ record }) => {
@@ -81,7 +81,7 @@ export type HomeMapPlaces = {
 // `keep` (the selected or open place) is always drawn.
 export function buildHomeMap(
   areaPlaces: Place[],
-  reviews: ReviewFeedEntry[],
+  reviews: ReviewEntry[],
   highlights: MapHighlight[],
   filter: HomeMapFilter,
   now: number,
@@ -96,7 +96,7 @@ export function buildHomeMap(
     reasons.set(place.id, list);
   };
 
-  const reviewsByPlace = new Map<string, ReviewFeedEntry[]>();
+  const reviewsByPlace = new Map<string, ReviewEntry[]>();
   for (const entry of reviews) {
     reviewsByPlace.set(entry.place.id, [...(reviewsByPlace.get(entry.place.id) ?? []), entry]);
   }

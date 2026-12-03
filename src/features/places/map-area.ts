@@ -1,8 +1,8 @@
-import type { Schema } from "@/lib/api/types";
+import type { MapBounds, Position } from "@/lib/data/types";
 
 export type MapArea = {
-  bounds: Schema["MapQuery"]["bounds"];
-  center: Schema["Position"];
+  bounds: MapBounds;
+  center: Position;
 };
 
 /** The most places one map request returns (MapQuery's limit maximum). */
@@ -31,7 +31,7 @@ export function snapArea({ bounds, center }: MapArea): MapArea {
   };
 }
 
-export function containsPosition(area: MapArea, { latitude, longitude }: Schema["Position"]) {
+export function containsPosition(area: MapArea, { latitude, longitude }: Position) {
   const { south, west, north, east } = area.bounds;
   return latitude >= south && latitude <= north && longitude >= west && longitude <= east;
 }

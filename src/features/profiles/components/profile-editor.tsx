@@ -6,7 +6,7 @@ import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe, Pencil } from "lucide-react";
-import type { Profile } from "@/lib/api/types";
+import type { MyProfile } from "@/lib/data/types";
 import { IMAGE_ACCEPT, imageProblem, media } from "@/lib/data/media";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,7 +20,7 @@ export function ProfileEditor({
   onClose,
   onBusyChange,
 }: {
-  profile: Profile;
+  profile: MyProfile;
   onClose: () => void;
   onBusyChange?: (busy: boolean) => void;
 }) {

@@ -1,10 +1,10 @@
-import type { Schema } from "./api/types";
+import type { MediaRef } from "./data/types";
 
 export type ReviewDraft = {
   rating: number | null;
   review: string;
   updatedAt: string;
-  photos?: Schema["MediaRef"][];
+  photos?: MediaRef[];
 };
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const key = (profileId: string, placeId: string) =>

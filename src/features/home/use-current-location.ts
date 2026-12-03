@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 
 type Location = {
   status: "pending" | "ready" | "denied" | "unavailable";

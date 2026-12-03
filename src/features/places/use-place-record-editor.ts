@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import type { PlaceRecord, RecordPatch } from "@/lib/api/types";
+import type { PlaceRecord, RecordPatch } from "@/lib/data/types";
 import { useRecordActions } from "./hooks";
 import { useUIStore } from "@/shared/ui/provider";
 import type { Editor } from "./options";

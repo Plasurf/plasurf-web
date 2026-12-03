@@ -7,7 +7,7 @@ import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
 import { useMyProfile } from "@/features/profiles/queries";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
-import type { Post, ReviewFeedEntry, Schema } from "@/lib/api/types";
+import type { Post, ProfileRef, ReviewEntry } from "@/lib/data/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
@@ -27,7 +27,7 @@ export function FeedCards({
   onAuthor,
 }: {
   items: FeedItem[];
-  onAuthor: (author: Schema["ProfileSummary"]) => void;
+  onAuthor: (author: ProfileRef) => void;
 }) {
   return (
     <div className={`ig-posts ${layoutStyles.root}`}>
@@ -46,7 +46,7 @@ export function FeedCards({
 }
 
 function FeedAuthor({ author, date, review = false, index, onAuthor }: {
-  author: Schema["ProfileSummary"];
+  author: ProfileRef;
   date: string;
   review?: boolean;
   index: number;
@@ -161,7 +161,7 @@ function PlaceReviewCard({
   index,
   onAuthor,
 }: {
-  entry: ReviewFeedEntry;
+  entry: ReviewEntry;
   index: number;
   onAuthor: () => void;
 }) {

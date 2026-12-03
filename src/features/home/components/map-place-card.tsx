@@ -7,14 +7,14 @@ import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X 
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
 import { usePlaceDescription, usePlaceSavers } from "@/features/places/queries";
-import type { Place, Schema } from "@/lib/api/types";
+import type { Place, ProfileRef } from "@/lib/data/types";
 import { Avatar, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
 import { REASON_BADGE, formatDistance, relativeDays, type MapReason } from "../map-places";
 import styles from "./map-place-card.module.css";
 
-const displayName = (profile: Schema["ProfileSummary"]) => profile.nickname ?? profile.username;
+const displayName = (profile: ProfileRef) => profile.nickname ?? profile.username;
 
 // A pin's preview: the strongest reason it is on the map comes first, then
 // the same place row on every card, then a body and action for that reason.

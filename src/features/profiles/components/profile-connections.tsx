@@ -5,7 +5,7 @@ import { useMyProfile, useProfileConnections } from "@/features/profiles/queries
 import { useFollow, useRelationship } from "@/features/relationships/queries";
 
 import { useMemo, useState } from "react";
-import type { ConnectionDirection, Schema } from "@/lib/api/types";
+import type { ConnectionDirection } from "@/lib/data/types";
 import { Loading, Modal } from "@/shared/ui/components";
 import { ProfileListPerson } from "./profile-list-person";
 import { ProfilePreview } from "./profile-preview";

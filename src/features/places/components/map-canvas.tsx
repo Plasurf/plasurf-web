@@ -3,7 +3,7 @@ import { useMyRecordIndex } from "@/features/places/hooks";
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 import { revealOffset, type MapArea } from "@/features/places/map-area";
 import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap } from "../use-kakao-map";
 import { PlaceMarker, type MapPlace } from "./place-marker";

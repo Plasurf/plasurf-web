@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { snapArea, type MapArea } from "@/features/places/map-area";
 import { useAreaPlaces, usePlaceSearch } from "@/features/places/queries";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 
 const areaKey = (area: MapArea) => JSON.stringify(snapArea(area).bounds);
 let nextSearchId = 0;

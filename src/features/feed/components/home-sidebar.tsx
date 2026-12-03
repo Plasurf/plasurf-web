@@ -10,7 +10,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSuggestedProfiles } from "@/features/profiles/queries";
 import { useFollow, useRelationships } from "@/features/relationships/queries";
-import type { Schema } from "@/lib/api/types";
 import type { ProfileSuggestion } from "@/lib/data/types";
 import { useDiscoveryPlaces } from "../queries";
 

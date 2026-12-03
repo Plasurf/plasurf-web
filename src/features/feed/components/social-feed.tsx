@@ -7,7 +7,7 @@ import { CheckCircle2 } from "lucide-react";
 import { useHomeTimeline } from "@/features/feed/queries";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import { useMyProfile } from "@/features/profiles/queries";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { EmptyState, Loading } from "@/shared/ui/components";
 import { HomeSidebar } from "./home-sidebar";
 import { FeedCards } from "./feed-cards";
@@ -18,8 +18,8 @@ export function SocialFeed() {
   const router = useRouter();
   const { data: profile } = useMyProfile();
   const hasEntries = items.length > 0;
-  const [friend, setFriend] = useState<Schema["ProfileSummary"]>();
-  function openAuthor(author: Schema["ProfileSummary"]) {
+  const [friend, setFriend] = useState<ProfileRef>();
+  function openAuthor(author: ProfileRef) {
     if (author.id === profile?.id) router.push("/profile");
     else setFriend(author);
   }

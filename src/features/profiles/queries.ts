@@ -1,7 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { useMutation, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ConnectionDirection, Schema } from "../../lib/api/types";
+import type { ConnectionDirection } from "../../lib/data/types";
 import { profiles } from "@/lib/data/profiles";
 import { relationships } from "@/lib/data/relationships";
 import type { ProfilePatch } from "@/lib/data/types";

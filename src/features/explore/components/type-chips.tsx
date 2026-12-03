@@ -1,6 +1,6 @@
 "use client";
 
-import type { Place, Schema } from "@/lib/api/types";
+import type { Category, Place } from "@/lib/data/types";
 import type { ExploreUpdate } from "../curation";
 
 // Type chips narrow an existing result set. Only types present in the
@@ -12,7 +12,7 @@ export function TypeChips({
   update,
 }: {
   places: Place[];
-  types: Schema["PlaceType"][];
+  types: Category[];
   type?: string;
   update: ExploreUpdate;
 }) {

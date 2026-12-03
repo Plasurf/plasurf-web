@@ -1,9 +1,10 @@
-import type { ReviewFeedEntry, Schema } from "../api/types";
+import type { ProfileInfo } from "./data";
+import type { ReviewEntry } from "../data/types";
 import { friends, places, profileSummary } from "./data";
 
 // A local editorial selection; no recommendation endpoint is invented.
 export const suggestedProfiles: {
-  profile: Schema["ProfileInfo"];
+  profile: ProfileInfo;
   placeId: string;
   review: string;
 }[] = [
@@ -64,7 +65,7 @@ export const suggestedProfiles: {
       "둘이 앉아 천천히 식사하기 좋았어요. 다음엔 다른 메뉴도 맛보고 싶네요.",
   },
 ];
-export const suggestedFeed: ReviewFeedEntry[] = suggestedProfiles.map((item) => {
+export const suggestedFeed: ReviewEntry[] = suggestedProfiles.map((item) => {
   const place = places.find((p) => p.id === item.placeId)!;
   return {
     place,

@@ -3,14 +3,14 @@ import { MAX_MEMO } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import layoutStyles from "./place-detail.module.css";
 import { Check, LockKeyhole } from "lucide-react";
-import type { PlaceDetail, PlaceRecord, Profile } from "@/lib/api/types";
+import type { MyProfile, PlaceDetail, PlaceRecord } from "@/lib/data/types";
 import { Modal, TypeIcon, Loading } from "@/shared/ui/components";
 import { ReviewViewer } from "@/features/reviews/components/review-viewer";
 import { visibilityOptions, visitOptions } from "../options";
 import { usePlaceOptions } from "../queries";
 import type { usePlaceRecordEditor } from "../use-place-record-editor";
 export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
-  id: string; record: PlaceRecord; place: PlaceDetail["place"]; profile: Profile | null; editing: ReturnType<typeof usePlaceRecordEditor>;
+  id: string; record: PlaceRecord; place: PlaceDetail["place"]; profile: MyProfile | null; editing: ReturnType<typeof usePlaceRecordEditor>;
 }) {
   const { editor, memo, setMemo, busy, editError, setEditError, viewingReview, setViewingReview, deleting, setDeleting, setEditor, patch, apply } = editing;
   const optionsQuery = usePlaceOptions(editor === "icon");

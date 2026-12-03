@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Flag, LockKeyhole, Star } from "lucide-react";
 import { useMyPlaceRecord } from "@/features/places/hooks";
-import type { PlaceRecord, Schema } from "@/lib/api/types";
+import type { MediaRef, PlaceRecord } from "@/lib/data/types";
 import { Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { RestrictedBadge } from "@/shared/ui/restriction";
@@ -75,7 +75,7 @@ export function OwnPlaceRecord({
 
 function RecordCover({ place, photos }: {
   place: MyPlaceEntry["place"];
-  photos: Schema["MediaRef"][];
+  photos: MediaRef[];
 }) {
   const [selected, setSelected] = useState(0);
   const index = Math.min(selected, Math.max(0, photos.length - 1));

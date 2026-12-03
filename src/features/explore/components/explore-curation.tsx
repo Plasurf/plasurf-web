@@ -7,7 +7,7 @@ import Link from "next/link";
 import { ArrowLeft, ChevronRight, Map } from "lucide-react";
 import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { useMyRecordIndex } from "@/features/places/hooks";
-import type { Schema } from "@/lib/api/types";
+import type { Category } from "@/lib/data/types";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { buildCollections, buildTypeShelves, placesOfType, type CollectionId } from "../curation";
@@ -30,7 +30,7 @@ function useCuration() {
   return { discovery, places, collections, guest };
 }
 
-export function ExploreCuration({ types }: { types: Schema["PlaceType"][] }) {
+export function ExploreCuration({ types }: { types: Category[] }) {
   const { discovery, places, collections, guest } = useCuration();
   const shelves = buildTypeShelves(places, types);
 
@@ -133,7 +133,7 @@ export function ExploreCollection({
   type,
 }: {
   collection?: CollectionId;
-  type?: Schema["PlaceType"];
+  type?: Category;
 }) {
   const { discovery, places, collections } = useCuration();
   const collection = collections.find((c) => c.id === id);

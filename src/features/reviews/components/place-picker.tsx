@@ -8,7 +8,7 @@ import { usePlaceSearch } from "@/features/places/queries";
 import { useMyRecords } from "@/features/places/queries";
 import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 
 export function PlacePicker({ onClose, onSelect, forPost = false }: {
   onClose: () => void;

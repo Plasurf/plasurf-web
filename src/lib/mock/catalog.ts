@@ -1,6 +1,6 @@
-import type { Place, Schema } from "../api/types";
+import type { Category, Place } from "../data/types";
 
-export const types: Schema["PlaceType"][] = [
+export const types: Category[] = [
   { code: "cafe", name: "카페", iconCode: "coffee" },
   { code: "restaurant", name: "음식점", iconCode: "utensils" },
   { code: "bar", name: "술집", iconCode: "wine" },

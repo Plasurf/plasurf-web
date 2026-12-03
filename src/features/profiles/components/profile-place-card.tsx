@@ -4,7 +4,7 @@ import { SaveButton } from "@/features/places/components/save-button";
 
 import Link from "next/link";
 import { Check, Flag, LockKeyhole, Star } from "lucide-react";
-import type { Place, PlaceRecord, Schema } from "@/lib/api/types";
+import type { OwnReview, Place, PlaceRecord, Review } from "@/lib/data/types";
 import { TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./profile-place-card.module.css";
@@ -22,8 +22,8 @@ export function ProfilePlaceCard({
   place: Pick<Place, "id" | "name" | "address" | "photo" | "primaryType"> & { businessStatus?: Place["businessStatus"] };
   iconCode?: string | null;
   review?:
-  | Schema["OwnRepresentativeRecord"]
-  | Schema["RepresentativeRecord"]
+  | OwnReview
+  | Review
   | null;
   privateRecord?: Pick<PlaceRecord, "memo" | "visitStatus">;
   loading?: boolean;

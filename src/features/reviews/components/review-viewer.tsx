@@ -5,7 +5,7 @@ import layoutStyles from "./../../places/components/place-detail.module.css";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, MapPin, PenLine, Star, Trash2 } from "lucide-react";
-import type { Schema } from "@/lib/api/types";
+import type { OwnReview, Review } from "@/lib/data/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { RestrictionNote } from "@/shared/ui/restriction";
 
@@ -20,7 +20,7 @@ export function ReviewViewer({
   title,
   children,
 }: {
-  review: Schema["OwnRepresentativeRecord"] | Schema["RepresentativeRecord"];
+  review: OwnReview | Review;
   profile: ProfileView | null;
   placeName: string;
   placeHref?: string;

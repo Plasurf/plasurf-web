@@ -13,7 +13,7 @@ import { ProfileBio } from "./profile-bio";
 import { ProfileSettings } from "./profile-settings";
 import settingsStyles from "./profile-settings.module.css";
 import { ProfileConnections } from "./profile-connections";
-import type { ConnectionDirection } from "@/lib/api/types";
+import type { ConnectionDirection } from "@/lib/data/types";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { RestrictionNote } from "@/shared/ui/restriction";
 import { useProfileCollection } from "../queries";

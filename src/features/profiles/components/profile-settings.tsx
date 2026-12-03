@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { accounts } from "@/lib/data/accounts";
-import type { Profile } from "@/lib/api/types";
+import type { MyProfile } from "@/lib/data/types";
 import { Modal } from "@/shared/ui/components";
 import { BlockedProfilesPanel, CloseFriendsPanel } from "@/features/relationships/components/relationship-panels";
 import { ProfileEditor } from "./profile-editor";
@@ -23,7 +23,7 @@ export function ProfileSettings({
   profile,
   onClose,
 }: {
-  profile: Profile;
+  profile: MyProfile;
   onClose: () => void;
 }) {
   const router = useRouter();

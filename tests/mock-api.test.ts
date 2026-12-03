@@ -6,17 +6,7 @@ import {
   STORAGE_KEY,
   consents,
 } from "../src/lib/mock/engine";
-import type {
-  ReviewFeedEntry,
-  Page,
-  PlaceDetail,
-  PlaceRecord,
-  RecordPatch,
-  NewPost,
-  Post,
-  Schema,
-  Session,
-} from "../src/lib/api/types";
+import type { NewPost, Page, PlaceDetail, PlaceRecord, Post, RecordPatch, ReviewEntry, Session } from "../src/lib/data/types";
 import type { ProfilePatch, ProfileView } from "../src/lib/data/types";
 
 function setup() {
@@ -246,7 +236,7 @@ test("public record reads work independently of saving and distinguish an empty 
   engine.logout();
   await assert.rejects(
     savedPlaces(engine, "suggested-hana"),
-    { status: 401 },
+    { kind: "unauthenticated" },
   );
 });
 
@@ -744,7 +734,7 @@ test("saving twice stays unique across logout, re-login and a new browser engine
   engine.logout();
   await assert.rejects(
     myRecords(engine, "saved"),
-    { code: "AUTHENTICATION_REQUIRED", status: 401 },
+    { code: "AUTHENTICATION_REQUIRED", kind: "unauthenticated" },
   );
   const reloaded = new MockEngine(storage);
   reloaded.startSocialLogin();
@@ -935,7 +925,7 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
     "anonymous",
   );
   await assert.rejects(patchRecord(expired, "p1", { saved: true }), {
-    status: 401,
+    kind: "unauthenticated",
   });
   storage.setItem(STORAGE_KEY, "invalid json");
   const recovered = new MockEngine(storage);

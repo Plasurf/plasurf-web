@@ -1,10 +1,10 @@
-import type { Schema } from "../api/types";
+import type { ProfileInfo } from "./data";
 import { demoProfile, friends } from "./data";
 import { suggestedProfiles } from "./suggestions";
 
 // Background members let the mock paginate the same counts shown on profiles.
 const names = ["서연", "도윤", "지우", "하준", "수아", "시우", "예린", "민재", "채원", "유나", "준서", "다은"];
-const members: Schema["ProfileInfo"][] = Array.from({ length: 160 }, (_, index) => ({
+const members: ProfileInfo[] = Array.from({ length: 160 }, (_, index) => ({
   id: `member-${index + 1}`,
   username: `surfer.${String(index + 1).padStart(3, "0")}`,
   nickname: [0, 4, 8].includes(index) ? null : names[index % names.length],

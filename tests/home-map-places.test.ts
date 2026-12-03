@@ -13,7 +13,7 @@ import {
 } from "../src/features/home/map-places";
 import { feed, places } from "../src/lib/mock/data";
 import { mapHighlights } from "../src/lib/mock/highlights";
-import type { Place, PlaceDetail } from "../src/lib/api/types";
+import type { Place, PlaceDetail } from "../src/lib/data/types";
 
 const now = Date.parse("2026-12-02T09:00:00Z");
 const place = (id: string) => places.find((p) => p.id === id)!;

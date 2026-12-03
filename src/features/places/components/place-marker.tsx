@@ -3,7 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark } from "lucide-react";
-import type { Place } from "@/lib/api/types";
+import type { Place } from "@/lib/data/types";
 import type { KakaoOverlay } from "@/lib/kakao-maps";
 import { TypeIcon } from "@/shared/ui/components";
 import type { KakaoMapRuntime } from "../use-kakao-map";
