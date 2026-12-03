@@ -6,7 +6,7 @@ import { DataError } from "../data/errors";
 import type {
   AreaPlaces, AreaQuery, FeedItem, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, NewPost, OwnReview,
   FeedReview, MyProfile, Page as DataPage, Place, Post, ProfilePatch, ProfileView, ReviewEntry, SavedPlace,
-  PlaceDetail, PlaceOptions, Review, ReviewPatch,
+  PlaceDetail, PlaceOptions, Review, ReviewPatch, Notification, NotificationList,
   ProfileRef, ProfileSuggestion, Relationship, ReportReason, ReportReceipt, ReportSnapshot, ReportTarget,
 } from "../data/types";
 import { mapHighlights } from "./highlights";
@@ -56,6 +56,8 @@ type Account = {
   blockedIds: string[];
   /** Followers this profile ended (block, removal); static mock data keeps them otherwise. */
   removedFollowerIds: string[];
+  /** Notifications opened one by one (policy: 앱 내 알림). */
+  readNotificationIds?: string[];
 };
 type StoredFollowRequest = {
   id: string;
@@ -735,6 +737,50 @@ export class MockEngine {
   private blocked(viewer: Account, id: string) {
     return viewer.blockedIds.includes(id) || !!this.accountForProfile(id)?.blockedIds.includes(viewer.profile.id);
   }
+  // ---- notifications (lib/data/notifications.ts) ----
+
+  private notificationItems(account: Account): Omit<Notification, "read">[] {
+    // Received requests: actionable while pending (the profile is private),
+    // kept without an action once the recipient decided them.
+    const requests = this.db.followRequests
+      .filter((request) => request.recipientId === account.profile.id && (
+        request.decidedByRecipient ||
+        (request.state === "pending" && account.profile.visibility === "private")))
+      .flatMap((request): Omit<Notification, "read">[] => {
+        const actor = this.summaryOf(request.senderId);
+        return actor ? [{
+          id: `notification-${request.id}`,
+          kind: "followRequestReceived",
+          createdAt: request.createdAt,
+          actor,
+          followRequestId: request.state === "pending" ? request.id : null,
+        }] : [];
+      });
+    const samples: Omit<Notification, "read">[] = account.profile.id !== demoProfile.id ? [] : [
+      { id: "n1", kind: "followerAdded", createdAt: "2026-11-30T04:00:00Z", actor: profileSummary(friends[0]), followRequestId: null },
+      { id: "n2", kind: "followRequestApproved", createdAt: "2026-11-29T08:00:00Z", actor: profileSummary(friends[1]), followRequestId: null },
+    ];
+    return [...requests, ...samples]
+      .filter((item) => !this.blocked(account, item.actor.id))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  }
+  notifications(): NotificationList {
+    const account = this.account();
+    const read = new Set(account.readNotificationIds ?? []);
+    const items = this.notificationItems(account).map((item) => ({ ...item, read: read.has(item.id) }));
+    return { items, unreadCount: items.filter((item) => !item.read).length };
+  }
+  openNotification(id: string): Notification {
+    const account = this.account();
+    const item = this.notificationItems(account).find((candidate) => candidate.id === id);
+    if (!item) throw new DataError("NOTIFICATION_NOT_FOUND", "알림을 찾을 수 없어요.", "notFound");
+    account.readNotificationIds ??= [];
+    if (!account.readNotificationIds.includes(id)) {
+      account.readNotificationIds.push(id);
+      this.persist();
+    }
+    return { ...item, read: true };
+  }
   private summaryOf(id: string): ProfileRef | undefined {
     const info = this.profileInfo(id);
     return info && profileSummary(info);
@@ -1245,46 +1291,6 @@ export class MockEngine {
       }
     }
     const account = this.account();
-    if (path === "/api/v1/me/notifications") {
-      // Received requests: actionable while pending (the profile is private),
-      // kept without an action once the recipient decided them.
-      const requests = this.db.followRequests
-        .filter((request) => request.recipientId === account.profile.id && (
-          request.decidedByRecipient ||
-          (request.state === "pending" && account.profile.visibility === "private")))
-        .flatMap((request): Schema["Notification"][] => {
-          const actor = this.summaryOf(request.senderId);
-          return actor ? [{
-            id: `notification-${request.id}`,
-            kind: "followRequestReceived",
-            createdAt: request.createdAt,
-            actor,
-            followRequestId: request.state === "pending" ? request.id : null,
-          }] : [];
-        });
-      const samples: Schema["Notification"][] = account.profile.id !== demoProfile.id ? [] : [
-        {
-          id: "n1",
-          kind: "followerAdded",
-          createdAt: "2026-11-30T04:00:00Z",
-          actor: profileSummary(friends[0]),
-          followRequestId: null,
-        },
-        {
-          id: "n2",
-          kind: "followRequestApproved",
-          createdAt: "2026-11-29T08:00:00Z",
-          actor: profileSummary(friends[1]),
-          followRequestId: null,
-        },
-      ];
-      return {
-        items: [...requests, ...samples]
-          .filter((item) => !item.actor || !this.blocked(account, item.actor.id))
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-        nextCursor: null,
-      } satisfies Schema["NotificationPage"];
-    }
     throw new ApiError("NOT_FOUND", "요청한 화면을 찾을 수 없어요.", 404);
   }
 }

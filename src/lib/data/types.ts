@@ -266,3 +266,21 @@ export type ProfilePatch = {
 export type SavedPlace = Pick<Place, "id" | "name" | "address" | "position" | "primaryType" | "businessStatus" | "photo"> & {
   effectiveIconCode: string;
 };
+
+// ---- Notifications (product policy: 앱 내 알림) ----
+
+export type NotificationKind = "followRequestReceived" | "followRequestApproved" | "followerAdded";
+
+export type Notification = {
+  id: string;
+  kind: NotificationKind;
+  createdAt: string;
+  /** Who it is about, as the viewer may see them now. */
+  actor: ProfileRef;
+  /** Set only while the request can still be decided by me. */
+  followRequestId: string | null;
+  /** Read once opened on its own; opening the list does not read it. */
+  read: boolean;
+};
+
+export type NotificationList = { items: Notification[]; unreadCount: number };

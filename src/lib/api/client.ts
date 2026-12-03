@@ -54,8 +54,6 @@ export const api = {
     }),
   completeSignup: (body: Schema["SignupCompletion"]) =>
     request<Session>("POST", "/signup", body),
-  notifications: (options: PageOptions = {}) =>
-    request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
   uploadMedia: (file: File) => {
     const body = new FormData();
     body.set("file", file);

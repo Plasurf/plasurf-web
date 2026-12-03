@@ -23,8 +23,7 @@ function fails(run: () => unknown, code: string) {
   assert.throws(run, (error) => error instanceof DataError && error.code === code);
 }
 
-const notifications = (store: MockEngine) =>
-  store.request<Schema["NotificationPage"]>("GET", "/api/v1/me/notifications");
+const notifications = async (store: MockEngine) => store.notifications();
 const me = async (store: MockEngine) => store.myProfile();
 const updateMe = async (store: MockEngine, patch: ProfilePatch) => store.updateMyProfile(patch);
 const savedPlaces = async (store: MockEngine, id: string) => ({ items: store.profileSavedPlaces(id), nextCursor: null });
@@ -130,4 +129,21 @@ test("report notes are counted in code points after trimming and NFC (공통 입
   fails(() => store.report({ target: other, version: store.reportSnapshot(other).version, reason: "other", note: "😀".repeat(1001) }), "REPORT_NOTE_TOO_LONG");
   // A decomposed Hangul syllable (2 code points) is one after NFC.
   assert.equal(textLength("\u1100\u1161"), 1);
+});
+
+test("opening one notification reads it; listing them does not", async () => {
+  const store = setup();
+  const first = await notifications(store);
+  assert.ok(first.unreadCount > 0);
+  assert.equal(first.unreadCount, first.items.filter((item) => !item.read).length);
+  const again = await notifications(store);
+  assert.equal(again.unreadCount, first.unreadCount, "listing keeps everything unread");
+  const opened = store.openNotification(first.items[0].id);
+  assert.equal(opened.read, true);
+  const after = await notifications(store);
+  assert.equal(after.unreadCount, first.unreadCount - 1);
+  assert.equal(after.items.find((item) => item.id === opened.id)?.read, true);
+  store.openNotification(opened.id);
+  assert.equal((await notifications(store)).unreadCount, after.unreadCount, "opening twice counts once");
+  fails(() => store.openNotification("missing"), "NOTIFICATION_NOT_FOUND");
 });

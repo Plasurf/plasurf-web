@@ -2,8 +2,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { feed } from "@/lib/data/feed";
 import { places } from "@/lib/data/places";
-import { readAllPages } from "@/lib/api/pagination";
-import { api } from "../../lib/api/client";
 import { keys } from "../../shared/query/keys";
 import { useAccountId, usePublicDataReady } from "../auth/queries";
 
@@ -31,15 +29,6 @@ export function useHomeTimeline() {
     error: query.error?.message ?? "",
   };
 }
-export function useNotifications(enabled: boolean) {
-  const accountId = useAccountId();
-  return useQuery({
-    queryKey: [...keys.account(accountId), "notifications"],
-    queryFn: ({ signal }) => readAllPages(api.notifications, signal),
-    enabled: !!accountId && enabled,
-  });
-}
-
 export function useDiscoveryPlaces() {
   const accountId = useAccountId();
   const ready = usePublicDataReady();

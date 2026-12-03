@@ -609,3 +609,21 @@ test("authors see their own restricted review and profile with the restriction s
   await page.goto("/profile");
   await expect(page.getByText(/내 프로필이 다른 회원에게 보이지 않아요/)).toBeVisible();
 });
+
+test("notifications stay unread until one is opened, and the bell counts them", async ({ page }) => {
+  await page.goto("/");
+  const bell = page.getByRole("button", { name: /^알림/ }).first();
+  await expect(bell).toHaveAccessibleName(/읽지 않은 알림 2개/);
+  await bell.click();
+  const panel = page.getByRole("dialog", { name: "알림" });
+  await expect(panel.getByText("(읽지 않음)")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(bell).toHaveAccessibleName(/읽지 않은 알림 2개/);
+  await bell.click();
+  await panel.getByRole("link", { name: /나를 팔로우하기 시작했어요/ }).click();
+  await expect(page).toHaveURL(/\/profiles\//);
+  await expect(bell).toHaveAccessibleName(/읽지 않은 알림 1개/);
+  await page.reload();
+  await expect(bell).toHaveAccessibleName(/읽지 않은 알림 1개/);
+});

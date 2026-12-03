@@ -160,24 +160,6 @@
 }
 
 /* Notifications */
-.notice {
-  display: grid;
-  flex: 1;
-  gap: 10px;
-  min-width: 0;
-}
-
-.decision {
-  display: flex;
-  gap: 8px;
-}
-
-.decision > :global(.button) {
-  min-height: 34px;
-  padding: 6px 16px;
-  font-size: 0.8125rem;
-}
-
 .over {
   color: var(--red);
 }

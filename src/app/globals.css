@@ -183,13 +183,6 @@ body:has(dialog[open]) {
   gap: 12px;
   border-top: 1px solid #f1f2f4;
 }
-.notification-item p {
-  line-height: 1.7;
-}
-.notification-item small {
-  display: block;
-  margin-top: 4px;
-}
 .place-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1036,9 +1029,6 @@ body:has(dialog[open]) {
   .feed-layout {
     grid-template-columns: 1fr;
   }
-  .notification-item p {
-    font-size: 14px;
-  }
   .toast {
     font-size: 13px;
     padding: 12px;
@@ -1271,13 +1261,6 @@ a {
 .notification-item {
   padding: 18px 0;
   border-color: #efefef;
-}
-.notification-item p {
-  font-size: 0.875rem;
-}
-.notification-item small {
-  font-size: 0.75rem;
-  color: #737373;
 }
 .ig-share-place {
   text-align: center;

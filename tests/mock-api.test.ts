@@ -361,10 +361,7 @@ test("a new account only sees the people it follows across feed, place records, 
   assert.equal(map.items[0].savedByFollowing, true);
   assert.deepEqual(
     (
-      await engine.request<Schema["NotificationPage"]>(
-        "GET",
-        "/api/v1/me/notifications",
-      )
+      engine.notifications()
     ).items,
     [],
   );

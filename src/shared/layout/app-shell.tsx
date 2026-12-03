@@ -11,8 +11,8 @@ import { Compass, Bell, Home, LogOut, Menu, RotateCcw, Route, Search, PenLine, S
 import { api } from "@/lib/api/client";
 import { mockMode } from "@/lib/api/runtime";
 import { demoControls } from "@/lib/demo";
-import { useNotifications } from "@/features/feed/queries";
-import { NotificationItem } from "@/features/relationships/components/notification-item";
+import { useNotifications } from "@/features/notifications/queries";
+import { NotificationItem, UnreadBadge } from "@/features/notifications/components/notification-item";
 import { isPublicPath } from "@/features/auth/return-path";
 import { GuestShell } from "./guest-shell";
 import { useUIStore } from "@/shared/ui/provider";
@@ -55,6 +55,7 @@ function ShellTools({
   searchOpen,
   creating,
   notificationsOpen,
+  unreadCount,
   onSearch,
   onCreate,
   onNotifications,
@@ -62,6 +63,7 @@ function ShellTools({
   searchOpen: boolean;
   creating: boolean;
   notificationsOpen: boolean;
+  unreadCount: number;
   onSearch: () => void;
   onCreate: () => void;
   onNotifications: () => void;
@@ -93,13 +95,15 @@ function ShellTools({
       <button
         type="button"
         className="icon-button"
-        aria-label="알림"
+        aria-label={unreadCount ? `알림, 읽지 않은 알림 ${unreadCount}개` : "알림"}
         title="알림"
         aria-haspopup="dialog"
         aria-expanded={notificationsOpen}
         onClick={onNotifications}
+        style={{ position: "relative" }}
       >
         <Bell size={23} strokeWidth={1.7} />
+        <UnreadBadge count={unreadCount} />
       </button>
     </div>
   );
@@ -119,8 +123,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setCreating = useUIStore((state) => state.setCreating);
   const flowOpen = useUIStore((state) => state.flowOpen);
   const setFlowOpen = useUIStore((state) => state.setFlowOpen);
-  const notices = useNotifications(utility === "notifications");
+  const notices = useNotifications();
   const notifications = notices.data?.items ?? [];
+  const unreadCount = notices.data?.unreadCount ?? 0;
   const noticeBusy = notices.isPending;
   const [placeSearch, setPlaceSearch] = useState("");
   const authPage =
@@ -156,6 +161,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   function openNotifications() {
     setUtility("notifications");
+    // Fresh list on open; listing does not mark anything read.
+    void notices.refetch();
   }
   function isActive(href: string) {
     return href === "/" ? home : path.startsWith(href);
@@ -217,6 +224,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             searchOpen={utility === "search"}
             creating={creating}
             notificationsOpen={utility === "notifications"}
+            unreadCount={unreadCount}
             onSearch={() => setUtility("search")}
             onCreate={() => setCreating(true)}
             onNotifications={() => void openNotifications()}
@@ -293,6 +301,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             searchOpen={utility === "search"}
             creating={creating}
             notificationsOpen={utility === "notifications"}
+            unreadCount={unreadCount}
             onSearch={() => setUtility("search")}
             onCreate={() => setCreating(true)}
             onNotifications={() => void openNotifications()}
