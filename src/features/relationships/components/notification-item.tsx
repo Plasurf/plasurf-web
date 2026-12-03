@@ -21,7 +21,7 @@ export function NotificationItem({ notification, index }: { notification: Schema
   async function answer(decision: "approve" | "reject") {
     if (!followRequestId || decide.isPending) return;
     try {
-      await decide.mutateAsync({ id: followRequestId, decision });
+      await decide.mutateAsync({ requestId: followRequestId, decision, profileId: actor?.id });
       notify(decision === "approve" ? "팔로우 요청을 승인했어요." : "팔로우 요청을 거절했어요.");
     } catch (error) {
       notify((error as Error).message, true);

@@ -83,8 +83,9 @@ src/shared/
   styles/                # 공통 디자인 토큰
   ui/                    # 공통 UI와 Zustand UI store
   layout/                # 사이드바·상단 도구·앱 셸
-src/lib/api/             # OpenAPI DTO와 fetch 전송 계층
-src/lib/mock/            # MSW HTTP handler, 데모 저장소·fixture
+src/lib/data/            # 정책·시나리오 기준 클라이언트 함수와 도메인 타입 (새 데이터 계층)
+src/lib/api/             # 임시 OpenAPI DTO와 fetch 전송 계층 (옮겨 가는 중)
+src/lib/mock/            # 데모 저장소·fixture, 남은 화면용 MSW HTTP handler
 src/lib/discovery/       # 추천 기능의 데이터 공급 경계
 ```
 
@@ -129,7 +130,18 @@ src/lib/discovery/       # 추천 기능의 데이터 공급 경계
 
 가입·로그인 외에 메모, 방문 상태, 공개 범위, 저장 아이콘과 대표 기록 작성·수정을 체험할 수 있다. 저장을 해제하면 확인 창을 거치며, 아이콘은 해제되고 메모·방문 상태·대표 기록은 유지된다. 별점은 1~5점, 0.5점 단위다.
 
-## Mock 경계
+## 데이터 계층 전환
+
+API는 아직 정하지 않았다. `plasurf-specs`의 OpenAPI는 임시 초안이라 화면이 그 경로와 응답 형태에 묶이지 않도록, 화면은 `src/lib/data`의 클라이언트 함수만 부르는 구조로 옮기는 중이다.
+
+- `src/lib/data/types.ts`: `plasurf-docs` 정책 용어로 정한 도메인 타입. API 계약에서 생성하지 않는다.
+- `src/lib/data/<영역>.ts`: 정책 영역·시나리오별 함수 목록(인터페이스)과 현재 구현. 지금 구현은 `runMock`으로 브라우저 안의 mock 저장소를 HTTP 없이 직접 부른다. API가 정해지면 같은 함수 목록에 실제 서버 구현을 붙인다.
+- `src/lib/data/errors.ts`: 화면이 설명할 수 있는 실패(`DataError`). `code`는 관련 정책 규칙을 가리킨다.
+- `src/lib/data/text.ts`: 공통 입력 기준의 글자 수. 항목별 공백 처리 후 NFC 정규화한 값의 코드 포인트 수로 세며, 화면 표시·검증과 저장소 검증이 같이 쓴다. 옮긴 영역부터 `length`·`maxLength` 대신 이 함수를 쓴다.
+- 옮긴 영역: **관계**(`relationships.ts`: 팔로우·요청·친한 친구·차단), **신고**(`safety.ts`). 나머지 영역(장소·기록·피드·프로필·알림·계정)은 아직 아래 HTTP 경로를 쓴다. 모두 옮기면 MSW와 OpenAPI 타입을 걷어낸다.
+- mock 저장소(`src/lib/mock/engine.ts`)는 두 경로가 함께 쓰므로 팔로우 같은 상태가 어느 쪽에서 바뀌어도 일치한다.
+
+## Mock 경계 (옮겨 가는 중)
 
 - `src/lib/api/schema.d.ts`: OpenAPI에서 생성한 DTO. `pnpm api:types`로 동기화한다.
 - `src/lib/api/client.ts`: mock 엔진을 직접 호출하지 않는 같은 오리진 `fetch` 전송 계층. JSON, multipart, 204 응답과 API 오류를 처리한다.

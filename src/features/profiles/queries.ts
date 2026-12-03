@@ -7,7 +7,6 @@ import { discoverySource } from "@/lib/discovery/source";
 import { readAllPages } from "@/lib/api/pagination";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
-import { updateFollowCache } from "./cache";
 import { isCurrentAccount } from "../../shared/query/account";
 import { useMyRecords } from "../places/queries";
 import { mergeProfileEntries } from "./collection";
@@ -86,24 +85,6 @@ export function useProfileRecord(profileId: string, placeId: string) {
     queryKey: [...keys.profileRecords(accountId, profileId), placeId],
     queryFn: () => api.profileRecord(profileId, placeId),
     enabled: !!accountId && !!profileId && !!placeId,
-  });
-}
-export function useFollowProfile() {
-  const accountId = useAccountId();
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({
-      profileId,
-      follow,
-    }: {
-      profileId: string;
-      follow: boolean;
-    }) => {
-      if (follow) await api.follow(profileId);
-      else await api.unfollow(profileId);
-      return api.otherProfile(profileId);
-    },
-    onSuccess: (person) => updateFollowCache(client, accountId, person),
   });
 }
 export function useUpdateProfile() {

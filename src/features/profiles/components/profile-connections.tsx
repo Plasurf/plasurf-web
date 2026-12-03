@@ -1,5 +1,6 @@
 "use client";
-import { useFollowProfile, useMyProfile, useOtherProfile, useProfileConnections } from "@/features/profiles/queries";
+import { useMyProfile, useProfileConnections } from "@/features/profiles/queries";
+import { useFollow, useRelationship } from "@/features/relationships/queries";
 
 import { useMemo, useState } from "react";
 import type { ConnectionDirection, Schema } from "@/lib/api/types";
@@ -99,12 +100,12 @@ export function ProfileConnections({
 }
 
 function ConnectionFollowAction({ profile }: { profile: Schema["ProfileInfo"] }) {
-  const relationship = useOtherProfile(profile.id).data?.viewer;
-  const follow = useFollowProfile();
-  if (!relationship) return null;
+  const relationship = useRelationship(profile.id).data;
+  const follow = useFollow();
+  if (!relationship || relationship.blocked) return null;
 
-  const action = relationship.following ? "팔로우 해제" : "팔로우";
-  const label = relationship.outgoingRequestId ? "요청됨" : action;
+  const following = relationship.follow === "following";
+  const label = relationship.follow === "requested" ? "요청됨" : following ? "팔로우 해제" : "팔로우";
 
   return (
     <>
@@ -112,8 +113,8 @@ function ConnectionFollowAction({ profile }: { profile: Schema["ProfileInfo"] })
         type="button"
         className={styles.followAction}
         aria-label={`${profile.username} ${label}`}
-        disabled={follow.isPending || !!relationship.outgoingRequestId}
-        onClick={() => follow.mutate({ profileId: profile.id, follow: !relationship.following })}
+        disabled={follow.isPending || relationship.follow === "requested"}
+        onClick={() => follow.mutate({ profileId: profile.id, follow: !following })}
       >
         {follow.isPending ? "처리 중…" : label}
       </button>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import type { Schema } from "@/lib/api/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { Modal } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
 import { useSetBlocked } from "../queries";
@@ -10,7 +10,7 @@ import { ReportDialog } from "./report-dialog";
 import styles from "./relationships.module.css";
 
 /** The ⋯ menu on someone else's profile: report and block / unblock. */
-export function ProfileSafetyMenu({ profile, blocked }: { profile: Schema["ProfileInfo"]; blocked: boolean }) {
+export function ProfileSafetyMenu({ profile, blocked }: { profile: ProfileRef; blocked: boolean }) {
   const [step, setStep] = useState<"menu" | "report" | "block">();
   const name = `@${profile.username}`;
   return (
@@ -52,7 +52,7 @@ export function BlockConfirm({
   blocked,
   onClose,
 }: {
-  profile: Schema["ProfileSummary"];
+  profile: ProfileRef;
   blocked: boolean;
   onClose: () => void;
 }) {
@@ -62,7 +62,7 @@ export function BlockConfirm({
 
   async function confirm() {
     try {
-      await setBlocked.mutateAsync({ id: profile.id, blocked: !blocked });
+      await setBlocked.mutateAsync({ profileId: profile.id, blocked: !blocked });
       notify(blocked ? "차단을 해제했어요. 이전 팔로우는 복구되지 않아요." : `${name}님을 차단했어요.`);
       onClose();
     } catch {

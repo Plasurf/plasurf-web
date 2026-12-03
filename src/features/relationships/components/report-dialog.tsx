@@ -1,13 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import type { Schema } from "@/lib/api/types";
+import { DataError } from "@/lib/data/errors";
+import { MAX_REPORT_NOTE } from "@/lib/data/safety";
+import { textLength } from "@/lib/data/text";
+import type { ReportReason, ReportTarget } from "@/lib/data/types";
 import { Modal } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
-import { useReport } from "../queries";
+import { useRefreshReportableContent, useReport, useReportSnapshot } from "../queries";
 import styles from "./relationships.module.css";
 
-const REASONS: { value: Schema["ReportSubmission"]["reason"]; label: string }[] = [
+const REASONS: { value: ReportReason; label: string }[] = [
   { value: "spam", label: "스팸 또는 광고" },
   { value: "harassment", label: "욕설·괴롭힘" },
   { value: "hate", label: "혐오 또는 차별" },
@@ -15,29 +18,36 @@ const REASONS: { value: Schema["ReportSubmission"]["reason"]; label: string }[] 
   { value: "impersonation", label: "사칭" },
   { value: "other", label: "기타" },
 ];
-const MAX_DESCRIPTION = 1000;
-
-/** Report a profile or a representative review: a reason and an optional note. */
+/** Report a profile, post or representative review: a reason and an optional note. */
 export function ReportDialog({
   target,
   subject,
   onClose,
 }: {
-  target: Schema["SafetyTarget"];
+  target: ReportTarget;
   /** What is being reported, e.g. "@jiyoon.zip 프로필". */
   subject: string;
   onClose: () => void;
 }) {
   const notify = useUIStore((state) => state.notify);
   const report = useReport();
-  const [reason, setReason] = useState<Schema["ReportSubmission"]["reason"]>();
-  const [description, setDescription] = useState("");
+  // The version the reporter is looking at, taken when the form opens.
+  const snapshot = useReportSnapshot(target);
+  const refreshContent = useRefreshReportableContent();
+  const [reason, setReason] = useState<ReportReason>();
+  const [note, setNote] = useState("");
+  // Counted like the server: trimmed, NFC, code points (공통 입력 기준).
+  const noteLength = textLength(note);
+  const tooLong = noteLength > MAX_REPORT_NOTE;
+  const changed = report.error instanceof DataError && report.error.code === "REPORT_CONTENT_CHANGED";
 
   async function submit() {
-    if (!reason || report.isPending) return;
+    if (!reason || !snapshot.data || tooLong || report.isPending) return;
     try {
-      await report.mutateAsync({ target, reason, ...(description.trim() ? { description: description.trim() } : {}) });
-      notify("신고를 접수했어요. 검토한 뒤 필요한 조치를 할게요.");
+      const receipt = await report.mutateAsync({ target, version: snapshot.data.version, reason, note });
+      notify(receipt.alreadyReported
+        ? "이미 신고한 내용이에요. 접수된 신고로 검토할게요."
+        : "신고를 접수했어요. 검토한 뒤 필요한 조치를 할게요.");
       onClose();
     } catch {
       /* Shown below the form. */
@@ -73,23 +83,41 @@ export function ReportDialog({
           <span>추가 설명 (선택)</span>
           <textarea
             rows={3}
-            maxLength={MAX_DESCRIPTION}
-            value={description}
+            value={note}
+            aria-invalid={tooLong || undefined}
             disabled={report.isPending}
             placeholder="상황을 알려 주시면 검토에 도움이 돼요."
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={(event) => setNote(event.target.value)}
           />
-          <small className="char-count">{description.length.toLocaleString("ko-KR")}/{MAX_DESCRIPTION.toLocaleString("ko-KR")}</small>
+          <small className={`char-count ${tooLong ? styles.over : ""}`}>
+            {noteLength.toLocaleString("ko-KR")}/{MAX_REPORT_NOTE.toLocaleString("ko-KR")}
+          </small>
         </label>
+        {tooLong && <p className="field-error" role="alert">추가 설명은 1,000자 이하로 입력해 주세요.</p>}
         <p className={styles.note}>신고만으로 바로 숨겨지지는 않아요. 운영자가 확인한 뒤 조치해요.</p>
+        {snapshot.error && <p className="field-error" role="alert">{snapshot.error.message}</p>}
         {report.error && <p className="field-error" role="alert">{report.error.message}</p>}
         <div className="modal-actions">
           <button type="button" className="button secondary" disabled={report.isPending} onClick={onClose}>
             취소
           </button>
-          <button type="submit" className="button" disabled={!reason || report.isPending}>
-            {report.isPending ? "접수 중…" : "신고하기"}
-          </button>
+          {changed ? (
+            // The content changed while the form was open: show the latest first.
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                void refreshContent();
+                onClose();
+              }}
+            >
+              최신 내용 확인하기
+            </button>
+          ) : (
+            <button type="submit" className="button" disabled={!reason || !snapshot.data || tooLong || report.isPending}>
+              {report.isPending ? "접수 중…" : "신고하기"}
+            </button>
+          )}
         </div>
       </form>
     </Modal>

@@ -7,7 +7,8 @@ import { PlaceImage } from "@/shared/ui/place-image";
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSuggestedProfiles, useFollowProfile } from "@/features/profiles/queries";
+import { useSuggestedProfiles } from "@/features/profiles/queries";
+import { useFollow, useRelationships } from "@/features/relationships/queries";
 import type { Schema } from "@/lib/api/types";
 import type { ProfileSuggestion } from "@/lib/discovery/source";
 import { useDiscoveryPlaces } from "../queries";
@@ -24,23 +25,24 @@ export function HomeSidebar({
   const { candidates, profiles: suggestions } = useSuggestedProfiles();
   const places = useDiscoveryPlaces().data ?? [];
   const suggestedProfiles = candidates.data ?? [];
-  const followMutation = useFollowProfile();
+  const followMutation = useFollow();
+  const relations = useRelationships(suggestedProfiles.map(({ profile }) => profile.id));
   const profiles = Object.fromEntries(
     suggestions.flatMap((query) =>
       query.data ? [[query.data.profile.id, query.data]] : [],
     ),
   );
-  const loaded = candidates.isSuccess && suggestions.every((query) => query.isSuccess);
+  const loaded = candidates.isSuccess && suggestions.every((query) => query.isSuccess) && relations.loaded;
   const error =
-    (candidates.error ?? suggestions.find((query) => query.error)?.error ?? followMutation.error)
+    (candidates.error ?? suggestions.find((query) => query.error)?.error ?? relations.error ?? followMutation.error)
       ?.message ?? "";
   const busyId = followMutation.isPending
     ? followMutation.variables?.profileId
     : undefined;
   const [allOpen, setAllOpen] = useState(false);
   const available = suggestedProfiles.filter(({ profile: candidate }) => {
-    const viewer = profiles[candidate.id]?.viewer;
-    return viewer && !viewer.following && !viewer.outgoingRequestId;
+    const relationship = relations.byId[candidate.id];
+    return relationship?.follow === "none" && !relationship.blocked;
   });
   const recommendedPlaces = places
     .filter((place) => !records[place.id]?.saved)
@@ -49,8 +51,8 @@ export function HomeSidebar({
   async function toggleFollow(id: string) {
     if (followMutation.isPending) return;
     try {
-      await followMutation.mutateAsync({ profileId: id, follow: true });
-      notify("팔로우했어요.");
+      const state = await followMutation.mutateAsync({ profileId: id, follow: true });
+      notify(state === "requested" ? "팔로우를 요청했어요. 승인되면 기록을 볼 수 있어요." : "팔로우했어요.");
     } catch {
       /* The mutation error is shown in the current surface. */
     }

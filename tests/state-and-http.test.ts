@@ -9,7 +9,7 @@ import { api } from "../src/lib/api/client";
 import { createQueryClient } from "../src/shared/query/client";
 import { keys } from "../src/shared/query/keys";
 import { updateRecordCache } from "../src/features/places/cache";
-import { updateFollowCache } from "../src/features/profiles/cache";
+import { refreshRelationships } from "../src/features/relationships/queries";
 import { synchronizeSession } from "../src/features/auth/session";
 import { createUIStore } from "../src/shared/ui/store";
 import type { PlaceDetail, Session } from "../src/lib/api/types";
@@ -171,8 +171,7 @@ test("follow updates invalidate the current account's feed while preserving unre
     client.setQueryData(record, { id: "record-suggested-hana" });
     client.setQueryData(unrelatedRecord, { id: "r1" });
     await api.follow("suggested-hana");
-    const person = await api.otherProfile("suggested-hana");
-    await updateFollowCache(client, "demo", person);
+    await refreshRelationships(client, "demo", "suggested-hana");
     assert.equal(client.getQueryState(feedKey)?.isInvalidated, true);
     assert.equal(client.getQueryData(cards), undefined);
     assert.equal(client.getQueryData(record), undefined);
@@ -185,10 +184,6 @@ test("follow updates invalidate the current account's feed while preserving unre
       refreshed.items.some(
         (item) => item.record.author.id === "suggested-hana",
       ),
-    );
-    assert.deepEqual(
-      client.getQueryData(keys.person("demo", "suggested-hana")),
-      person,
     );
     assert.equal(
       client.getQueryState(["account", "demo", "place-options"])?.isInvalidated,
@@ -260,12 +255,11 @@ test("late mutations cannot recreate private caches after logout", async () => {
   try {
     const detail = await api.place("p1");
     const record = await api.patchRecord("p1", { saved: true });
-    const person = await api.otherProfile("suggested-hana");
     client.setQueryData(keys.place("demo", "p1"), detail);
     client.setQueryData(keys.session, { state: "anonymous" });
     client.removeQueries({ queryKey: ["account"] });
     await updateRecordCache(client, "demo", "p1", record);
-    await updateFollowCache(client, "demo", person);
+    await refreshRelationships(client, "demo", "suggested-hana");
     assert.equal(
       client.getQueryCache().findAll({ queryKey: ["account"] }).length,
       0,

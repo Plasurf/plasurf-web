@@ -177,3 +177,7 @@
   padding: 6px 16px;
   font-size: 0.8125rem;
 }
+
+.over {
+  color: var(--red);
+}

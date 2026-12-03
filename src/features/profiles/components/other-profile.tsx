@@ -28,12 +28,11 @@ export function OtherProfileScreen({ id }: { id: string }) {
   const personQuery = useOtherProfile(targetId);
   const cardsQuery = useProfileCards(targetId);
   const details = personQuery.data;
-  const followActions = useFollowActions(id, details);
+  const { blocked, ...followActions } = useFollowActions(id);
   const places = cardsQuery.data ?? [];
   // A private profile I don't follow (or a block) keeps its places to itself:
   // that is a state of the page, not a failure.
   const locked = cardsQuery.error instanceof ApiError && cardsQuery.error.status === 403;
-  const blocked = !!details && details.viewer === null;
   const busy = personQuery.isPending || (cardsQuery.isPending && !locked);
   const failure = personQuery.error ?? (locked ? null : cardsQuery.error);
   const error = failure?.message ?? "";
@@ -101,7 +100,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
           </div>}
           <div className={layoutStyles.followActions}>
             {!blocked && (
-              <ProfileFollowButton username={person.username} {...followActions} />
+              <ProfileFollowButton username={person.username} {...followActions} loading={followActions.loading} />
             )}
             <ProfileSafetyMenu profile={person} blocked={blocked} />
             {followActions.error && (

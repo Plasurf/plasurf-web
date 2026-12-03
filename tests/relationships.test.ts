@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
-import { ApiError, type Profile, type Schema } from "../src/lib/api/types";
+import { DataError } from "../src/lib/data/errors";
+import { textLength } from "../src/lib/data/text";
+import type { Page, Post, Profile, Schema } from "../src/lib/api/types";
+
+// The mock store behind lib/data/relationships.ts and lib/data/safety.ts,
+// checked against the product policy (팔로우와 차단 및 알림, 신고).
 
 function setup() {
   const data = new Map<string, string>();
@@ -13,98 +18,110 @@ function setup() {
   return new MockEngine(storage);
 }
 
-async function rejects(promise: Promise<unknown>, code: string) {
-  await assert.rejects(promise, (error) => error instanceof ApiError && error.code === code);
+function fails(run: () => unknown, code: string) {
+  assert.throws(run, (error) => error instanceof DataError && error.code === code);
 }
 
-const requests = (engine: MockEngine, direction: "received" | "sent") =>
-  engine.request<Schema["FollowRequestPage"]>("GET", `/api/v1/me/follow-requests?direction=${direction}`);
-const notifications = (engine: MockEngine) =>
-  engine.request<Schema["NotificationPage"]>("GET", "/api/v1/me/notifications");
-const person = (engine: MockEngine, id: string) =>
-  engine.request<Schema["OtherProfile"]>("GET", `/api/v1/profiles/${id}`);
+const notifications = (store: MockEngine) =>
+  store.request<Schema["NotificationPage"]>("GET", "/api/v1/me/notifications");
+const followerCount = async (store: MockEngine) =>
+  (await store.request<Profile>("GET", "/api/v1/me/profile")).followerCount;
 
 test("following a private profile sends one pending request that the sender can cancel", async () => {
-  const engine = setup();
-  const first = await engine.request<Schema["FollowResult"]>("POST", "/api/v1/profiles/suggested-taeo/follow");
-  const again = await engine.request<Schema["FollowResult"]>("POST", "/api/v1/profiles/suggested-taeo/follow");
-  assert.equal(first.status, "requested");
-  assert.deepEqual(again, first);
-  assert.equal((await person(engine, "suggested-taeo")).viewer?.outgoingRequestId, "requestId" in first ? first.requestId : "");
-  await rejects(engine.request("GET", "/api/v1/profiles/suggested-taeo/saved-places"), "FORBIDDEN");
+  const store = setup();
+  assert.equal(store.follow("suggested-taeo"), "requested");
+  assert.equal(store.follow("suggested-taeo"), "requested");
+  assert.equal(store.followRequests("sent").length, 1, "repeating does not add a request");
+  const { requestId, follow } = store.relationship("suggested-taeo");
+  assert.equal(follow, "requested");
+  await assert.rejects(store.request("GET", "/api/v1/profiles/suggested-taeo/saved-places"));
 
-  const [sent] = (await requests(engine, "sent")).items;
-  const cancelled = await engine.request<Schema["FollowRequest"]>("PATCH", `/api/v1/me/follow-requests/${sent.id}`, { decision: "cancel" });
-  assert.equal(cancelled.state, "cancelled");
-  await rejects(engine.request("PATCH", `/api/v1/me/follow-requests/${sent.id}`, { decision: "cancel" }), "FOLLOW_REQUEST_ALREADY_HANDLED");
-  assert.equal((await person(engine, "suggested-taeo")).viewer?.outgoingRequestId, null);
+  assert.equal(store.decideFollowRequest(requestId!, "cancel").status, "cancelled");
+  fails(() => store.decideFollowRequest(requestId!, "cancel"), "FOLLOW_REQUEST_ALREADY_HANDLED");
+  assert.equal(store.relationship("suggested-taeo").follow, "none");
 });
 
-test("received requests wait while private, can be decided once, and turning public approves the rest", async () => {
-  const engine = setup();
-  assert.equal((await requests(engine, "received")).items.length, 0, "a public profile has no waiting requests");
-  await engine.request("PATCH", "/api/v1/me/profile", { visibility: "private" });
-  const waiting = (await requests(engine, "received")).items;
+test("received requests wait while private, are decided once, and turning public approves the rest", async () => {
+  const store = setup();
+  assert.equal(store.followRequests("received").length, 0, "a public profile has no waiting requests");
+  await store.request("PATCH", "/api/v1/me/profile", { visibility: "private" });
+  const waiting = store.followRequests("received");
   assert.equal(waiting.length, 2);
-  const actionable = (await notifications(engine)).items.filter((item) => item.followRequestId);
-  assert.equal(actionable.length, 2);
+  assert.equal((await notifications(store)).items.filter((item) => item.followRequestId).length, 2);
 
-  const before = (await engine.request<Profile>("GET", "/api/v1/me/profile")).followerCount;
-  await engine.request("PATCH", `/api/v1/me/follow-requests/${waiting[0].id}`, { decision: "approve" });
-  await rejects(engine.request("PATCH", `/api/v1/me/follow-requests/${waiting[0].id}`, { decision: "reject" }), "FOLLOW_REQUEST_ALREADY_HANDLED");
-  await rejects(engine.request("PATCH", `/api/v1/me/follow-requests/${waiting[1].id}`, { decision: "cancel" }), "FORBIDDEN");
-  const handled = (await notifications(engine)).items.find((item) => item.actor?.id === waiting[0].sender.id);
+  const before = await followerCount(store);
+  store.decideFollowRequest(waiting[0].id, "approve");
+  fails(() => store.decideFollowRequest(waiting[0].id, "reject"), "FOLLOW_REQUEST_ALREADY_HANDLED");
+  fails(() => store.decideFollowRequest(waiting[1].id, "cancel"), "FOLLOW_REQUEST_NOT_YOURS");
+  const handled = (await notifications(store)).items.find((item) => item.actor?.id === waiting[0].from.id);
   assert.equal(handled?.followRequestId, null, "a decided request keeps its notice without an action");
 
-  await engine.request("PATCH", "/api/v1/me/profile", { visibility: "public" });
-  assert.equal((await engine.request<Profile>("GET", "/api/v1/me/profile")).followerCount, before + 2);
-  const notices = (await notifications(engine)).items.map((item) => item.actor?.id);
-  assert.ok(!notices.includes(waiting[1].sender.id), "auto-approval adds no notice for the recipient");
+  await store.request("PATCH", "/api/v1/me/profile", { visibility: "public" });
+  assert.equal(await followerCount(store), before + 2);
+  const notices = (await notifications(store)).items.map((item) => item.actor?.id);
+  assert.ok(!notices.includes(waiting[1].from.id), "auto-approval adds no notice for the recipient");
 });
 
-test("close friends must be followed and unfollowing removes the designation for good", async () => {
-  const engine = setup();
-  const list = async () => (await engine.request<Schema["ProfilePage"]>("GET", "/api/v1/me/close-friends")).items.map(({ id }) => id);
-  await rejects(engine.request("PUT", "/api/v1/me/close-friends/suggested-hana"), "FOLLOW_REQUIRED");
-  await engine.request("PUT", "/api/v1/me/close-friends/friend-1");
-  assert.deepEqual(await list(), ["friend-1"]);
-  await engine.request("DELETE", "/api/v1/me/following/friend-1");
-  await engine.request("POST", "/api/v1/profiles/friend-1/follow");
-  assert.deepEqual(await list(), [], "refollowing does not restore it");
+test("close friends must be followed and unfollowing removes the designation for good", () => {
+  const store = setup();
+  fails(() => store.setCloseFriend("suggested-hana", true), "FOLLOW_REQUIRED");
+  store.setCloseFriend("friend-1", true);
+  assert.equal(store.relationship("friend-1").closeFriend, true);
+  store.unfollow("friend-1");
+  store.follow("friend-1");
+  assert.deepEqual(store.closeFriends(), [], "refollowing does not restore it");
 });
 
 test("blocking ends relationships, hides records and search, and unblocking restores nothing", async () => {
-  const engine = setup();
-  await engine.request("PUT", "/api/v1/me/close-friends/friend-1");
-  await engine.request("PUT", "/api/v1/me/blocks/friend-1");
-  assert.equal((await person(engine, "friend-1")).viewer, null);
-  await rejects(engine.request("GET", "/api/v1/profiles/friend-1/saved-places"), "FORBIDDEN");
-  await rejects(engine.request("POST", "/api/v1/profiles/friend-1/follow"), "FOLLOW_UNAVAILABLE");
-  const blocked = await engine.request<Schema["ProfilePage"]>("GET", "/api/v1/me/blocks");
-  assert.deepEqual(blocked.items.map(({ id }) => id), ["friend-1"]);
-  const username = blocked.items[0].username;
-  const search = await engine.request<Schema["ProfilePage"]>("GET", `/api/v1/profiles?query=${username}`);
+  const store = setup();
+  store.setCloseFriend("friend-1", true);
+  store.setBlocked("friend-1", true);
+  assert.deepEqual(store.relationship("friend-1"), { follow: "none", requestId: null, closeFriend: false, blocked: true });
+  await assert.rejects(store.request("GET", "/api/v1/profiles/friend-1/saved-places"));
+  fails(() => store.follow("friend-1"), "FOLLOW_UNAVAILABLE");
+  const [blocked] = store.blockedProfiles();
+  assert.equal(blocked.id, "friend-1");
+  const search = await store.request<Schema["ProfilePage"]>("GET", `/api/v1/profiles?query=${blocked.username}`);
   assert.ok(!search.items.some(({ id }) => id === "friend-1"));
-  const feed = await engine.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
+  const feed = await store.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
   assert.ok(!feed.items.some(({ record }) => record.author.id === "friend-1"));
 
-  await engine.request("DELETE", "/api/v1/me/blocks/friend-1");
-  const after = await person(engine, "friend-1");
-  assert.equal(after.viewer?.following, false, "the follow is not restored");
-  assert.deepEqual((await engine.request<Schema["ProfilePage"]>("GET", "/api/v1/me/close-friends")).items, []);
+  store.setBlocked("friend-1", false);
+  assert.deepEqual(store.relationship("friend-1"), { follow: "none", requestId: null, closeFriend: false, blocked: false });
 });
 
-test("a report is accepted once per target and checks the target", async () => {
-  const engine = setup();
-  const feed = await engine.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
-  const target = { kind: "representativeRecord", recordId: feed.items[0].record.id } as const;
-  const receipt = await engine.request<Schema["ReportReceipt"]>("POST", "/api/v1/reports", { target, reason: "spam" });
-  assert.ok(receipt.id);
-  await rejects(engine.request("POST", "/api/v1/reports", { target, reason: "spam" }), "REPORT_ALREADY_PENDING");
-  await rejects(engine.request("POST", "/api/v1/reports", { target: { kind: "profile", profileId: "friend-1" }, reason: "nope" }), "VALIDATION_FAILED");
-  await rejects(engine.request("POST", "/api/v1/reports", {
-    target: { kind: "profile", profileId: "friend-1" }, reason: "other", description: "가".repeat(1001),
-  }), "VALIDATION_FAILED");
-  await rejects(engine.request("POST", "/api/v1/reports", { target: { kind: "profile", profileId: "profile-demo" }, reason: "spam" }), "VALIDATION_FAILED");
-  await engine.request("POST", "/api/v1/reports", { target: { kind: "profile", profileId: "friend-1" }, reason: "impersonation" });
+test("reports are tied to the content version the reporter saw", async () => {
+  const store = setup();
+  const feed = await store.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
+  const review = { kind: "review", reviewId: feed.items[0].record.id } as const;
+  const { version } = store.reportSnapshot(review);
+  const first = store.report({ target: review, version, reason: "spam" });
+  assert.equal(first.alreadyReported, false);
+  assert.deepEqual(store.report({ target: review, version, reason: "harassment" }), { ...first, alreadyReported: true },
+    "the same version again returns the existing report");
+  fails(() => store.report({ target: review, version: "seen-before-an-edit", reason: "spam" }), "REPORT_CONTENT_CHANGED");
+
+  const [post] = (await store.request<Page<Post>>("GET", "/api/v1/posts")).items;
+  const postTarget = { kind: "post", postId: post.id } as const;
+  assert.equal(store.report({ target: postTarget, version: store.reportSnapshot(postTarget).version, reason: "other", note: "  광고 링크가 있어요 " }).alreadyReported, false);
+  fails(() => store.reportSnapshot({ kind: "post", postId: "missing" }), "NOT_FOUND");
+
+  const friend = { kind: "profile", profileId: "friend-1" } as const;
+  const friendVersion = store.reportSnapshot(friend).version;
+  fails(() => store.report({ target: friend, version: friendVersion, reason: "nope" as never }), "REPORT_REASON_REQUIRED");
+  fails(() => store.report({ target: { kind: "profile", profileId: "profile-demo" }, version: "1", reason: "spam" }), "REPORT_OWN_CONTENT");
+  store.report({ target: friend, version: friendVersion, reason: "impersonation" });
+});
+
+test("report notes are counted in code points after trimming and NFC (공통 입력 기준)", () => {
+  const store = setup();
+  const target = { kind: "profile", profileId: "friend-2" } as const;
+  const { version } = store.reportSnapshot(target);
+  // 1,000 emoji are 2,000 UTF-16 units but 1,000 code points: allowed.
+  assert.equal(textLength(` ${"😀".repeat(1000)} `), 1000);
+  store.report({ target, version, reason: "other", note: "😀".repeat(1000) });
+  const other = { kind: "profile", profileId: "friend-3" } as const;
+  fails(() => store.report({ target: other, version: store.reportSnapshot(other).version, reason: "other", note: "😀".repeat(1001) }), "REPORT_NOTE_TOO_LONG");
+  // A decomposed Hangul syllable (2 code points) is one after NFC.
+  assert.equal(textLength("\u1100\u1161"), 1);
 });

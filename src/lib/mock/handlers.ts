@@ -1,6 +1,11 @@
 import { delay, http, HttpResponse } from "msw";
 import { ApiError } from "../api/types";
 import type { MockEngine } from "./engine";
+import { DataError } from "../data/errors";
+
+const STATUS: Record<DataError["kind"], number> = {
+  invalid: 422, unauthenticated: 401, forbidden: 403, notFound: 404, conflict: 409, unavailable: 503,
+};
 
 // The same HTTP handlers run in the browser and in transport integration tests.
 export function createMockHandlers(
@@ -40,6 +45,11 @@ export function createMockHandlers(
           return HttpResponse.json(
             { code: error.code, message: error.message },
             { status: error.status },
+          );
+        if (error instanceof DataError)
+          return HttpResponse.json(
+            { code: error.code, message: error.message },
+            { status: STATUS[error.kind] },
           );
         return HttpResponse.json(
           { code: "UNEXPECTED_ERROR", message: "요청을 처리하지 못했어요." },

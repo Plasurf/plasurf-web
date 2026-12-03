@@ -21,7 +21,7 @@ export function ProfilePreview({
   const cards = useProfileCards(profile.id);
   const personQuery = useOtherProfile(profile.id);
   const details = personQuery.data;
-  const followActions = useFollowActions(profile.id, details);
+  const { blocked, ...followActions } = useFollowActions(profile.id);
   const error = (personQuery.error?.message ?? followActions.error) || "";
   const person = details?.profile ?? profile;
   return (
@@ -44,8 +44,8 @@ export function ProfilePreview({
           </span>
         </div>
         <div className="profile-preview-actions">
-          {details?.viewer !== null && (
-            <ProfileFollowButton username={person.username} {...followActions} loading={!details} />
+          {!blocked && (
+            <ProfileFollowButton username={person.username} {...followActions} loading={!details || followActions.loading} />
           )}
           <Link
             className="button secondary"

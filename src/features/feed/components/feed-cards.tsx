@@ -94,14 +94,49 @@ function FeedText({ text }: { text: string }) {
 
 function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuthor: () => void }) {
   const [active, setActive] = useState(0);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const viewer = useMyProfile().data;
   const photo = post.photos[active];
   const count = post.photos.length;
+  const others = !!viewer && viewer.id !== post.author.id;
   return (
     <article className="ig-post" aria-label="게시글">
       <header className="ig-post-header">
         <FeedAuthor author={post.author} date={post.createdAt} index={index} onAuthor={onAuthor} />
         <FeedPlaceLink place={post.place} />
+        {others && (
+          <button className="icon-button" aria-label={`${post.author.username}의 게시글 메뉴`} onClick={() => setMenu(true)}>
+            <MoreHorizontal size={23} />
+          </button>
+        )}
       </header>
+      {menu && (
+        <Modal title="게시글 메뉴" onClose={() => setMenu(false)}>
+          <div className="ig-action-list">
+            <Link href={`/places/${post.place.id}`} onClick={() => setMenu(false)}>
+              장소 정보 보기
+            </Link>
+            <button
+              className="ig-action-danger"
+              onClick={() => {
+                setMenu(false);
+                setReporting(true);
+              }}
+            >
+              게시글 신고
+            </button>
+            <button onClick={() => setMenu(false)}>취소</button>
+          </div>
+        </Modal>
+      )}
+      {reporting && (
+        <ReportDialog
+          target={{ kind: "post", postId: post.id }}
+          subject={`@${post.author.username}님의 게시글`}
+          onClose={() => setReporting(false)}
+        />
+      )}
       {photo && (
         <div className="ig-post-photo">
           <PlaceImage src={photo.url} alt={`게시글 사진 ${active + 1}`} />
@@ -250,7 +285,7 @@ function PlaceReviewCard({
       )}
       {reporting && (
         <ReportDialog
-          target={{ kind: "representativeRecord", recordId: record.id }}
+          target={{ kind: "review", reviewId: record.id }}
           subject={`@${record.author.username}님의 ${place.name} 리뷰`}
           onClose={() => setReporting(false)}
         />

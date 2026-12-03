@@ -1,11 +1,8 @@
 import { setupWorker } from "msw/browser";
-import { MockEngine } from "./engine";
 import { createMockHandlers } from "./handlers";
+import { mockEngine } from "./instance";
 
-let engine: MockEngine | undefined;
-const worker = setupWorker(
-  ...createMockHandlers(() => (engine ??= new MockEngine(window.localStorage))),
-);
+const worker = setupWorker(...createMockHandlers(mockEngine));
 let started: Promise<void> | undefined;
 export function startMocking() {
   return (started ??= worker
