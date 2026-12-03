@@ -6,7 +6,7 @@ export type ConnectionDirection = "followers" | "following";
 export type { Place, PlaceDetail } from "../data/types";
 import type { Place } from "../data/types";
 export type { PlaceRecord, RecordPatch } from "../data/types";
-export type Profile = Schema["MemberProfile"];
+export type { MyProfile as Profile } from "../data/types";
 export type Session = Schema["Session"];
 export type { ReviewEntry as ReviewFeedEntry } from "../data/types";
 export type Page<T> = { items: T[]; nextCursor: string | null };

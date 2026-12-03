@@ -1,7 +1,9 @@
 import test from "node:test";
 import { feed } from "../src/lib/data/feed";
 import { places } from "../src/lib/data/places";
+import { profiles } from "../src/lib/data/profiles";
 import { records } from "../src/lib/data/records";
+import { relationships } from "../src/lib/data/relationships";
 import { setMockEngine } from "../src/lib/mock/instance";
 import assert from "node:assert/strict";
 import { setupServer } from "msw/node";
@@ -77,8 +79,8 @@ test("HTTP transport preserves multipart media, API errors and empty 204 respons
   const fixture = transport();
   try {
     assert.equal((await api.session()).state, "authenticated");
-    await api.follow("suggested-hana");
-    assert.equal(await api.unfollow("suggested-hana"), undefined);
+    assert.equal(await relationships.follow("suggested-hana"), "following");
+    assert.equal(await relationships.unfollow("suggested-hana"), undefined);
     const bytes = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
       "base64",
@@ -86,14 +88,11 @@ test("HTTP transport preserves multipart media, API errors and empty 204 respons
     const uploaded = await api.uploadMedia(
       new File([bytes], "photo.png", { type: "image/png" }),
     );
-    const profile = await api.patchProfile({ photoId: uploaded.id });
+    const profile = await profiles.updateMe({ photoId: uploaded.id });
     assert.equal(profile.photo?.id, uploaded.id);
     await assert.rejects(places.get("missing"), { code: "NOT_FOUND", kind: "notFound" });
     await api.logout();
-    await assert.rejects(api.profile(), {
-      code: "AUTHENTICATION_REQUIRED",
-      status: 401,
-    });
+    await assert.rejects(profiles.me(), { code: "AUTHENTICATION_REQUIRED", kind: "unauthenticated" });
   } finally {
     fixture.close();
   }
@@ -174,7 +173,7 @@ test("follow updates invalidate the current account's feed while preserving unre
     client.setQueryData(cards, [{ id: "p6" }]);
     client.setQueryData(record, { id: "record-suggested-hana" });
     client.setQueryData(unrelatedRecord, { id: "r1" });
-    await api.follow("suggested-hana");
+    await relationships.follow("suggested-hana");
     await refreshRelationships(client, "demo", "suggested-hana");
     assert.equal(client.getQueryState(feedKey)?.isInvalidated, true);
     assert.equal(client.getQueryData(cards), undefined);

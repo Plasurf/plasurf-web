@@ -1,4 +1,5 @@
 "use client";
+import type { ProfileView } from "@/lib/data/types";
 import layoutStyles from "./../../places/components/place-detail.module.css";
 
 import { useState, type ReactNode } from "react";
@@ -19,7 +20,7 @@ export function ReviewViewer({
   children,
 }: {
   review: Schema["OwnRepresentativeRecord"] | Schema["RepresentativeRecord"];
-  profile: Schema["ProfileInfo"] | null;
+  profile: ProfileView | null;
   placeName: string;
   placeHref?: string;
   editHref?: string;

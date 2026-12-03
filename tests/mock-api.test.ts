@@ -17,6 +17,7 @@ import type {
   Schema,
   Session,
 } from "../src/lib/api/types";
+import type { ProfilePatch, ProfileView } from "../src/lib/data/types";
 
 function setup() {
   const data = new Map<string, string>();
@@ -42,6 +43,14 @@ const createPost = async (store: MockEngine, post: Partial<NewPost>) => store.cr
 const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
 const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
 const placePostsPage = async (store: MockEngine, placeId: string) => ({ items: store.placePosts(placeId), nextCursor: null });
+// Profile store methods (lib/data/profiles.ts, relationships.ts), promise-returning.
+const me = async (store: MockEngine) => store.myProfile();
+const updateMe = async (store: MockEngine, patch: ProfilePatch) => store.updateMyProfile(patch);
+const viewProfile = async (store: MockEngine, id: string) => store.profileView(id);
+const savedPlaces = async (store: MockEngine, id: string) => ({ items: store.profileSavedPlaces(id), nextCursor: null });
+const profileReview = async (store: MockEngine, id: string, placeId: string) => store.profileReview(id, placeId);
+const follow = async (store: MockEngine, id: string) => store.follow(id);
+const unfollow = async (store: MockEngine, id: string) => store.unfollow(id);
 
 test("multiple posts can link to a place without replacing its single review", async () => {
   const { engine, storage } = setup();
@@ -95,61 +104,56 @@ test("multiple posts can link to a place without replacing its single review", a
   assert.equal(feed.items.some(({ record }) => record.review === "비공개 리뷰"), false);
   const reviews = await friendReviewsPage(reloaded, "p1");
   assert.deepEqual(reviews.items.map(({ review }) => review), ["수정한 장소 리뷰"]);
-  const profilePath = `/api/v1/profiles/${demo.profile.id}`;
-  const savedPlaces = await reloaded.request<Schema["ProfileSavedPlacePage"]>("GET", `${profilePath}/saved-places`);
-  assert.equal(savedPlaces.items.find(({ id }) => id === "p1")?.effectiveIconCode, "heart");
-  assert.equal(savedPlaces.items.some(({ id }) => id === "p2"), false);
-  assert.deepEqual(await reloaded.request("GET", `${profilePath}/places/p1/representative-record`), reviews.items[0]);
-  await assert.rejects(reloaded.request("GET", `${profilePath}/places/p2/representative-record`), { status: 404 });
-  await reloaded.request("DELETE", "/api/v1/me/following/profile-demo");
+  const profilePath = demo.profile.id;
+  const ownerSaved = await savedPlaces(reloaded, profilePath);
+  assert.equal(ownerSaved.items.find(({ id }) => id === "p1")?.effectiveIconCode, "heart");
+  assert.equal(ownerSaved.items.some(({ id }) => id === "p2"), false);
+  assert.deepEqual(await profileReview(reloaded, profilePath, "p1"), reviews.items[0]);
+  await assert.rejects(profileReview(reloaded, profilePath, "p2"), { code: "REVIEW_NOT_FOUND" });
+  await unfollow(reloaded, "profile-demo");
   assert.deepEqual((await feedPosts(reloaded)).items, []);
-  assert.deepEqual(await reloaded.request("GET", `${profilePath}/places/p1/representative-record`), reviews.items[0]);
+  assert.deepEqual(await profileReview(reloaded, profilePath, "p1"), reviews.items[0]);
 
   const privateSnapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
   privateSnapshot.accounts.demo.profile.visibility = "private";
   storage.setItem(STORAGE_KEY, JSON.stringify(privateSnapshot));
   const privateReader = new MockEngine(storage);
-  assert.deepEqual((await privateReader.request<Schema["ProfileSavedPlacePage"]>("GET", `${profilePath}/saved-places`)).items, []);
-  await assert.rejects(privateReader.request("GET", `${profilePath}/places/p1/representative-record`), { status: 404 });
+  assert.deepEqual((await savedPlaces(privateReader, profilePath)).items, []);
+  await assert.rejects(profileReview(privateReader, profilePath, "p1"), { code: "REVIEW_NOT_FOUND" });
 });
 
 test("connection pages match profile counts, follow changes and list visibility", async () => {
   const { engine, storage } = setup();
   async function connections(profileId: string, direction: "followers" | "following") {
-    const people: Schema["ProfileInfo"][] = [];
+    const people: ProfileView[] = [];
     let cursor: string | null = null;
     do {
-      const page: Schema["ProfileConnectionPage"] = await engine.request(
-        "GET",
-        `/api/v1/profiles/${profileId}/connections?direction=${direction}&limit=7${cursor ? `&cursor=${cursor}` : ""}`,
-      );
+      const page = engine.profileConnections(profileId, direction, cursor ?? undefined, 7);
       people.push(...page.items);
       cursor = page.nextCursor;
     } while (cursor);
     assert.equal(new Set(people.map((person) => person.id)).size, people.length);
     return people;
   }
-  const me = await engine.request<Schema["MemberProfile"]>("GET", "/api/v1/me/profile");
-  assert.equal((await connections(me.id, "followers")).length, me.followerCount);
-  assert.equal((await connections(me.id, "following")).length, me.followingCount);
-  const before = await engine.request<Schema["OtherProfile"]>("GET", "/api/v1/profiles/suggested-hana");
+  const mine = await me(engine);
+  assert.equal((await connections(mine.id, "followers")).length, mine.followerCount);
+  assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
+  const before = await viewProfile(engine, "suggested-hana");
   assert.equal((await connections("suggested-hana", "followers")).length, before.profile.followerCount);
   assert.equal((await connections("suggested-hana", "following")).length, before.profile.followingCount);
-  await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
-  await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
+  await follow(engine, "suggested-hana");
+  await follow(engine, "suggested-hana");
   const followers = await connections("suggested-hana", "followers");
-  assert.equal(followers.length, before.profile.followerCount + 1);
-  assert.equal(followers.filter((profile) => profile.id === me.id).length, 1);
-  assert.equal((await connections(me.id, "following")).length, me.followingCount + 1);
+  assert.equal(followers.length, before.profile.followerCount! + 1);
+  assert.equal(followers.filter((profile) => profile.id === mine.id).length, 1);
+  assert.equal((await connections(mine.id, "following")).length, mine.followingCount + 1);
   const reloaded = new MockEngine(storage);
-  assert.equal((await reloaded.request<Schema["ProfileConnectionPage"]>(
-    "GET", `/api/v1/profiles/${me.id}/connections?direction=following`,
-  )).items.length, me.followingCount + 1);
-  await engine.request("DELETE", "/api/v1/me/following/suggested-hana");
-  assert.equal((await connections(me.id, "following")).length, me.followingCount);
-  for (const suffix of ["direction=invalid", "direction=following&cursor=bad", "direction=followers&limit=0"])
-    await assert.rejects(engine.request("GET", `/api/v1/profiles/${me.id}/connections?${suffix}`), {status: 400});
-  await assert.rejects(engine.request("GET", "/api/v1/profiles/missing/connections?direction=followers"), {status: 404});
+  assert.equal(reloaded.profileConnections(mine.id, "following").items.length, mine.followingCount + 1);
+  await unfollow(engine, "suggested-hana");
+  assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
+  assert.throws(() => engine.profileConnections(mine.id, "following", "bad"), { code: "CURSOR_INVALID" });
+  assert.throws(() => engine.profileConnections(mine.id, "followers", undefined, 0), { code: "CURSOR_INVALID" });
+  assert.throws(() => engine.profileConnections("missing", "followers"), { code: "NOT_FOUND" });
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
   snapshot.accounts.hidden = {
     ...snapshot.accounts.demo,
@@ -158,7 +162,9 @@ test("connection pages match profile counts, follow changes and list visibility"
   };
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const privateEngine = new MockEngine(storage);
-  await assert.rejects(privateEngine.request("GET", "/api/v1/profiles/hidden-profile/connections?direction=followers"), {status: 403});
+  assert.throws(() => privateEngine.profileConnections("hidden-profile", "followers"), { code: "CONNECTIONS_HIDDEN" });
+  // Hidden lists hide their counts too.
+  assert.deepEqual([privateEngine.profileView("hidden-profile").profile.followerCount, privateEngine.profileView("hidden-profile").profile.followingCount], [null, null]);
 });
 
 test("profile search prioritizes exact usernames and excludes restricted profiles", async () => {
@@ -175,16 +181,11 @@ test("profile search prioritizes exact usernames and excludes restricted profile
   };
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const engine = new MockEngine(storage);
-  const path = "/api/v1/profiles?query=JIYOON.ZIP&limit=1";
-  const first = await engine.request<Schema["ProfilePage"]>("GET", path);
-  assert.deepEqual(first.items.map((profile) => profile.username), ["jiyoon.zip"]);
-  assert.ok(first.nextCursor);
-  const second = await engine.request<Schema["ProfilePage"]>("GET", `${path}&cursor=${first.nextCursor}`);
-  assert.deepEqual(second.items.map((profile) => profile.username), ["a.jiyoon.zip"]);
-  assert.equal(second.nextCursor, null);
-  const nickname = await engine.request<Schema["ProfilePage"]>("GET", `/api/v1/profiles?query=${encodeURIComponent("지윤")}`);
-  assert.deepEqual(nickname.items, []);
-  await assert.rejects(engine.request("GET", "/api/v1/profiles?query="), { status: 400 });
+  const found = engine.searchProfiles("JIYOON.ZIP");
+  assert.deepEqual(found.items.map((profile) => profile.username), ["jiyoon.zip", "a.jiyoon.zip"], "exact first, restricted left out");
+  assert.equal(found.nextCursor, null);
+  assert.deepEqual(engine.searchProfiles("지윤").items, [], "usernames only");
+  assert.throws(() => engine.searchProfiles(" "), { code: "SEARCH_QUERY_REQUIRED" });
 });
 
 test("public profile collections and records belong to the target profile and stay separate from my private data", async () => {
@@ -196,13 +197,9 @@ test("public profile collections and records belong to the target profile and st
     savedPlaceIconCode: "heart",
     representativeRecord: { rating: 1, review: "내 비공개 기록" },
   });
-  const path = "/api/v1/profiles/suggested-hana";
-  const profile = await engine.request<Schema["OtherProfile"]>("GET", path);
-  assert.equal(profile.viewer?.following, false);
-  const saved = await engine.request<Schema["ProfileSavedPlacePage"]>(
-    "GET",
-    `${path}/saved-places`,
-  );
+  const path = "suggested-hana";
+  assert.equal(engine.relationship(path).follow, "none");
+  const saved = await savedPlaces(engine, path);
   assert.deepEqual(
     saved.items.map((place) => place.id),
     ["p6"],
@@ -221,17 +218,14 @@ test("public profile collections and records belong to the target profile and st
       "effectiveIconCode",
     ].sort(),
   );
-  const record = await engine.request<Schema["RepresentativeRecord"]>(
-    "GET",
-    `${path}/places/p6/representative-record`,
-  );
+  const record = await profileReview(engine, path, "p6");
   assert.equal(record.author.id, "suggested-hana");
   assert.notEqual(record.review, "내 비공개 기록");
-  await engine.request("POST", `${path}/follow`);
-  await engine.request("DELETE", "/api/v1/me/following/suggested-hana");
-  assert.deepEqual(await engine.request("GET", `${path}/saved-places`), saved);
+  await follow(engine, path);
+  await unfollow(engine, "suggested-hana");
+  assert.deepEqual(await savedPlaces(engine, path), saved);
   assert.deepEqual(
-    await engine.request("GET", `${path}/places/p6/representative-record`),
+    await profileReview(engine, path, "p6"),
     record,
   );
   const own = engine.placeDetail("p6");
@@ -242,26 +236,16 @@ test("public profile collections and records belong to the target profile and st
 
 test("public record reads work independently of saving and distinguish an empty collection from missing records", async () => {
   const { engine } = setup();
-  const saved = await engine.request<Schema["ProfileSavedPlacePage"]>(
-    "GET",
-    "/api/v1/profiles/friend-3/saved-places",
-  );
+  const saved = await savedPlaces(engine, "friend-3");
   assert.deepEqual(saved, { items: [], nextCursor: null });
-  const record = await engine.request<Schema["RepresentativeRecord"]>(
-    "GET",
-    "/api/v1/profiles/friend-3/places/p5/representative-record",
-  );
+  const record = await profileReview(engine, "friend-3", "p5");
   assert.equal(record.author.id, "friend-3");
-  for (const path of [
-    "/api/v1/profiles/missing/saved-places",
-    "/api/v1/profiles/missing/places/p6/representative-record",
-    "/api/v1/profiles/suggested-hana/places/p1/representative-record",
-  ]) {
-    await assert.rejects(engine.request("GET", path), { status: 404 });
-  }
+  assert.throws(() => engine.profileSavedPlaces("missing"), { code: "NOT_FOUND" });
+  assert.throws(() => engine.profileReview("missing", "p6"), { code: "NOT_FOUND" });
+  assert.throws(() => engine.profileReview("suggested-hana", "p1"), { code: "REVIEW_NOT_FOUND" });
   await engine.request("DELETE", "/api/v1/auth/session");
   await assert.rejects(
-    engine.request("GET", "/api/v1/profiles/suggested-hana/saved-places"),
+    savedPlaces(engine, "suggested-hana"),
     { status: 401 },
   );
 });
@@ -273,35 +257,27 @@ test("follow recommendations persist once, update the following feed and can be 
   oldSnapshot.accounts.demo.profile.followingCount = 18;
   storage.setItem(STORAGE_KEY, JSON.stringify(oldSnapshot));
   const engine = new MockEngine(storage);
-  const before = await engine.request<Schema["MemberProfile"]>(
-    "GET",
-    "/api/v1/me/profile",
-  );
+  const before = await me(engine);
   assert.equal(before.followingCount, 3);
   const records = await myRecords(engine, "saved");
-  const path = "/api/v1/profiles/suggested-hana";
-  const candidate = await engine.request<Schema["OtherProfile"]>("GET", path);
-  assert.equal(candidate.viewer?.following, false);
+  const path = "suggested-hana";
+  const candidate = engine.profileView(path);
+  assert.equal(engine.relationship(path).follow, "none");
   for (let i = 0; i < 2; i++) {
-    assert.deepEqual(await engine.request("POST", `${path}/follow`), {
-      status: "following",
-    });
+    assert.equal(await follow(engine, path), "following");
   }
   const reloaded = new MockEngine(storage);
   assert.equal(
     (
-      await reloaded.request<Schema["MemberProfile"]>(
-        "GET",
-        "/api/v1/me/profile",
-      )
+      await me(reloaded)
     ).followingCount,
     before.followingCount + 1,
   );
-  const followed = await reloaded.request<Schema["OtherProfile"]>("GET", path);
-  assert.equal(followed.viewer?.following, true);
+  const followed = reloaded.profileView(path);
+  assert.equal(reloaded.relationship(path).follow, "following");
   assert.equal(
     followed.profile.followerCount,
-    candidate.profile.followerCount + 1,
+    candidate.profile.followerCount! + 1,
   );
   const feed = await reviewFeed(reloaded);
   assert.equal(
@@ -310,17 +286,14 @@ test("follow recommendations persist once, update the following feed and can be 
     1,
   );
   for (let i = 0; i < 2; i++)
-    await reloaded.request("DELETE", "/api/v1/me/following/suggested-hana");
+    await unfollow(reloaded, "suggested-hana");
   assert.equal(
     (
-      await reloaded.request<Schema["MemberProfile"]>(
-        "GET",
-        "/api/v1/me/profile",
-      )
+      await me(reloaded)
     ).followingCount,
     before.followingCount,
   );
-  assert.deepEqual(await reloaded.request("GET", path), candidate);
+  assert.deepEqual(reloaded.profileView(path), candidate);
   assert.equal(
     (
       await reviewFeed(reloaded)
@@ -354,7 +327,7 @@ test("a new account only sees the people it follows across feed, place records, 
     (await reviewFeed(engine)).items,
     [],
   );
-  await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
+  await follow(engine, "suggested-hana");
   const feed = await reviewFeed(engine);
   assert.deepEqual(
     feed.items.map((item) => item.record.author.id),
@@ -396,15 +369,15 @@ test("a new account only sees the people it follows across feed, place records, 
     [],
   );
   await assert.rejects(
-    engine.request("POST", "/api/v1/profiles/missing/follow"),
-    { status: 404 },
+    follow(engine, "missing"),
+    { code: "NOT_FOUND" },
   );
   await assert.rejects(
-    engine.request("POST", "/api/v1/profiles/other-profile/follow"),
-    { status: 409 },
+    follow(engine, "other-profile"),
+    { code: "SELF_RELATIONSHIP" },
   );
   assert.equal(
-    (await engine.request<Schema["MemberProfile"]>("GET", "/api/v1/me/profile"))
+    (await me(engine))
       .followingCount,
     1,
   );
@@ -414,13 +387,8 @@ test("a new account only sees the people it follows across feed, place records, 
   latest.session = snapshot.session;
   storage.setItem(STORAGE_KEY, JSON.stringify(latest));
   assert.equal(
-    (
-      await new MockEngine(storage).request<Schema["OtherProfile"]>(
-        "GET",
-        "/api/v1/profiles/suggested-hana",
-      )
-    ).viewer?.following,
-    false,
+    new MockEngine(storage).relationship("suggested-hana").follow,
+    "none",
   );
 });
 
@@ -434,21 +402,16 @@ test("a failed follow write restores the relationship and its count", async () =
       storage.setItem(key, value);
     },
   });
-  const before = await engine.request("GET", "/api/v1/me/profile");
+  const before = await me(engine);
   rejectWrites = true;
   await assert.rejects(
-    engine.request("POST", "/api/v1/profiles/suggested-hana/follow"),
+    follow(engine, "suggested-hana"),
     { code: "STORAGE_UNAVAILABLE" },
   );
-  assert.deepEqual(await engine.request("GET", "/api/v1/me/profile"), before);
+  assert.deepEqual(await me(engine), before);
   assert.equal(
-    (
-      await engine.request<Schema["OtherProfile"]>(
-        "GET",
-        "/api/v1/profiles/suggested-hana",
-      )
-    ).viewer?.following,
-    false,
+    engine.relationship("suggested-hana").follow,
+    "none",
   );
 });
 
@@ -487,19 +450,14 @@ function photoUpload() {
 
 test("profile photos persist after reload, survive text-only edits and can be removed without changing place records", async () => {
   const { engine, storage } = setup();
-  const before = await engine.request<Schema["MemberProfile"]>(
-    "GET",
-    "/api/v1/me/profile",
-  );
+  const before = await me(engine);
   const places = await myRecords(engine, "saved");
   const photo = await engine.request<Schema["UploadedMedia"]>(
     "POST",
     "/api/v1/media",
     photoUpload(),
   );
-  const updated = await engine.request<Schema["MemberProfile"]>(
-    "PATCH",
-    "/api/v1/me/profile",
+  const updated = await updateMe(engine,
     { photoId: photo.id, nickname: "사진 있는 서퍼" },
   );
   assert.equal(updated.photo?.id, photo.id);
@@ -508,18 +466,14 @@ test("profile photos persist after reload, survive text-only edits and can be re
   assert.equal(updated.followingCount, before.followingCount);
   const reloaded = new MockEngine(storage);
   assert.deepEqual(
-    await reloaded.request("GET", "/api/v1/me/profile"),
+    await me(reloaded),
     updated,
   );
-  const edited = await reloaded.request<Schema["MemberProfile"]>(
-    "PATCH",
-    "/api/v1/me/profile",
+  const edited = await updateMe(reloaded,
     { bio: "새로운 소개" },
   );
   assert.deepEqual(edited.photo, updated.photo);
-  const removed = await reloaded.request<Schema["MemberProfile"]>(
-    "PATCH",
-    "/api/v1/me/profile",
+  const removed = await updateMe(reloaded,
     { photoId: null },
   );
   assert.equal(removed.photo, null);
@@ -531,10 +485,7 @@ test("profile photos persist after reload, survive text-only edits and can be re
   );
   assert.equal(
     (
-      await new MockEngine(storage).request<Schema["MemberProfile"]>(
-        "GET",
-        "/api/v1/me/profile",
-      )
+      await me(new MockEngine(storage))
     ).photo,
     null,
   );
@@ -542,15 +493,15 @@ test("profile photos persist after reload, survive text-only edits and can be re
 
 test("invalid or another account's profile photo leaves all profile fields unchanged", async () => {
   const { engine, storage } = setup();
-  const before = await engine.request("GET", "/api/v1/me/profile");
+  const before = await me(engine);
   await assert.rejects(
-    engine.request("PATCH", "/api/v1/me/profile", {
+    updateMe(engine, {
       photoId: "missing",
       nickname: "반영되면 안 되는 이름",
     }),
     { code: "MEDIA_NOT_AVAILABLE" },
   );
-  assert.deepEqual(await engine.request("GET", "/api/v1/me/profile"), before);
+  assert.deepEqual(await me(engine), before);
   const photo = await engine.request<Schema["UploadedMedia"]>(
     "POST",
     "/api/v1/media",
@@ -571,15 +522,15 @@ test("invalid or another account's profile photo leaves all profile fields uncha
   snapshot.session.profileId = "other-profile";
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const other = new MockEngine(storage);
-  const original = await other.request("GET", "/api/v1/me/profile");
+  const original = await me(other);
   await assert.rejects(
-    other.request("PATCH", "/api/v1/me/profile", {
+    updateMe(other, {
       photoId: photo.id,
       bio: "반영되면 안 되는 소개",
     }),
     { code: "MEDIA_NOT_AVAILABLE" },
   );
-  assert.deepEqual(await other.request("GET", "/api/v1/me/profile"), original);
+  assert.deepEqual(await me(other), original);
 });
 
 test("a failed profile write preserves the previous photo and text for retry", async () => {
@@ -602,28 +553,24 @@ test("a failed profile write preserves the previous photo and text for retry", a
     "/api/v1/media",
     photoUpload(),
   );
-  const before = await engine.request<Schema["MemberProfile"]>(
-    "PATCH",
-    "/api/v1/me/profile",
+  const before = await updateMe(engine,
     { photoId: first.id },
   );
   rejectWrites = true;
   await assert.rejects(
-    engine.request("PATCH", "/api/v1/me/profile", {
+    updateMe(engine, {
       photoId: second.id,
       nickname: "저장에 실패할 이름",
     }),
     { code: "STORAGE_UNAVAILABLE" },
   );
-  assert.deepEqual(await engine.request("GET", "/api/v1/me/profile"), before);
+  assert.deepEqual(await me(engine), before);
   assert.deepEqual(
-    await new MockEngine(storage).request("GET", "/api/v1/me/profile"),
+    await me(new MockEngine(storage)),
     before,
   );
   rejectWrites = false;
-  const retried = await engine.request<Schema["MemberProfile"]>(
-    "PATCH",
-    "/api/v1/me/profile",
+  const retried = await updateMe(engine,
     { photoId: second.id },
   );
   assert.equal(retried.photo?.id, second.id);

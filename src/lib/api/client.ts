@@ -54,41 +54,6 @@ export const api = {
     }),
   completeSignup: (body: Schema["SignupCompletion"]) =>
     request<Session>("POST", "/signup", body),
-  profile: () => request<Profile>("GET", "/me/profile"),
-  searchProfiles: (query: string, options: PageOptions = {}) => {
-    const params = new URLSearchParams(pageQuery(options));
-    params.set("query", query);
-    return request<Schema["ProfilePage"]>("GET", `/profiles?${params}`, undefined, options.signal);
-  },
-  otherProfile: (id: string) =>
-    request<Schema["OtherProfile"]>(
-      "GET",
-      `/profiles/${encodeURIComponent(id)}`,
-    ),
-  connections: (id: string, direction: ConnectionDirection, cursor?: string) =>
-    request<Schema["ProfileConnectionPage"]>(
-      "GET",
-      `/profiles/${encodeURIComponent(id)}/connections?direction=${direction}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`,
-    ),
-  profilePlaces: (id: string, options: PageOptions = {}) =>
-    request<Schema["ProfileSavedPlacePage"]>(
-      "GET",
-      `/profiles/${encodeURIComponent(id)}/saved-places?${pageQuery(options)}`, undefined, options.signal,
-    ),
-  profileRecord: (profileId: string, placeId: string) =>
-    request<Schema["RepresentativeRecord"]>(
-      "GET",
-      `/profiles/${encodeURIComponent(profileId)}/places/${encodeURIComponent(placeId)}/representative-record`,
-    ),
-  follow: (id: string) =>
-    request<Schema["FollowResult"]>(
-      "POST",
-      `/profiles/${encodeURIComponent(id)}/follow`,
-    ),
-  unfollow: (id: string) =>
-    request<void>("DELETE", `/me/following/${encodeURIComponent(id)}`),
-  patchProfile: (patch: Schema["ProfilePatch"]) =>
-    request<Profile>("PATCH", "/me/profile", patch),
   notifications: (options: PageOptions = {}) =>
     request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
   uploadMedia: (file: File) => {

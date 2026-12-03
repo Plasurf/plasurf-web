@@ -1,5 +1,6 @@
 "use client";
 
+import type { ProfileView } from "@/lib/data/types";
 import Link from "next/link";
 import { useOtherProfile, useProfileCards } from "@/features/profiles/queries";
 import { useFollowActions } from "@/features/relationships/use-follow-actions";
@@ -14,7 +15,7 @@ export function ProfilePreview({
   onClose,
   onNavigate = onClose,
 }: {
-  profile: Schema["ProfileSummary"] & Partial<Schema["ProfileInfo"]>;
+  profile: Schema["ProfileSummary"] & Partial<ProfileView>;
   onClose: () => void;
   onNavigate?: () => void;
 }) {
@@ -35,14 +36,17 @@ export function ProfilePreview({
         <h2>{person.nickname ?? person.username}</h2>
         <span className="muted">@{person.username}</span>
         {person.bio && <p>{person.bio}</p>}
-        <div className="friend-profile-stats">
-          <span>
-            팔로워 <b>{person.followerCount ?? "—"}</b>
-          </span>
-          <span>
-            팔로잉 <b>{person.followingCount ?? "—"}</b>
-          </span>
-        </div>
+        {/* Hidden lists hide their counts too (policy: 저장 수와 관계 수). */}
+        {details && details.profile.followerCount !== null && details.profile.followingCount !== null && (
+          <div className="friend-profile-stats">
+            <span>
+              팔로워 <b>{details.profile.followerCount.toLocaleString("ko-KR")}</b>
+            </span>
+            <span>
+              팔로잉 <b>{details.profile.followingCount.toLocaleString("ko-KR")}</b>
+            </span>
+          </div>
+        )}
         <div className="profile-preview-actions">
           {!blocked && (
             <ProfileFollowButton username={person.username} {...followActions} loading={!details || followActions.loading} />

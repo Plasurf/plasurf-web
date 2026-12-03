@@ -3,7 +3,9 @@ import { useMemo } from "react";
 import { useMutation, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api/client";
 import type { ConnectionDirection, Schema } from "../../lib/api/types";
+import { profiles } from "@/lib/data/profiles";
 import { relationships } from "@/lib/data/relationships";
+import type { ProfilePatch } from "@/lib/data/types";
 import { readAllPages } from "@/lib/api/pagination";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
@@ -29,13 +31,13 @@ export function useMyProfile() {
   const accountId = useAccountId();
   return useQuery({
     queryKey: keys.profile(accountId),
-    queryFn: api.profile,
+    queryFn: profiles.me,
     enabled: !!accountId,
   });
 }
 const personOptions = (accountId: string | null, id: string) => ({
   queryKey: keys.person(accountId, id),
-  queryFn: () => api.otherProfile(id),
+  queryFn: () => profiles.get(id),
   enabled: !!accountId && !!id,
 });
 export function useOtherProfile(id: string) {
@@ -46,7 +48,7 @@ export function useProfileSearch(query: string) {
   return useInfiniteQuery({
     queryKey: [...keys.account(accountId), "profile-search", query],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam, signal }) => api.searchProfiles(query, { cursor: pageParam ?? undefined, signal }),
+    queryFn: ({ pageParam }) => profiles.search(query, pageParam ?? undefined),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: !!accountId && !!query,
   });
@@ -56,7 +58,7 @@ export function useProfileConnections(id: string, direction: ConnectionDirection
   return useInfiniteQuery({
     queryKey: [...keys.account(accountId), "connections", id, direction],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => api.connections(id, direction, pageParam ?? undefined),
+    queryFn: ({ pageParam }) => profiles.connections(id, direction, pageParam ?? undefined),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled: !!accountId && !!id,
   });
@@ -72,18 +74,14 @@ export function useProfileCards(id: string) {
   return useQuery({
     queryKey: keys.profileCards(accountId, id),
     enabled: !!accountId && !!id,
-    queryFn: async ({ signal }) => {
-      const collection = await readAllPages((options) => api.profilePlaces(id, options), signal);
-      signal.throwIfAborted();
-      return collection.items;
-    },
+    queryFn: () => profiles.savedPlaces(id),
   });
 }
 export function useProfileRecord(profileId: string, placeId: string) {
   const accountId = useAccountId();
   return useQuery({
     queryKey: [...keys.profileRecords(accountId, profileId), placeId],
-    queryFn: () => api.profileRecord(profileId, placeId),
+    queryFn: () => profiles.review(profileId, placeId),
     enabled: !!accountId && !!profileId && !!placeId,
   });
 }
@@ -91,7 +89,7 @@ export function useUpdateProfile() {
   const accountId = useAccountId();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Schema["ProfilePatch"]) => api.patchProfile(patch),
+    mutationFn: (patch: ProfilePatch) => profiles.updateMe(patch),
     onSuccess: (profile) => {
       if (isCurrentAccount(client, accountId))
         client.setQueryData(keys.profile(accountId), profile);

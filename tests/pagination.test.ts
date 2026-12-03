@@ -11,9 +11,11 @@ function engine() {
 
 test("complete collections follow every cursor and reject a broken one", async () => {
   const mock = engine();
-  const places = await readAllPages<Schema["ProfileSavedPlace"]>(({ cursor }) => mock.request("GET", `/api/v1/profiles/friend-1/saved-places?limit=1${cursor ? `&cursor=${cursor}` : ""}`));
-  assert.ok(places.items.length > 1);
-  await assert.rejects(mock.request("GET", "/api/v1/profiles/friend-1/saved-places?cursor=oops"));
+  // Connection lists are paged in the client contract: follow every cursor.
+  const people = await readAllPages(async ({ cursor }) => mock.profileConnections("friend-1", "followers", cursor, 5));
+  assert.ok(people.items.length > 5);
+  assert.equal(new Set(people.items.map(({ id }) => id)).size, people.items.length);
+  assert.throws(() => mock.profileConnections("friend-1", "followers", "oops"));
 });
 
 test("pagination stops on cancellation, rejects repeated cursors and never returns partial success", async () => {

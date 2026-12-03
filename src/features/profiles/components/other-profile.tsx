@@ -1,4 +1,6 @@
 "use client";
+import { isDataError } from "@/lib/data/errors";
+import type { ProfileView, SavedPlace } from "@/lib/data/types";
 import layoutStyles from "./profile-layout.module.css";
 import { useMyProfile } from "@/features/profiles/queries";
 
@@ -9,7 +11,7 @@ import { Bookmark, LayoutGrid, Map, Search } from "lucide-react";
 import { useOtherProfile, useProfileCards, useProfileRecord } from "@/features/profiles/queries";
 import { ProfileSafetyMenu } from "@/features/relationships/components/profile-safety-menu";
 import { useFollowActions } from "@/features/relationships/use-follow-actions";
-import { ApiError, type ConnectionDirection, type Schema } from "@/lib/api/types";
+import type { ConnectionDirection, Schema } from "@/lib/api/types";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { ProfilePlaceCard } from "./profile-place-card";
@@ -32,14 +34,14 @@ export function OtherProfileScreen({ id }: { id: string }) {
   const places = cardsQuery.data ?? [];
   // A private profile I don't follow (or a block) keeps its places to itself:
   // that is a state of the page, not a failure.
-  const locked = cardsQuery.error instanceof ApiError && cardsQuery.error.status === 403;
+  const locked = isDataError(cardsQuery.error, "forbidden");
   const busy = personQuery.isPending || (cardsQuery.isPending && !locked);
   const failure = personQuery.error ?? (locked ? null : cardsQuery.error);
   const error = failure?.message ?? "";
-  const missing = failure instanceof ApiError && failure.status === 404;
+  const missing = isDataError(failure, "notFound");
   const [query, setQuery] = useState("");
   const [map, setMap] = useState(false);
-  const [selected, setSelected] = useState<Schema["ProfileSavedPlace"]>();
+  const [selected, setSelected] = useState<SavedPlace>();
   const [connections, setConnections] = useState<ConnectionDirection>();
   useEffect(() => {
     if (viewer?.id === id) router.replace("/profile");
@@ -87,7 +89,8 @@ export function OtherProfileScreen({ id }: { id: string }) {
             <ProfileName nickname={person.nickname} username={person.username} />
           </div>
           {person.bio && <ProfileBio key={person.bio} text={person.bio} />}
-          {!blocked && <div className="ig-profile-statline">
+          {/* Counts show only where the lists may be seen (policy: 저장 수와 관계 수). */}
+          {!blocked && !locked && person.followerCount !== null && person.followingCount !== null && <div className="ig-profile-statline">
             <span>
               저장한 장소 <b>{places.length}</b>
             </span>
@@ -208,7 +211,7 @@ function PublicProfilePlaceCard({
   onOpen,
   openLabel,
 }: {
-  place: Schema["ProfileSavedPlace"];
+  place: SavedPlace;
   profileId: string;
   onOpen: () => void;
   openLabel: string;
@@ -223,7 +226,7 @@ function PublicProfilePlaceCard({
   const query = useProfileRecord(profileId, visible ? place.id : "");
   const failed =
     query.isError &&
-    !(query.error instanceof ApiError && query.error.status === 404);
+    !isDataError(query.error, "notFound");
   return (
     <div ref={ref} className="profile-card-slot"><ProfilePlaceCard
       place={place}
@@ -242,15 +245,15 @@ function PublicPlaceRecord({
   place,
   onClose,
 }: {
-  profile: Schema["ProfileInfo"];
-  place: Schema["ProfileSavedPlace"];
+  profile: ProfileView;
+  place: SavedPlace;
   onClose: () => void;
 }) {
   const recordQuery = useProfileRecord(profile.id, place.id);
   const record = recordQuery.data;
   const busy = recordQuery.isPending;
   const error =
-    recordQuery.error instanceof ApiError && recordQuery.error.status === 404
+    isDataError(recordQuery.error, "notFound")
       ? ""
       : (recordQuery.error?.message ?? "");
   if (!busy && record)

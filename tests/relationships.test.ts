@@ -4,6 +4,7 @@ import { MockEngine } from "../src/lib/mock/engine";
 import { DataError } from "../src/lib/data/errors";
 import { textLength } from "../src/lib/data/text";
 import type { Page, Post, Profile, Schema } from "../src/lib/api/types";
+import type { ProfilePatch } from "../src/lib/data/types";
 
 // The mock store behind lib/data/relationships.ts and lib/data/safety.ts,
 // checked against the product policy (팔로우와 차단 및 알림, 신고).
@@ -24,10 +25,13 @@ function fails(run: () => unknown, code: string) {
 
 const notifications = (store: MockEngine) =>
   store.request<Schema["NotificationPage"]>("GET", "/api/v1/me/notifications");
+const me = async (store: MockEngine) => store.myProfile();
+const updateMe = async (store: MockEngine, patch: ProfilePatch) => store.updateMyProfile(patch);
+const savedPlaces = async (store: MockEngine, id: string) => ({ items: store.profileSavedPlaces(id), nextCursor: null });
 const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
 const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
 const followerCount = async (store: MockEngine) =>
-  (await store.request<Profile>("GET", "/api/v1/me/profile")).followerCount;
+  (await me(store)).followerCount;
 
 test("following a private profile sends one pending request that the sender can cancel", async () => {
   const store = setup();
@@ -36,7 +40,7 @@ test("following a private profile sends one pending request that the sender can 
   assert.equal(store.followRequests("sent").length, 1, "repeating does not add a request");
   const { requestId, follow } = store.relationship("suggested-taeo");
   assert.equal(follow, "requested");
-  await assert.rejects(store.request("GET", "/api/v1/profiles/suggested-taeo/saved-places"));
+  await assert.rejects(savedPlaces(store, "suggested-taeo"));
 
   assert.equal(store.decideFollowRequest(requestId!, "cancel").status, "cancelled");
   fails(() => store.decideFollowRequest(requestId!, "cancel"), "FOLLOW_REQUEST_ALREADY_HANDLED");
@@ -46,7 +50,7 @@ test("following a private profile sends one pending request that the sender can 
 test("received requests wait while private, are decided once, and turning public approves the rest", async () => {
   const store = setup();
   assert.equal(store.followRequests("received").length, 0, "a public profile has no waiting requests");
-  await store.request("PATCH", "/api/v1/me/profile", { visibility: "private" });
+  await updateMe(store, { visibility: "private" });
   const waiting = store.followRequests("received");
   assert.equal(waiting.length, 2);
   assert.equal((await notifications(store)).items.filter((item) => item.followRequestId).length, 2);
@@ -58,7 +62,7 @@ test("received requests wait while private, are decided once, and turning public
   const handled = (await notifications(store)).items.find((item) => item.actor?.id === waiting[0].from.id);
   assert.equal(handled?.followRequestId, null, "a decided request keeps its notice without an action");
 
-  await store.request("PATCH", "/api/v1/me/profile", { visibility: "public" });
+  await updateMe(store, { visibility: "public" });
   assert.equal(await followerCount(store), before + 2);
   const notices = (await notifications(store)).items.map((item) => item.actor?.id);
   assert.ok(!notices.includes(waiting[1].from.id), "auto-approval adds no notice for the recipient");
@@ -79,11 +83,11 @@ test("blocking ends relationships, hides records and search, and unblocking rest
   store.setCloseFriend("friend-1", true);
   store.setBlocked("friend-1", true);
   assert.deepEqual(store.relationship("friend-1"), { follow: "none", requestId: null, closeFriend: false, blocked: true });
-  await assert.rejects(store.request("GET", "/api/v1/profiles/friend-1/saved-places"));
+  await assert.rejects(savedPlaces(store, "friend-1"));
   fails(() => store.follow("friend-1"), "FOLLOW_UNAVAILABLE");
   const [blocked] = store.blockedProfiles();
   assert.equal(blocked.id, "friend-1");
-  const search = await store.request<Schema["ProfilePage"]>("GET", `/api/v1/profiles?query=${blocked.username}`);
+  const search = store.searchProfiles(blocked.username);
   assert.ok(!search.items.some(({ id }) => id === "friend-1"));
   const feed = await reviewFeed(store);
   assert.ok(!feed.items.some(({ record }) => record.author.id === "friend-1"));

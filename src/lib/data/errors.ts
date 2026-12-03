@@ -9,3 +9,8 @@ export class DataError extends Error {
     this.name = "DataError";
   }
 }
+
+/** Is this a DataError of the given kind? */
+export function isDataError(error: unknown, kind: DataError["kind"]) {
+  return error instanceof DataError && error.kind === kind;
+}

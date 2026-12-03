@@ -1,10 +1,11 @@
 "use client";
+import { isDataError } from "@/lib/data/errors";
+import type { ProfileView } from "@/lib/data/types";
 import { useMyProfile, useProfileConnections } from "@/features/profiles/queries";
 import { useFollow, useRelationship } from "@/features/relationships/queries";
 
 import { useMemo, useState } from "react";
 import type { ConnectionDirection, Schema } from "@/lib/api/types";
-import { ApiError } from "@/lib/api/types";
 import { Loading, Modal } from "@/shared/ui/components";
 import { ProfileListPerson } from "./profile-list-person";
 import { ProfilePreview } from "./profile-preview";
@@ -24,9 +25,9 @@ export function ProfileConnections({
   const current = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
   const keepRows = direction === "following" && profileId === viewer?.id;
   const [seen, setSeen] = useState<{ source: typeof current; people: typeof current }>();
-  const [person, setPerson] = useState<Schema["ProfileInfo"]>();
+  const [person, setPerson] = useState<ProfileView>();
   const title = direction === "followers" ? "팔로워" : "팔로잉";
-  const restricted = query.error instanceof ApiError && query.error.status === 403;
+  const restricted = isDataError(query.error, "forbidden");
 
   if (keepRows && seen?.source !== current) {
     // Preserve row positions while this list is open, even when a refetch drops an unfollowed profile.
@@ -99,7 +100,7 @@ export function ProfileConnections({
   );
 }
 
-function ConnectionFollowAction({ profile }: { profile: Schema["ProfileInfo"] }) {
+function ConnectionFollowAction({ profile }: { profile: ProfileView }) {
   const relationship = useRelationship(profile.id).data;
   const follow = useFollow();
   if (!relationship || relationship.blocked) return null;

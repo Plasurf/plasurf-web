@@ -1,4 +1,7 @@
 "use client";
+import { MAX_BIO, MAX_NICKNAME } from "@/lib/data/profiles";
+import { textLength } from "@/lib/data/text";
+import { normalizeUsername } from "@/lib/data/username";
 import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
@@ -30,6 +33,7 @@ export function ProfileEditor({
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
+      username: profile.username,
       nickname: profile.nickname ?? "",
       bio: profile.bio ?? "",
       visibility: profile.visibility,
@@ -37,6 +41,9 @@ export function ProfileEditor({
   });
   const nickname = useWatch({ control: form.control, name: "nickname" });
   const bio = useWatch({ control: form.control, name: "bio" });
+  const username = useWatch({ control: form.control, name: "username" });
+  const usernameChanged = normalizeUsername(username) !== profile.username;
+  const errors = form.formState.errors;
   const updateProfile = useUpdateProfile();
   const busy = form.formState.isSubmitting;
   const [processing, setProcessing] = useState(false);
@@ -80,7 +87,9 @@ export function ProfileEditor({
         setPhoto(nextPhoto);
         setFile(null);
       }
+      const nextUsername = normalizeUsername(values.username);
       await updateProfile.mutateAsync({
+        ...(nextUsername !== profile.username ? { username: nextUsername } : {}),
         nickname: values.nickname || null,
         bio: values.bio || null,
         visibility: values.visibility,
@@ -139,27 +148,44 @@ export function ProfileEditor({
         </div>
         <label className="form-field">
           사용자명
-          <input value={`@${profile.username}`} disabled />
-          <small>사용자명은 가입 후 변경할 수 없어요.</small>
+          <span className={styles.username}>
+            <span aria-hidden="true">@</span>
+            <input
+              {...form.register("username")}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-invalid={!!errors.username || undefined}
+            />
+          </span>
+          {errors.username ? (
+            <small className="field-error" role="alert">{errors.username.message}</small>
+          ) : (
+            <small>
+              {usernameChanged
+                ? "바꾸면 지금 사용자명은 30일 동안 다른 사람이 쓸 수 없어요."
+                : "영문 소문자, 숫자, 밑줄(_), 마침표(.)로 1~30자"}
+            </small>
+          )}
         </label>
         <label className="form-field">
           닉네임
           <input
             {...form.register("nickname")}
-            maxLength={20}
             placeholder="나를 부르는 이름"
+            aria-invalid={!!errors.nickname || undefined}
           />
-          <small className="char-count">{nickname.length}/20</small>
+          <small className={`char-count ${errors.nickname ? "field-error" : ""}`}>{textLength(nickname)}/{MAX_NICKNAME}</small>
         </label>
         <label className="form-field">
           소개
           <textarea
             {...form.register("bio")}
-            maxLength={200}
             placeholder="좋아하는 장소, 나만의 취향을 알려 주세요."
             rows={3}
+            aria-invalid={!!errors.bio || undefined}
           />
-          <small className="char-count">{bio.length}/200</small>
+          <small className={`char-count ${errors.bio ? "field-error" : ""}`}>{textLength(bio)}/{MAX_BIO}</small>
         </label>
         <label className="form-field">
           프로필 공개 설정

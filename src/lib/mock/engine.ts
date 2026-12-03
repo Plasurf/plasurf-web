@@ -5,7 +5,7 @@ import { savedByProfile, suggestedFeed } from "./suggestions";
 import { DataError } from "../data/errors";
 import type {
   AreaPlaces, AreaQuery, FeedItem, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, NewPost, OwnReview,
-  FeedReview, Page as DataPage, Place, Post, ReviewEntry,
+  FeedReview, MyProfile, Page as DataPage, Place, Post, ProfilePatch, ProfileView, ReviewEntry, SavedPlace,
   PlaceDetail, PlaceOptions, Review, ReviewPatch,
   ProfileRef, ProfileSuggestion, Relationship, ReportReason, ReportReceipt, ReportSnapshot, ReportTarget,
 } from "../data/types";
@@ -13,6 +13,7 @@ import { mapHighlights } from "./highlights";
 import { descriptions } from "./catalog";
 import { suggestedProfiles } from "./suggestions";
 import { normalizeText, textLength } from "../data/text";
+import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../data/username";
 import { compareFeedItems } from "../data/feed-order";
 import { connectionProfiles, mockFollowerIds, mockFollowingIds } from "./connections";
 import { postSummary, samplePosts, type StoredPost } from "./posts";
@@ -102,6 +103,8 @@ type Database = {
   challenge: { email: string; expiresAt: number; sentAt: number } | null;
   followRequests: StoredFollowRequest[];
   reports: StoredReport[];
+  /** Released usernames kept from others until the time given (ms). */
+  usernameHolds: Record<string, number>;
 };
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 const expires = () => new Date(Date.now() + 86_400_000).toISOString();
@@ -132,6 +135,7 @@ const initial = (): Database => ({
   challenge: null,
   followRequests: seedFollowRequests(),
   reports: [],
+  usernameHolds: {},
 });
 
 export class MockEngine {
@@ -151,6 +155,7 @@ export class MockEngine {
     this.db.posts ??= [];
     this.db.followRequests ??= seedFollowRequests();
     this.db.reports ??= [];
+    this.db.usernameHolds ??= {};
     for (const account of Object.values(this.db.accounts)) {
       account.followingIds ??=
         account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
@@ -234,6 +239,174 @@ export class MockEngine {
   private placeFor(place: Place, viewer: Account | undefined): Place {
     return viewer ? this.summary(place, viewer)
       : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null };
+  }
+
+  // ---- Profiles (data client: lib/data/profiles.ts) ----
+
+  myProfile(): MyProfile {
+    const account = this.account();
+    const counts = this.profileInfo(account.profile.id)!;
+    return { ...account.profile, followerCount: counts.followerCount, followingCount: counts.followingCount };
+  }
+
+  updateMyProfile(patch: ProfilePatch): MyProfile {
+    const account = this.account();
+    const next = structuredClone(account.profile);
+    let released: string | undefined;
+    if (patch.username !== undefined) {
+      const name = normalizeUsername(patch.username);
+      const problem = usernameProblem(name);
+      if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
+      if (name !== next.username) {
+        const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
+          .some((profile) => profile.username === name);
+        if (taken || (this.db.usernameHolds[name] ?? 0) > Date.now())
+          throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
+        released = next.username;
+        next.username = name;
+      }
+    }
+    if (patch.nickname !== undefined) {
+      const nickname = normalizeText(patch.nickname ?? "");
+      if (textLength(nickname) > 20)
+        throw new DataError("NICKNAME_TOO_LONG", "닉네임은 20자 이하로 입력해 주세요.", "invalid");
+      next.nickname = nickname || null;
+    }
+    if (patch.bio !== undefined) {
+      // Trim the ends, keep inner line breaks and spaces.
+      const bio = normalizeText(patch.bio ?? "");
+      if (textLength(bio) > 200)
+        throw new DataError("BIO_TOO_LONG", "소개는 200자 이하로 입력해 주세요.", "invalid");
+      next.bio = bio || null;
+    }
+    if (patch.photoId !== undefined) {
+      if (patch.photoId === null) next.photo = null;
+      else {
+        const media = this.db.media[patch.photoId];
+        if (!media || media.profileId !== account.profile.id)
+          throw new DataError("MEDIA_NOT_AVAILABLE", "사용할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
+        next.photo = { id: patch.photoId, url: media.url };
+      }
+    }
+    if (patch.visibility) next.visibility = patch.visibility;
+    const previous = account.profile;
+    const previousHolds = { ...this.db.usernameHolds };
+    const previousRequests = structuredClone(this.db.followRequests);
+    account.profile = next;
+    // The released name stays unavailable to others for 30 days.
+    if (released) this.db.usernameHolds[released] = Date.now() + USERNAME_HOLD_DAYS * 86_400_000;
+    // Turning public approves every waiting request (no new-follower notice).
+    if (previous.visibility === "private" && next.visibility === "public")
+      for (const request of this.db.followRequests)
+        if (request.recipientId === next.id && request.state === "pending") request.state = "approved";
+    try {
+      this.persist();
+    } catch (error) {
+      account.profile = previous;
+      this.db.usernameHolds = previousHolds;
+      this.db.followRequests = previousRequests;
+      throw error;
+    }
+    return this.myProfile();
+  }
+
+  /** May the viewer see this profile's follower and following lists? */
+  private listsVisible(viewer: Account, id: string) {
+    if (id === viewer.profile.id) return true;
+    return !this.blocked(viewer, id) && (!this.isPrivate(id) || viewer.followingIds.includes(id));
+  }
+
+  /** A profile the viewer may look up: hidden when unknown or restricted. */
+  private visibleProfile(viewer: Account, id: string) {
+    const info = this.profileInfo(id);
+    if (!info || (id !== viewer.profile.id && this.accountForProfile(id)?.profile.restricted))
+      throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+    return info;
+  }
+
+  private viewOf(viewer: Account, info: Schema["ProfileInfo"]): ProfileView {
+    const { id, username, nickname, photo, bio, followerCount, followingCount } = info;
+    // Counts follow the lists' visibility (policy: 저장 수와 관계 수).
+    const visible = this.listsVisible(viewer, id);
+    return { id, username, nickname, photo, bio, followerCount: visible ? followerCount : null, followingCount: visible ? followingCount : null };
+  }
+
+  profileView(id: string): { profile: ProfileView } {
+    const viewer = this.account();
+    return { profile: this.viewOf(viewer, this.visibleProfile(viewer, id)) };
+  }
+
+  searchProfiles(query: string, cursor?: string): DataPage<ProfileRef> {
+    const viewer = this.account();
+    const term = normalizeText(query).toLowerCase();
+    if (!term || textLength(term) > 30)
+      throw new DataError("SEARCH_QUERY_REQUIRED", "사용자명 검색어를 확인해 주세요.", "invalid");
+    const candidates = new Map<string, Schema["ProfileInfo"]>(otherProfiles.map((profile) => [profile.id, profile]));
+    for (const { profile } of Object.values(this.db.accounts)) {
+      if (profile.restricted && profile.id !== viewer.profile.id) candidates.delete(profile.id);
+      else candidates.set(profile.id, profile);
+    }
+    const matches = [...candidates.values()]
+      .filter(({ id, username }) => username.includes(term) && !this.blocked(viewer, id))
+      .sort((a, b) => Number(b.username === term) - Number(a.username === term) || a.username.localeCompare(b.username))
+      .map(profileSummary);
+    return this.page(matches, cursor, 20);
+  }
+
+  profileConnections(id: string, direction: "followers" | "following", cursor?: string, limit = 20): DataPage<ProfileView> {
+    const viewer = this.account();
+    this.visibleProfile(viewer, id);
+    if (!this.listsVisible(viewer, id))
+      throw new DataError("CONNECTIONS_HIDDEN", "이 목록은 비공개예요.", "forbidden");
+    const people = this.connectionIds(id, direction)
+      .filter((personId) => !this.blocked(viewer, personId))
+      .flatMap((personId) => {
+        const info = this.profileInfo(personId);
+        return info ? [this.viewOf(viewer, info)] : [];
+      });
+    return this.page(people, cursor, limit);
+  }
+
+  /** Offset pages for the mock; cursors are opaque to screens. */
+  private page<T>(items: T[], cursor: string | undefined, limit: number): DataPage<T> {
+    const offset = cursor === undefined ? 0 : Number(cursor);
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw new DataError("CURSOR_INVALID", "목록을 다시 불러와 주세요.", "invalid");
+    return { items: items.slice(offset, offset + limit), nextCursor: offset + limit < items.length ? String(offset + limit) : null };
+  }
+
+  /** Access to a profile's records: blocks and private profiles keep them. */
+  private recordOwner(viewer: Account, id: string) {
+    this.visibleProfile(viewer, id);
+    if (this.blocked(viewer, id))
+      throw new DataError("PROFILE_BLOCKED", "차단한 프로필의 기록은 볼 수 없어요.", "forbidden");
+    const owner = this.accountForProfile(id);
+    if (!owner && privateMockProfiles.has(id) && !viewer.followingIds.includes(id))
+      throw new DataError("PROFILE_PRIVATE", "비공개 프로필이에요.", "forbidden");
+    return owner;
+  }
+
+  profileSavedPlaces(id: string): SavedPlace[] {
+    const viewer = this.account();
+    const owner = this.recordOwner(viewer, id);
+    return places
+      .filter((place) => {
+        if (!owner) return savedByProfile(id, place.id);
+        const record = owner.records[place.id];
+        return record?.saved && this.canReadPlaceRecord(viewer, owner, record);
+      })
+      .map(({ id: placeId, name, address, position, primaryType, businessStatus, photo }) => ({
+        id: placeId, name, address, position, primaryType, businessStatus, photo,
+        effectiveIconCode: owner?.records[placeId]?.savedPlaceIconCode ?? primaryType.iconCode,
+      }));
+  }
+
+  profileReview(id: string, placeId: string): Review {
+    const viewer = this.account();
+    this.recordOwner(viewer, id);
+    const [entry] = this.profileReviews(viewer, id, placeId);
+    if (!entry) throw new DataError("REVIEW_NOT_FOUND", "남긴 기록이 없어요.", "notFound");
+    return entry.record;
   }
 
   // ---- Feed and posts (data clients: lib/data/feed.ts, posts.ts) ----
@@ -1057,182 +1230,6 @@ export class MockEngine {
       }
     }
     const account = this.account();
-    if (method === "GET" && path === "/api/v1/profiles") {
-      const term = query.get("query")?.trim().toLowerCase();
-      if (!term || term.length > 30)
-        throw new ApiError("VALIDATION_FAILED", "사용자명 검색어를 확인해 주세요.", 400);
-
-      const profiles = new Map(otherProfiles.map((profile) => [profile.id, profile]));
-      for (const { profile } of Object.values(this.db.accounts)) {
-        if (profile.restricted && profile.id !== account.profile.id) profiles.delete(profile.id);
-        else profiles.set(profile.id, profile);
-      }
-      const matches = [...profiles.values()]
-        .filter(({ id, username }) => username.toLowerCase().includes(term) && !account.blockedIds.includes(id))
-        .sort((a, b) => {
-          const aExact = a.username.toLowerCase() === term;
-          const bExact = b.username.toLowerCase() === term;
-          return Number(bExact) - Number(aExact) || a.username.localeCompare(b.username);
-        });
-      return { items: matches.map(profileSummary), nextCursor: null } satisfies Schema["ProfilePage"];
-    }
-    const connectionsMatch = path.match(/^\/api\/v1\/profiles\/([^/]+)\/connections$/);
-    if (connectionsMatch && method === "GET") {
-      const targetId = decodeURIComponent(connectionsMatch[1]);
-      if (!this.profileInfo(targetId))
-        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
-      const owner = Object.values(this.db.accounts).find((item) => item.profile.id === targetId);
-      if (targetId !== account.profile.id && owner?.profile.restricted)
-        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
-      if (targetId !== account.profile.id && (this.blocked(account, targetId) ||
-          (this.isPrivate(targetId) && !account.followingIds.includes(targetId))))
-        throw new ApiError("FORBIDDEN", "이 목록은 비공개예요.", 403);
-      const direction = query.get("direction");
-      const cursor = query.get("cursor") ?? "0";
-      const limit = Number(query.get("limit") ?? 20);
-      if ((direction !== "followers" && direction !== "following") ||
-        !/^\d+$/.test(cursor) || !Number.isSafeInteger(Number(cursor)) ||
-        !Number.isInteger(limit) || limit < 1 || limit > 100)
-        throw new ApiError("VALIDATION_FAILED", "목록 조회 조건을 확인해 주세요.", 400);
-      const ids = this.connectionIds(targetId, direction);
-      const offset = Number(cursor);
-      return {
-        items: ids.slice(offset, offset + limit).map((id) => this.profileInfo(id)).filter((item) => !!item),
-        nextCursor: offset + limit < ids.length ? String(offset + limit) : null,
-      } satisfies Schema["ProfileConnectionPage"];
-    }
-    const profilePlacesMatch = path.match(
-      /^\/api\/v1\/profiles\/([^/]+)\/saved-places$/,
-    );
-    const profileRecordMatch = path.match(
-      /^\/api\/v1\/profiles\/([^/]+)\/places\/([^/]+)\/representative-record$/,
-    );
-    if (method === "GET" && (profilePlacesMatch || profileRecordMatch)) {
-      const targetId = decodeURIComponent(
-        (profilePlacesMatch ?? profileRecordMatch)![1],
-      );
-      const owner = this.accountForProfile(targetId);
-      const unknown = !owner && !otherProfiles.some((profile) => profile.id === targetId);
-      const restricted = owner?.profile.restricted && targetId !== account.profile.id;
-      if (unknown || restricted)
-        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
-      if (this.blocked(account, targetId))
-        throw new ApiError("FORBIDDEN", "차단한 프로필의 기록은 볼 수 없어요.", 403);
-      if (!owner && privateMockProfiles.has(targetId) && !account.followingIds.includes(targetId))
-        throw new ApiError("FORBIDDEN", "비공개 프로필이에요.", 403);
-      if (profilePlacesMatch)
-        return {
-          items: places
-            .filter((place) => {
-              if (!owner) return savedByProfile(targetId, place.id);
-              const record = owner.records[place.id];
-              return record?.saved && this.canReadPlaceRecord(account, owner, record);
-            })
-            .map(
-              ({
-                id,
-                name,
-                address,
-                position,
-                primaryType,
-                businessStatus,
-                photo,
-              }) => ({
-                id,
-                name,
-                address,
-                position,
-                primaryType,
-                businessStatus,
-                photo,
-                effectiveIconCode: owner?.records[id]?.savedPlaceIconCode ?? primaryType.iconCode,
-              }),
-            ),
-          nextCursor: null,
-        };
-      const placeId = decodeURIComponent(profileRecordMatch![2]);
-      const [entry] = this.profileReviews(account, targetId, placeId);
-      if (!entry) throw new ApiError("NOT_FOUND", "남긴 기록이 없어요.", 404);
-      return entry.record;
-    }
-    const profileMatch = path.match(
-      /^\/api\/v1\/profiles\/([^/]+)(\/follow)?$/,
-    );
-    const unfollowMatch = path.match(/^\/api\/v1\/me\/following\/([^/]+)$/);
-    if (profileMatch || unfollowMatch) {
-      const targetId = decodeURIComponent((profileMatch ?? unfollowMatch)![1]);
-      if (targetId === account.profile.id)
-        throw new ApiError(
-          "FOLLOW_UNAVAILABLE",
-          "자신을 팔로우할 수 없어요.",
-          409,
-        );
-      const target = this.profileInfo(targetId);
-      if (!target)
-        throw new ApiError("NOT_FOUND", "프로필을 찾을 수 없어요.", 404);
-      // Old HTTP routes still used by screens not yet on the data clients.
-      if (profileMatch && !profileMatch[2] && method === "GET") {
-        const relationship = this.relationship(targetId);
-        return {
-          profile: target,
-          viewer: relationship.blocked ? null : {
-            following: relationship.follow === "following",
-            outgoingRequestId: relationship.requestId,
-          },
-        } satisfies Schema["OtherProfile"];
-      }
-      if (profileMatch?.[2] && method === "POST") {
-        const state = this.follow(targetId);
-        return state === "requested"
-          ? { status: "requested", requestId: this.relationship(targetId).requestId! }
-          : { status: "following" };
-      }
-      if (unfollowMatch && method === "DELETE") {
-        this.unfollow(targetId);
-        return undefined;
-      }
-    }
-    if (path === "/api/v1/me/profile" && method === "GET")
-      return { ...account.profile, ...this.profileInfo(account.profile.id) };
-    if (path === "/api/v1/me/profile" && method === "PATCH") {
-      const patch = body as Schema["ProfilePatch"];
-      if ((patch.nickname?.length ?? 0) > 20 || (patch.bio?.length ?? 0) > 200)
-        throw new ApiError(
-          "VALIDATION_FAILED",
-          "글자 수를 확인해 주세요.",
-          422,
-        );
-      const next = structuredClone(account.profile);
-      if (patch.photoId !== undefined) {
-        if (patch.photoId === null) next.photo = null;
-        else {
-          const media = this.db.media[patch.photoId];
-          if (!media || media.profileId !== account.profile.id)
-            throw new ApiError(
-              "MEDIA_NOT_AVAILABLE",
-              "사용할 수 없는 사진이에요. 사진을 다시 선택해 주세요.",
-              422,
-            );
-          next.photo = { id: patch.photoId, url: media.url };
-        }
-      }
-      if (patch.nickname !== undefined) next.nickname = patch.nickname;
-      if (patch.bio !== undefined) next.bio = patch.bio;
-      if (patch.visibility) next.visibility = patch.visibility;
-      const previous = account.profile;
-      account.profile = next;
-      // Turning public approves every waiting request (no new-follower notice).
-      if (previous.visibility === "private" && next.visibility === "public")
-        for (const request of this.db.followRequests)
-          if (request.recipientId === next.id && request.state === "pending") request.state = "approved";
-      try {
-        this.persist();
-      } catch (error) {
-        account.profile = previous;
-        throw error;
-      }
-      return account.profile;
-    }
     if (path === "/api/v1/me/notifications") {
       // Received requests: actionable while pending (the profile is private),
       // kept without an action once the recipient decided them.

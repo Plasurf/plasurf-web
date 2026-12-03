@@ -67,3 +67,25 @@
 .error {
   color: #bd3434;
 }
+
+/* Username field with a fixed @ prefix. */
+.username {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.username > span {
+  color: var(--muted);
+}
+
+.username > input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+}

@@ -226,3 +226,43 @@ export type NewPost = { placeId: string; text: string; photoIds: string[] };
 export type FeedItem =
   | { kind: "review"; entry: ReviewEntry }
   | { kind: "post"; post: Post };
+
+// ---- Profiles (product policy: 프로필 정보, 사용자명 등록·변경과 재사용) ----
+
+export type ProfileVisibility = "public" | "private";
+
+/** My own profile. */
+export type MyProfile = ProfileRef & {
+  /** Up to 200 code points; line breaks kept. */
+  bio: string | null;
+  visibility: ProfileVisibility;
+  followerCount: number;
+  followingCount: number;
+  restricted: boolean;
+};
+
+/**
+ * Another profile's basic information. Counts follow the same rule as the
+ * lists: hidden (null) when the viewer may not see who follows whom.
+ */
+export type ProfileView = ProfileRef & {
+  bio: string | null;
+  followerCount: number | null;
+  followingCount: number | null;
+};
+
+/** Only the given fields change; `null` clears nickname, bio or photo. */
+export type ProfilePatch = {
+  /** Lowercased; the old name is kept from others for 30 days. */
+  username?: string;
+  /** Up to 20 code points; empty means none (the username shows instead). */
+  nickname?: string | null;
+  bio?: string | null;
+  photoId?: string | null;
+  visibility?: ProfileVisibility;
+};
+
+/** A place another profile saved, with the icon that profile chose. */
+export type SavedPlace = Pick<Place, "id" | "name" | "address" | "position" | "primaryType" | "businessStatus" | "photo"> & {
+  effectiveIconCode: string;
+};

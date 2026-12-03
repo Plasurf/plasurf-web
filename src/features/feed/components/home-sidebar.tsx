@@ -1,4 +1,5 @@
 "use client";
+import type { ProfileView } from "@/lib/data/types";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyRecordIndex } from "@/features/places/hooks";
 import { useUIStore } from "@/shared/ui/provider";
@@ -18,7 +19,7 @@ import { Avatar, Modal } from "@/shared/ui/components";
 export function HomeSidebar({
   onProfile,
 }: {
-  onProfile: (profile: Schema["ProfileInfo"]) => void;
+  onProfile: (profile: ProfileView) => void;
 }) {
   const records = useMyRecordIndex();
   const notify = useUIStore((state) => state.notify);
@@ -75,14 +76,10 @@ export function HomeSidebar({
           />
           <span>
             <strong>{candidate.username}</strong>
-            <small>
-              팔로워{" "}
-              {(
-                profiles[candidate.id]?.profile.followerCount ??
-                candidate.followerCount
-              ).toLocaleString("ko-KR")}
-              명
-            </small>
+            {/* A private profile's count stays hidden until its lists are visible. */}
+            {profiles[candidate.id]?.profile.followerCount != null && (
+              <small>팔로워 {profiles[candidate.id]!.profile.followerCount!.toLocaleString("ko-KR")}명</small>
+            )}
           </span>
         </button>
         <button
