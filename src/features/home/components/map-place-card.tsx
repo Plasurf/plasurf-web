@@ -1,5 +1,6 @@
 "use client";
 
+import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X } from "lucide-react";
@@ -59,6 +60,7 @@ export function MapPlaceCard({
             <TypeIcon type={place.primaryType.iconCode} size={13} />
             {place.primaryType.name}
             {distance !== undefined && <> · {formatDistance(distance)}</>}
+            <BusinessStatusBadge status={place.businessStatus} />
             {extraBadges.map((badge) => <em key={badge} className={styles.chip}>{badge}</em>)}
           </span>
         </div>
@@ -107,7 +109,9 @@ function ReasonBody({ reason, place, now }: { reason: MapReason; place: Place; n
     return (
       <div className={styles.body}>
         <p className={styles.address}><MapPin size={13} aria-hidden="true" />{place.address}</p>
-        <p className={styles.muted}>{place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
+        {place.savedMemberCount !== null && (
+          <p className={styles.muted}>{place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
+        )}
       </div>
     );
   if (reason.kind === "review") {
@@ -153,7 +157,9 @@ function OpenedBody({ place }: { place: Place }) {
   return (
     <div className={styles.body}>
       {description && <p className={styles.quote}>{description}</p>}
-      <p className={styles.muted}>벌써 {place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
+      {place.savedMemberCount !== null && (
+        <p className={styles.muted}>벌써 {place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
+      )}
     </div>
   );
 }

@@ -154,17 +154,8 @@ export const feed: ReviewFeedEntry[] = [
   },
 ];
 
-export function emptyRecord(placeId: string): PlaceRecord {
-  return {
-    placeId,
-    saved: false,
-    savedPlaceIconCode: null,
-    memo: null,
-    visitStatus: null,
-    visibility: null,
-    representativeRecord: null,
-  };
-}
+import { emptyPlaceRecord as emptyRecord } from "../data/place-record";
+export { emptyRecord };
 
 export function seedRecords(): Record<string, PlaceRecord> {
   return {

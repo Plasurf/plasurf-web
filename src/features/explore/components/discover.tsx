@@ -14,7 +14,7 @@ export function ExploreScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const query = params.get("q")?.trim() ?? "";
-  const types = usePlaceOptions().data?.types ?? [];
+  const types = usePlaceOptions().data?.categories ?? [];
   const requestedType = params.get("type");
   const type = types.find((t) => t.code === requestedType);
   const requestedCollection = params.get("collection");

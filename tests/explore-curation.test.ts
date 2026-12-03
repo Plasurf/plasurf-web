@@ -9,7 +9,7 @@ test("curation groups following places and hides saved ones from the popular she
   const popular = collections.find((c) => c.id === "popular")!;
   assert.deepEqual(following.places.map((p) => p.id), ["p5", "p11", "p1", "p2", "p3"]);
   assert.ok(!popular.places.some((p) => p.id === "p5"));
-  assert.ok(popular.places.every((p, i, all) => i === 0 || all[i - 1].savedMemberCount >= p.savedMemberCount));
+  assert.ok(popular.places.every((p, i, all) => i === 0 || (all[i - 1].savedMemberCount ?? 0) >= (p.savedMemberCount ?? 0)));
 });
 
 test("empty discovery yields no collections or shelves", () => {

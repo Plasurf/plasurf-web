@@ -40,7 +40,7 @@ export function useReviewComposer(id: string) {
       return;
     initialized.current = `${profile.id}/${id}`;
     const draft = readReviewDraft(window.localStorage, profile.id, id);
-    const existing = detail.myRecord.representativeRecord;
+    const existing = detail.myRecord?.representativeRecord ?? null;
     const next: Content = {
       rating: draft ? draft.rating : (existing?.rating ?? null),
       review: draft ? draft.review : (existing?.review ?? ""),

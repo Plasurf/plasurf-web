@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useSuggestedProfiles } from "@/features/profiles/queries";
 import { useFollow, useRelationships } from "@/features/relationships/queries";
 import type { Schema } from "@/lib/api/types";
-import type { ProfileSuggestion } from "@/lib/discovery/source";
+import type { ProfileSuggestion } from "@/lib/data/types";
 import { useDiscoveryPlaces } from "../queries";
 
 import { Avatar, Modal } from "@/shared/ui/components";

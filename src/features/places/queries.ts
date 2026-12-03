@@ -5,7 +5,7 @@ import type { RecordPatch, Schema } from "../../lib/api/types";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
 import { readAllPages } from "@/lib/api/pagination";
-import { discoverySource } from "@/lib/discovery/source";
+import { places } from "@/lib/data/places";
 import { updateRecordCache } from "./cache";
 import { MAP_PAGE_LIMIT, snapArea, type MapArea } from "./map-area";
 
@@ -16,8 +16,7 @@ export function usePlaceSearch(query: string, { enabled = true } = {}) {
   return useQuery({
     queryKey: [...keys.account(accountId), "explore", "search", query],
     enabled: !!accountId && !!query && enabled,
-    queryFn: async ({ signal }) =>
-      (await readAllPages((options) => api.search(query, options), signal)).items,
+    queryFn: () => places.search(query),
   });
 }
 
@@ -39,11 +38,11 @@ export function useAreaPlaces(area: MapArea | undefined, query: string) {
     queryKey: [...keys.account(accountId), "explore", "area", query, keyArea],
     enabled: !!accountId && !!snapped,
     placeholderData: keepPreviousData,
-    queryFn: async ({ signal }) => {
+    queryFn: async () => {
       const { bounds, center } = snapped!;
-      const base = { bounds, limit: MAP_PAGE_LIMIT };
-      const page = await api.map(query ? { ...base, view: "search", query, origin: center } : { ...base, view: "following" }, signal);
-      return { items: page.items, truncated: page.nextCursor !== null, area: snapped! };
+      const area = { bounds, center, limit: MAP_PAGE_LIMIT };
+      const page = query ? await places.searchArea(area, query) : await places.followingInArea(area);
+      return { ...page, area: snapped! };
     },
   });
 }
@@ -51,7 +50,7 @@ export function useAreaPlaces(area: MapArea | undefined, query: string) {
 export const placeOptions = (accountId: string | null, id: string) =>
   queryOptions({
     queryKey: keys.place(accountId, id),
-    queryFn: () => api.place(id),
+    queryFn: () => places.get(id),
     enabled: !!accountId && !!id,
   });
 export const recordOptions = (
@@ -82,7 +81,7 @@ export function usePlaceSavers(id: string) {
   return useInfiniteQuery({
     queryKey: [...keys.account(accountId), "savers", id, "pages"],
     initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => api.savedByFollowing(id, pageParam ?? undefined),
+    queryFn: ({ pageParam }) => places.savers(id, pageParam ?? undefined),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     select: (data) => ({
       items: data.pages.flatMap((page) => page.items),
@@ -95,7 +94,7 @@ export function usePlaceOptions(enabled = true) {
   const accountId = useAccountId();
   return useQuery({
     queryKey: [...keys.account(accountId), "place-options"],
-    queryFn: api.options,
+    queryFn: places.options,
     enabled: !!accountId && enabled,
     staleTime: Infinity,
   });
@@ -112,5 +111,5 @@ export function usePatchRecord() {
 }
 
 export function usePlaceDescription(id: string) {
-  return useQuery({ queryKey: ["place-description", id], queryFn: () => discoverySource.description(id) });
+  return useQuery({ queryKey: ["place-description", id], queryFn: () => places.description(id) });
 }

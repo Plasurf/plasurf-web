@@ -1,4 +1,6 @@
 import test from "node:test";
+import { places } from "../src/lib/data/places";
+import { setMockEngine } from "../src/lib/mock/instance";
 import assert from "node:assert/strict";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
@@ -48,6 +50,8 @@ function transport() {
     },
   });
   const server = setupServer(...createMockHandlers(() => engine, 0));
+  // Data clients (lib/data) call the same store directly.
+  setMockEngine(engine);
   const original = globalThis.fetch;
   server.listen({ onUnhandledFrame: "error" });
   const intercepted = globalThis.fetch;
@@ -59,6 +63,7 @@ function transport() {
   return {
     engine,
     close() {
+      setMockEngine(undefined);
       globalThis.fetch = intercepted;
       server.close();
       globalThis.fetch = original;
@@ -81,10 +86,7 @@ test("HTTP transport preserves multipart media, API errors and empty 204 respons
     );
     const profile = await api.patchProfile({ photoId: uploaded.id });
     assert.equal(profile.photo?.id, uploaded.id);
-    await assert.rejects(api.place("missing"), {
-      code: "NOT_FOUND",
-      status: 404,
-    });
+    await assert.rejects(places.get("missing"), { code: "NOT_FOUND", kind: "notFound" });
     await api.logout();
     await assert.rejects(api.profile(), {
       code: "AUTHENTICATION_REQUIRED",
@@ -106,7 +108,7 @@ test("Query shares concurrent reads and refreshes saved collections without chan
       queryKey: keys.place("demo", "p1"),
       queryFn: async () => {
         calls++;
-        return api.place("p1");
+        return places.get("p1");
       },
     };
     const [first, second] = await Promise.all([
@@ -141,7 +143,7 @@ test("Query shares concurrent reads and refreshes saved collections without chan
     );
     assert.equal(
       client.getQueryData<PlaceDetail>(options.queryKey)?.savedMemberCount,
-      first.savedMemberCount + 1,
+      (first.savedMemberCount ?? 0) + 1,
     );
     assert.deepEqual(client.getQueryData(keys.place("other", "p1")), other);
     assert.equal(
@@ -253,7 +255,7 @@ test("late mutations cannot recreate private caches after logout", async () => {
   const fixture = transport();
   const client = createQueryClient();
   try {
-    const detail = await api.place("p1");
+    const detail = await places.get("p1");
     const record = await api.patchRecord("p1", { saved: true });
     client.setQueryData(keys.place("demo", "p1"), detail);
     client.setQueryData(keys.session, { state: "anonymous" });

@@ -1,4 +1,5 @@
 "use client";
+import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord } from "@/features/places/hooks";
 
@@ -12,7 +13,8 @@ import styles from "./explore-place-card.module.css";
 
 export function ExplorePlaceCard({ place }: { place: Place }) {
   const { record } = useMyPlaceRecord(place.id);
-  const savedCount = Math.max(
+  // Member records: guests see no saved count.
+  const savedCount = place.savedMemberCount === null ? null : Math.max(
     0,
     place.savedMemberCount -
     Number(!!place.savedByMe) +
@@ -28,7 +30,7 @@ export function ExplorePlaceCard({ place }: { place: Place }) {
       />
       <Link href={`/places/${place.id}`} className={styles.details}>
         <div className={styles.heading}>
-          <h2 className={styles.name}>{place.name}</h2>
+          <h2 className={styles.name}>{place.name} <BusinessStatusBadge status={place.businessStatus} onPhoto /></h2>
           <span className={styles.type}>
             <TypeIcon type={place.primaryType.iconCode} size={14} />
             {place.primaryType.name}
@@ -39,14 +41,16 @@ export function ExplorePlaceCard({ place }: { place: Place }) {
             <MapPin size={14} aria-hidden="true" />
             <span>{place.address}</span>
           </p>
-          <span className={styles.savedCount}>
-            <UsersRound size={14} aria-hidden="true" />
-            <span>
-              {savedCount.toLocaleString("ko-KR")}
-              <span className={styles.savedLabel}>명이 저장</span>
-              <span className={styles.mobileSavedLabel}>명</span>
+          {savedCount !== null && (
+            <span className={styles.savedCount}>
+              <UsersRound size={14} aria-hidden="true" />
+              <span>
+                {savedCount.toLocaleString("ko-KR")}
+                <span className={styles.savedLabel}>명이 저장</span>
+                <span className={styles.mobileSavedLabel}>명</span>
+              </span>
             </span>
-          </span>
+          )}
         </div>
       </Link>
       <SaveButton id={place.id} className={styles.save} />

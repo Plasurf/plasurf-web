@@ -1,0 +1,32 @@
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.5;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.suspended {
+  background: #fff4e0;
+  color: #8a5a00;
+}
+
+.closed {
+  background: #f0f0f0;
+  color: #5c5c5c;
+}
+
+/* On dark photo cards. */
+.onPhoto.suspended {
+  background: #ffe8bdee;
+}
+
+.onPhoto.closed {
+  background: #ffffffe6;
+  color: #3a3a3a;
+}

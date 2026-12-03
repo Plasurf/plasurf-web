@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { usePostFeed } from "@/features/posts/queries";
-import { discoverySource } from "@/lib/discovery/source";
+import { places } from "@/lib/data/places";
 import { readAllPages } from "@/lib/api/pagination";
 import { mockMode } from "@/lib/api/runtime";
 import { api } from "../../lib/api/client";
@@ -44,5 +44,5 @@ export function useNotifications(enabled: boolean) {
 
 export function useDiscoveryPlaces() {
   const accountId = useAccountId();
-  return useQuery({ queryKey: [...keys.account(accountId), "discovery-places"], queryFn: discoverySource.places, enabled: !!accountId });
+  return useQuery({ queryKey: [...keys.account(accountId), "discovery-places"], queryFn: places.recommended, enabled: !!accountId });
 }

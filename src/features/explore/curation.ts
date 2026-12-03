@@ -18,7 +18,7 @@ export type TypeShelf = {
   count: number;
 };
 
-const bySavedCount = (a: Place, b: Place) => b.savedMemberCount - a.savedMemberCount;
+const bySavedCount = (a: Place, b: Place) => (b.savedMemberCount ?? 0) - (a.savedMemberCount ?? 0);
 
 // Curation is composed on the client from the discovery source until the
 // contract has a recommendation endpoint. `savedIds` keeps "new to me"

@@ -2,13 +2,15 @@ import type { components } from "./schema";
 
 export type Schema = components["schemas"];
 export type ConnectionDirection = "followers" | "following";
-export type Place = Schema["PlaceSummary"];
-export type PlaceDetail = Schema["PlaceDetail"];
+// Places are domain types now (lib/data); kept here for unmigrated imports.
+export type { Place, PlaceDetail } from "../data/types";
+import type { Place } from "../data/types";
 export type PlaceRecord = Schema["MyPlaceRecord"];
 export type RecordPatch = Schema["MyPlaceRecordPatch"];
 export type Profile = Schema["MemberProfile"];
 export type Session = Schema["Session"];
-export type ReviewFeedEntry = Schema["FeedEntry"];
+// Embedded places use the domain place (its business status includes 휴업).
+export type ReviewFeedEntry = Omit<Schema["FeedEntry"], "place"> & { place: Place };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 export type Post = {
   id: string;

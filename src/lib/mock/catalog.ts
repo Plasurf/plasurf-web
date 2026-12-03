@@ -104,7 +104,8 @@ export const places: Place[] = samples.map(
     address,
     position: { latitude, longitude },
     primaryType: types.find((t) => t.code === type)!,
-    businessStatus: "operating",
+    // One closed and one suspended example (policy: 영업 상태).
+    businessStatus: id === "p8" ? "closed" : id === "p12" ? "suspended" : "operating",
     photo: photo ? { id: `photo-${id}`, url: `/images/${photo}` } : null,
     savedByMe: false,
     savedByFollowing: ["p1", "p2", "p3", "p5", "p11"].includes(id),

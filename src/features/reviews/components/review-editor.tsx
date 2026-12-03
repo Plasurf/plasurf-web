@@ -1,4 +1,5 @@
 "use client";
+import { emptyPlaceRecord } from "@/lib/data/place-record";
 import layoutStyles from "./review-composer.module.css";
 
 import { useReviewComposer } from "../use-review-composer";
@@ -38,8 +39,9 @@ export function ReviewEditor({ id }: { id: string }) {
         <Loading text="게시물을 준비하고 있어요" />
       </div>
     );
-  const record = detail.myRecord;
-  const existing = detail.myRecord.representativeRecord;
+  // The editor is members only; a guest never gets here without a record.
+  const record = detail.myRecord ?? emptyPlaceRecord(detail.place.id);
+  const existing = record.representativeRecord;
   const hasContent = rating !== null || !!review.trim() || !!photos.length;
   const visibility = record.visibility ?? "public";
   const VisibilityIcon =

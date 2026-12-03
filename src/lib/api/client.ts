@@ -54,19 +54,10 @@ export const api = {
     }),
   completeSignup: (body: Schema["SignupCompletion"]) =>
     request<Session>("POST", "/signup", body),
-  search: (query: string, options: PageOptions = {}) =>
-    request<Page<Place>>("GET", `/places?query=${encodeURIComponent(query)}&${pageQuery(options)}`, undefined, options.signal),
-  place: (id: string) =>
-    request<PlaceDetail>("GET", `/places/${encodeURIComponent(id)}`),
   followingRecords: (id: string, options: PageOptions = {}) =>
     request<Schema["RepresentativeRecordPage"]>(
       "GET",
       `/places/${encodeURIComponent(id)}/following-records?${pageQuery(options)}`, undefined, options.signal,
-    ),
-  savedByFollowing: (id: string, cursor?: string) =>
-    request<Schema["ProfilePage"]>(
-      "GET",
-      `/places/${encodeURIComponent(id)}/saved-by-following${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`,
     ),
   records: (
     view: "saved" | "recorded",
@@ -127,9 +118,6 @@ export const api = {
   createPost: (post: NewPost) => request<Post>("POST", "/posts", post),
   notifications: (options: PageOptions = {}) =>
     request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
-  map: (body: Schema["MapQuery"], signal?: AbortSignal) =>
-    request<Schema["PlaceSearchPage"]>("POST", "/map/places/query", body, signal),
-  options: () => request<Schema["PlaceOptions"]>("GET", "/place-options"),
   uploadMedia: (file: File) => {
     const body = new FormData();
     body.set("file", file);

@@ -1,4 +1,5 @@
 "use client";
+import { BUSINESS_STATUS_LABEL, BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyProfile } from "@/features/profiles/queries";
@@ -49,7 +50,7 @@ export function PlaceDetailScreen({
     { key: "following" as const, label: `지인의 리뷰 ${following.length}` },
     ...(mockMode ? [{ key: "posts" as const, label: "게시글" }] : []),
   ];
-  const record = detail?.myRecord;
+  const record = detail?.myRecord ?? undefined;
   const editing = usePlaceRecordEditor(id, record);
   const { openEditor, setEditError, setViewingReview } = editing;
   const reviewRef = useRef<HTMLButtonElement>(null);
@@ -102,6 +103,7 @@ export function PlaceDetailScreen({
               <b>{place.primaryType.name}</b>
               <i />
               서울, 성수
+              <BusinessStatusBadge status={place.businessStatus} />
             </span>
             <button
               type="button"
@@ -167,8 +169,8 @@ export function PlaceDetailScreen({
             <div className="place-saved-count">
               <Bookmark size={15} />
               <strong>
-                {detail.savedMemberCount -
-                  (detail.myRecord.saved ? 1 : 0) +
+                {(detail.savedMemberCount ?? 0) -
+                  (detail.myRecord?.saved ? 1 : 0) +
                   (record.saved ? 1 : 0)}
                 명
               </strong>
@@ -309,9 +311,7 @@ export function PlaceDetailScreen({
                   {place.locationDetail && <p>{place.locationDetail}</p>}
                   <small>
                     {place.primaryType.name} ·{" "}
-                    {place.businessStatus === "operating"
-                      ? "운영 중"
-                      : "운영 종료"}
+                    {BUSINESS_STATUS_LABEL[place.businessStatus]}
                   </small>
                 </div>
               </div>

@@ -50,8 +50,9 @@ test("filters keep places with that reason and counts cover every filter", () =>
   assert.deepEqual(opened.places.map((p) => p.id), ["p13", "p9", "p10"]);
   assert.deepEqual(opened.counts, { all: 10, review: 4, trending: 4, opened: 3 });
   assert.equal(opened.all.length, 10);
-  const later = buildHomeMap([], [], mapHighlights(now), "opened", now + 6 * 86_400_000);
-  assert.deepEqual(later.places.map((p) => p.id), ["p13", "p9"], "openings older than two weeks drop off");
+  // p10 opened 9 days ago: 22 days later it is past the 30-day OPEN window.
+  const later = buildHomeMap([], [], mapHighlights(now), "opened", now + 22 * 86_400_000);
+  assert.deepEqual(later.places.map((p) => p.id), ["p13", "p9"], "openings older than 30 days drop off");
 });
 
 test("an area keeps highlights inside it, counts describe it, and the cap keeps the strongest", () => {

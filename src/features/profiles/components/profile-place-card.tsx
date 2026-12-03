@@ -1,4 +1,5 @@
 "use client";
+import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
 
 import Link from "next/link";
@@ -18,7 +19,7 @@ export function ProfilePlaceCard({
   onOpen,
   openLabel,
 }: {
-  place: Pick<Place, "id" | "name" | "address" | "photo" | "primaryType">;
+  place: Pick<Place, "id" | "name" | "address" | "photo" | "primaryType"> & { businessStatus?: Place["businessStatus"] };
   iconCode?: string | null;
   review?:
   | Schema["OwnRepresentativeRecord"]
@@ -74,6 +75,7 @@ export function ProfilePlaceCard({
           >
             <TypeIcon type={iconCode ?? place.primaryType.iconCode} size={16} />
             <span>{place.name}</span>
+            {place.businessStatus && <BusinessStatusBadge status={place.businessStatus} onPhoto />}
           </Link>
           <p
             className={styles.location}

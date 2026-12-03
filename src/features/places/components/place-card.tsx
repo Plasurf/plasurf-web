@@ -33,10 +33,8 @@ export function PlaceCard({
       className="place-photo"
     />
   );
-  const savedCount =
-    place.savedMemberCount -
-    Number(!!place.savedByMe) +
-    Number(!!record?.saved);
+  const savedCount = place.savedMemberCount === null ? null
+    : place.savedMemberCount - Number(!!place.savedByMe) + Number(!!record?.saved);
   return (
     <article className={`place-card ${compact ? "place-card-compact" : ""}`}>
       <div className="place-photo-wrap">
@@ -82,10 +80,12 @@ export function PlaceCard({
           {place.address.replace("서울 ", "")}
         </p>
         <div className="place-card-meta">
-          <span>
-            <Bookmark size={13} />
-            {savedCount.toLocaleString("ko-KR")}명이 저장
-          </span>
+          {savedCount !== null && (
+            <span>
+              <Bookmark size={13} />
+              {savedCount.toLocaleString("ko-KR")}명이 저장
+            </span>
+          )}
           {place.savedByFollowing && !!profile?.followingCount && (
             <span className="friend-saved">
               <span className="mini-avatar">지</span>지인도 저장했어요

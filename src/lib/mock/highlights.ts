@@ -1,11 +1,8 @@
-import type { Place } from "../api/types";
+import type { MapHighlight } from "../data/types";
 import { places } from "./catalog";
 
-// Local editorial highlights for the home map. The contract has no
-// "new place" or "trending" data yet; see discoverySource.highlights.
-export type MapHighlight =
-  | { kind: "opened"; place: Place; openedAt: string }
-  | { kind: "trending"; place: Place; weeklySaves: number; rank: number; rankScope: string };
+// Local editorial highlights for the home map (places.highlights()).
+export type { MapHighlight } from "../data/types";
 
 const DAY = 86_400_000;
 const place = (id: string) => places.find((p) => p.id === id)!;

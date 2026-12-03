@@ -1,5 +1,5 @@
 import { runMock } from "./mock";
-import type { FollowRequest, FollowState, ProfileRef, Relationship } from "./types";
+import type { FollowRequest, FollowState, ProfileRef, ProfileSuggestion, Relationship } from "./types";
 
 /**
  * Follow, follow requests, close friends and blocks (product policy:
@@ -24,6 +24,8 @@ export type RelationshipsClient = {
   block(profileId: string): Promise<void>;
   /** Restores none of the earlier relationships. */
   unblock(profileId: string): Promise<void>;
+  /** Profiles to suggest following (members only). */
+  suggestions(): Promise<ProfileSuggestion[]>;
 };
 
 export const relationships: RelationshipsClient = {
@@ -37,4 +39,5 @@ export const relationships: RelationshipsClient = {
   blocked: () => runMock((store) => store.blockedProfiles()),
   block: (id) => runMock((store) => store.setBlocked(id, true)),
   unblock: (id) => runMock((store) => store.setBlocked(id, false)),
+  suggestions: () => runMock((store) => store.suggestedProfiles()),
 };

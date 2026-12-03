@@ -19,7 +19,8 @@ export async function runMock<T>(run: (store: MockEngine) => T | Promise<T>): Pr
     const failure = error instanceof DataError ? error
       : error instanceof ApiError ? new DataError(error.code, error.message, kindOf(error.status))
         : new DataError("UNEXPECTED_ERROR", "요청을 처리하지 못했어요.", "unavailable");
-    if (failure.kind === "unauthenticated") window.dispatchEvent(new Event("plasurf:session-expired"));
+    if (failure.kind === "unauthenticated" && typeof window !== "undefined")
+      window.dispatchEvent(new Event("plasurf:session-expired"));
     throw failure;
   }
 }

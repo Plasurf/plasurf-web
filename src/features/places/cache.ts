@@ -16,10 +16,8 @@ export async function updateRecordCache(
       detail && {
         ...detail,
         myRecord: record,
-        savedMemberCount:
-          detail.savedMemberCount +
-          Number(record.saved) -
-          Number(detail.myRecord.saved),
+        savedMemberCount: detail.savedMemberCount === null ? null
+          : detail.savedMemberCount + Number(record.saved) - Number(!!detail.myRecord?.saved),
       },
   );
   await client.invalidateQueries({

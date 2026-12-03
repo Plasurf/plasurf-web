@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { useMutation, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api/client";
 import type { ConnectionDirection, Schema } from "../../lib/api/types";
-import { discoverySource } from "@/lib/discovery/source";
+import { relationships } from "@/lib/data/relationships";
 import { readAllPages } from "@/lib/api/pagination";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
@@ -63,7 +63,7 @@ export function useProfileConnections(id: string, direction: ConnectionDirection
 }
 export function useSuggestedProfiles() {
   const accountId = useAccountId();
-  const candidates = useQuery({ queryKey: [...keys.account(accountId), "suggested-profiles"], queryFn: discoverySource.profiles, enabled: !!accountId });
+  const candidates = useQuery({ queryKey: [...keys.account(accountId), "suggested-profiles"], queryFn: relationships.suggestions, enabled: !!accountId });
   const profiles = useQueries({ queries: (candidates.data ?? []).map(({ profile }) => personOptions(accountId, profile.id)) });
   return { candidates, profiles };
 }

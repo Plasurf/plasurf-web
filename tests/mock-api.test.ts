@@ -219,10 +219,10 @@ test("public profile collections and records belong to the target profile and st
     await engine.request("GET", `${path}/places/p6/representative-record`),
     record,
   );
-  const own = await engine.request<PlaceDetail>("GET", "/api/v1/places/p6");
-  assert.equal(own.myRecord.memo, "나만의 메모");
-  assert.equal(own.myRecord.savedPlaceIconCode, "heart");
-  assert.equal(own.myRecord.representativeRecord?.review, "내 비공개 기록");
+  const own = engine.placeDetail("p6");
+  assert.equal(own.myRecord?.memo, "나만의 메모");
+  assert.equal(own.myRecord?.savedPlaceIconCode, "heart");
+  assert.equal(own.myRecord?.representativeRecord?.review, "내 비공개 기록");
 });
 
 test("public record reads work independently of saving and distinguish an empty collection from missing records", async () => {
@@ -368,22 +368,16 @@ test("a new account only sees the people it follows across feed, place records, 
     ).items,
     [],
   );
-  const savers = await engine.request<Schema["ProfilePage"]>(
-    "GET",
-    "/api/v1/places/p6/saved-by-following",
-  );
+  const savers = engine.placeSavers("p6");
   assert.deepEqual(
     savers.items.map((item) => item.id),
     ["suggested-hana"],
   );
-  const map = await engine.request<Schema["PlaceSearchPage"]>(
-    "POST",
-    "/api/v1/map/places/query",
-    {
-      view: "following",
-      bounds: { south: -90, north: 90, west: -180, east: 180 },
-    },
-  );
+  const map = engine.followingPlacesInArea({
+    bounds: { south: -90, north: 90, west: -180, east: 180 },
+    center: { latitude: 37.5, longitude: 127 },
+    limit: 100,
+  });
   assert.deepEqual(
     map.items.map((item) => item.id),
     ["p6"],
@@ -755,7 +749,7 @@ test("a storage failure leaves the original post intact for retry", async () => 
       storage.setItem(key, value);
     },
   });
-  const before = await engine.request<PlaceDetail>("GET", "/api/v1/places/p3");
+  const before = engine.placeDetail("p3");
   rejectWrites = true;
   await assert.rejects(
     engine.request("PATCH", "/api/v1/me/place-records/p3", {
@@ -763,7 +757,7 @@ test("a storage failure leaves the original post intact for retry", async () => 
     }),
     { code: "STORAGE_UNAVAILABLE" },
   );
-  const after = await engine.request<PlaceDetail>("GET", "/api/v1/places/p3");
+  const after = engine.placeDetail("p3");
   assert.deepEqual(after.myRecord, before.myRecord);
 });
 
@@ -832,11 +826,8 @@ test("saving twice stays unique across logout, re-login and a new browser engine
     "/api/v1/me/place-records?view=saved",
   );
   assert.equal(page.items.filter((e) => e.place.id === "p1").length, 1);
-  const detail = await reloaded.request<PlaceDetail>(
-    "GET",
-    "/api/v1/places/p1",
-  );
-  assert.equal(detail.myRecord.saved, true);
+  const detail = reloaded.placeDetail("p1");
+  assert.equal(detail.myRecord?.saved, true);
   assert.equal(page.nextCursor, null);
 });
 
@@ -911,9 +902,10 @@ test("signup enforces verification and current consent versions, creates an isol
     (await engine.request<Session>("GET", "/api/v1/auth/session")).state,
     "signupRequired",
   );
-  await assert.rejects(engine.request("GET", "/api/v1/places/p1"), {
-    status: 401,
-  });
+  // Before signing up, places are public information only (policy).
+  const guestView = engine.placeDetail("p1");
+  assert.equal(guestView.myRecord, null);
+  assert.equal(guestView.savedMemberCount, null);
   const body = {
     email: "new@example.com",
     username: "new.surfer",
@@ -975,21 +967,28 @@ test("signup enforces verification and current consent versions, creates an isol
 test("name search returns matching locations, empty search results and consistent saved flags", async () => {
   const { engine } = setup();
   await engine.request("PATCH", savedPath, { saved: true });
-  const page = await engine.request<Schema["PlaceSearchPage"]>(
-    "GET",
-    "/api/v1/places?query=오후",
-  );
-  assert.equal(page.items.length, 1);
-  assert.equal(page.items[0].savedByMe, true);
-  assert.ok(page.items[0].position.latitude);
-  const empty = await engine.request<Schema["PlaceSearchPage"]>(
-    "GET",
-    "/api/v1/places?query=없는장소",
-  );
-  assert.deepEqual(empty, { items: [], nextCursor: null });
-  await assert.rejects(engine.request("GET", "/api/v1/places?query="), {
-    status: 400,
-  });
+  const page = engine.searchPlaces("오후");
+  assert.equal(page.length, 1);
+  assert.equal(page[0].savedByMe, true);
+  assert.ok(page[0].position.latitude);
+  assert.deepEqual(engine.searchPlaces("없는장소"), []);
+  assert.throws(() => engine.searchPlaces("  "), { code: "SEARCH_QUERY_REQUIRED" });
+});
+
+test("closed places leave search but stay reachable; suspended ones stay in search; guests see public data only", async () => {
+  const { engine } = setup();
+  assert.equal(engine.placeDetail("p8").place.businessStatus, "closed");
+  assert.deepEqual(engine.searchPlaces("테이블"), [], "closed: out of general search");
+  assert.ok(engine.placeDetail("p8"), "closed: still reachable by link");
+  assert.deepEqual(engine.searchPlaces("뚝섬 피크닉").map((place) => place.businessStatus), ["suspended"]);
+
+  await engine.request("DELETE", "/api/v1/auth/session");
+  const [guest] = engine.searchPlaces("오후");
+  assert.deepEqual([guest.savedByMe, guest.savedByFollowing, guest.savedMemberCount], [false, false, null]);
+  assert.deepEqual(engine.followingPlacesInArea({
+    bounds: { south: -90, north: 90, west: -180, east: 180 }, center: { latitude: 0, longitude: 0 }, limit: 10,
+  }), { items: [], truncated: false });
+  assert.deepEqual(engine.placeSavers("p1"), { items: [], nextCursor: null });
 });
 
 test("expired sessions are rejected and a broken local snapshot recovers to the initial demo", async () => {

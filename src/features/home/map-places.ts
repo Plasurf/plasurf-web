@@ -1,5 +1,5 @@
 import { containsPosition, type MapArea } from "@/features/places/map-area";
-import type { MapHighlight } from "@/lib/discovery/source";
+import type { MapHighlight } from "@/lib/data/types";
 import type { Place, PlaceDetail, ReviewFeedEntry } from "@/lib/api/types";
 
 /** Why a place is on the home map, strongest signal first. */
@@ -26,7 +26,7 @@ export const REASON_BADGE: Partial<Record<MapReasonKind, string>> = {
 /** A following review this recent makes a place NEW. */
 export const RECENT_DAYS = 7;
 /** A place opened this recently is OPEN. */
-export const OPENED_DAYS = 14;
+export const OPENED_DAYS = 30;
 
 export type HomeMapFilter = "all" | "review" | "trending" | "opened";
 
@@ -155,7 +155,7 @@ export function summaryFromDetail(detail: PlaceDetail): Place {
   const { id, name, address, position, primaryType, businessStatus, photo } = detail.place;
   return {
     id, name, address, position, primaryType, businessStatus, photo,
-    savedByMe: detail.myRecord.saved,
+    savedByMe: detail.myRecord?.saved ?? false,
     savedByFollowing: false,
     savedMemberCount: detail.savedMemberCount,
   };
