@@ -1,4 +1,5 @@
 "use client";
+import { IMAGE_ACCEPT } from "@/lib/data/media";
 import { MAX_REVIEW_TEXT } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import { emptyPlaceRecord } from "@/lib/data/place-record";
@@ -100,7 +101,7 @@ export function ReviewEditor({ id }: { id: string }) {
         ref={inputRef}
         className="visually-hidden"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={IMAGE_ACCEPT}
         multiple
         disabled={busy || uploading}
         aria-label="게시물에 올릴 사진 선택"

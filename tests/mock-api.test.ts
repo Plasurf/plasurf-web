@@ -445,27 +445,19 @@ test("a new place record starts public, memo-only too, and keeps its visibility"
   assert.equal(unsaved.visibility, "closeFriends", "unsaving does not reset it");
 });
 
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
+  "base64",
+);
 function photoUpload() {
-  const form = new FormData();
-  const bytes = Uint8Array.from(
-    Buffer.from(
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
-      "base64",
-    ),
-  );
-  form.set("file", new Blob([bytes], { type: "image/png" }), "photo.png");
-  return form;
+  return new File([Uint8Array.from(PNG)], "photo.png", { type: "image/png" });
 }
 
 test("profile photos persist after reload, survive text-only edits and can be removed without changing place records", async () => {
   const { engine, storage } = setup();
   const before = await me(engine);
   const places = await myRecords(engine, "saved");
-  const photo = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
+  const photo = await engine.uploadMedia(photoUpload());
   const updated = await updateMe(engine,
     { photoId: photo.id, nickname: "사진 있는 서퍼" },
   );
@@ -511,11 +503,7 @@ test("invalid or another account's profile photo leaves all profile fields uncha
     { code: "MEDIA_NOT_AVAILABLE" },
   );
   assert.deepEqual(await me(engine), before);
-  const photo = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
+  const photo = await engine.uploadMedia(photoUpload());
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
   snapshot.accounts.other = {
     email: "other@example.com",
@@ -552,16 +540,8 @@ test("a failed profile write preserves the previous photo and text for retry", a
       storage.setItem(key, value);
     },
   });
-  const first = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
-  const second = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
+  const first = await engine.uploadMedia(photoUpload());
+  const second = await engine.uploadMedia(photoUpload());
   const before = await updateMe(engine,
     { photoId: first.id },
   );
@@ -587,16 +567,8 @@ test("a failed profile write preserves the previous photo and text for retry", a
 
 test("photo-only posts retain image order after reload and can remove individual photos", async () => {
   const { engine, storage } = setup();
-  const first = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
-  const second = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
+  const first = await engine.uploadMedia(photoUpload());
+  const second = await engine.uploadMedia(photoUpload());
   await patchRecord(engine, "p1", {
     memo: "나만의 메모",
     visitStatus: "visited",
@@ -638,11 +610,7 @@ test("photo-only posts retain image order after reload and can remove individual
 
 test("photo attachments reject unknown, duplicate and another account's media", async () => {
   const { engine, storage } = setup();
-  const uploaded = await engine.request<Schema["UploadedMedia"]>(
-    "POST",
-    "/api/v1/media",
-    photoUpload(),
-  );
+  const uploaded = await engine.uploadMedia(photoUpload());
   await assert.rejects(
     patchRecord(engine, "p1", {
       representativeRecord: { photoIds: [uploaded.id, uploaded.id] },
@@ -673,26 +641,32 @@ test("photo attachments reject unknown, duplicate and another account's media", 
   );
 });
 
-test("mock media upload validates file type, size and image signature", async () => {
+test("media upload: JPEG, PNG, WebP and HEIC up to 20MB, checked by content; no GIF or animation", async () => {
   const { engine } = setup();
-  await assert.rejects(
-    engine.request("POST", "/api/v1/media", new FormData()),
-    { code: "IMAGE_INVALID" },
-  );
+  await assert.rejects(engine.uploadMedia(new File([], "empty.png", { type: "image/png" })), { code: "IMAGE_INVALID" });
+  const bytes = (text: string, size = 64) => {
+    const data = new Uint8Array(size);
+    data.set(Array.from(text, (c) => c.charCodeAt(0)));
+    return data;
+  };
+  const webpAnimated = bytes("RIFF\0\0\0\0WEBPVP8X");
+  webpAnimated[20] = 0x02;
   for (const [file, code] of [
-    [new Blob(["text"], { type: "text/plain" }), "IMAGE_TYPE_UNSUPPORTED"],
-    [new Blob(["broken image"], { type: "image/png" }), "IMAGE_INVALID"],
-    [
-      new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type: "image/png" }),
-      "IMAGE_TOO_LARGE",
-    ],
-  ] as const) {
-    const form = new FormData();
-    form.set("file", file, "photo");
-    await assert.rejects(engine.request("POST", "/api/v1/media", form), {
-      code,
-    });
-  }
+    [new File(["text"], "note.txt", { type: "text/plain" }), "IMAGE_TYPE_UNSUPPORTED"],
+    [new File([bytes("GIF89a")], "moving.gif", { type: "image/gif" }), "IMAGE_TYPE_UNSUPPORTED"],
+    [new File(["broken image"], "photo.png", { type: "image/png" }), "IMAGE_INVALID"],
+    // A GIF renamed as PNG is caught by its content.
+    [new File([bytes("GIF89a")], "photo.png", { type: "image/png" }), "IMAGE_ANIMATED"],
+    [new File([webpAnimated], "moving.webp", { type: "image/webp" }), "IMAGE_ANIMATED"],
+    [new File([bytes("\0\0\0\x18ftypmsf1")], "burst.heic", { type: "image/heic" }), "IMAGE_ANIMATED"],
+    [new File([new Uint8Array(20 * 1024 * 1024 + 1)], "big.png", { type: "image/png" }), "IMAGE_TOO_LARGE"],
+  ] as const)
+    await assert.rejects(engine.uploadMedia(file), { code }, file.name);
+  // HEIC is accepted, even when the browser gives it no type.
+  const heic = await engine.uploadMedia(new File([bytes("\0\0\0\x18ftypheic")], "IMG_0001.HEIC", { type: "" }));
+  assert.ok(heic.id.startsWith("media-"));
+  const png = await engine.uploadMedia(photoUpload());
+  assert.ok(png.url.startsWith("data:image/png;base64,"));
 });
 
 test("a storage failure leaves the original post intact for retry", async () => {

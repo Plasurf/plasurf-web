@@ -624,6 +624,8 @@ test("notifications stay unread until one is opened, and the bell counts them", 
   await panel.getByRole("link", { name: /나를 팔로우하기 시작했어요/ }).click();
   await expect(page).toHaveURL(/\/profiles\//);
   await expect(bell).toHaveAccessibleName(/읽지 않은 알림 1개/);
+  // The read is saved, not only shown.
+  await page.waitForFunction(() => window.__plasurfStore!.notifications().unreadCount === 1);
   await page.reload();
   await expect(bell).toHaveAccessibleName(/읽지 않은 알림 1개/);
 });

@@ -6,9 +6,8 @@ import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Globe, Pencil } from "lucide-react";
-import { api } from "@/lib/api/client";
 import type { Profile } from "@/lib/api/types";
-import { preparePostImage } from "@/lib/post-image";
+import { IMAGE_ACCEPT, imageProblem, media } from "@/lib/data/media";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { profileFormSchema, type ProfileFormValues } from "@/features/profiles/forms";
@@ -29,7 +28,6 @@ export function ProfileEditor({
   const inputRef = useRef<HTMLInputElement>(null);
   const selection = useRef(0);
   const [photo, setPhoto] = useState(profile.photo);
-  const [file, setFile] = useState<File | null>(null);
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: {
@@ -63,11 +61,11 @@ export function ProfileEditor({
     setProcessing(true);
     setError("");
     try {
-      const prepared = await preparePostImage(selected);
-      if (selection.current === current) {
-        setFile(prepared.file);
-        setPhoto({ id: "profile-photo-preview", url: prepared.url });
-      }
+      const problem = imageProblem(selected);
+      if (problem) throw new Error(problem);
+      // Uploaded and converted now; saving links it to the profile.
+      const uploaded = await media.upload(selected);
+      if (selection.current === current) setPhoto(uploaded);
     } catch (e) {
       if (selection.current === current) setError((e as Error).message);
     } finally {
@@ -79,14 +77,7 @@ export function ProfileEditor({
     if (processing) return;
     setError("");
     try {
-      let nextPhoto = photo;
-      if (file) {
-        const uploaded = await api.uploadMedia(file);
-        nextPhoto = { id: uploaded.id, url: photo!.url };
-        // Retain the uploaded ID so a failed profile save can retry without uploading again.
-        setPhoto(nextPhoto);
-        setFile(null);
-      }
+      const nextPhoto = photo;
       const nextUsername = normalizeUsername(values.username);
       await updateProfile.mutateAsync({
         ...(nextUsername !== profile.username ? { username: nextUsername } : {}),
@@ -126,7 +117,6 @@ export function ProfileEditor({
               type="button"
               onClick={() => {
                 setPhoto(null);
-                setFile(null);
                 setError("");
               }}
             >
@@ -136,7 +126,7 @@ export function ProfileEditor({
           <input
             ref={inputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept={IMAGE_ACCEPT}
             hidden
             aria-label="프로필 사진 파일 선택"
             onChange={(e) => {

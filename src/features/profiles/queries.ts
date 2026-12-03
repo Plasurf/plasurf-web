@@ -1,12 +1,11 @@
 "use client";
 import { useMemo } from "react";
 import { useMutation, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "../../lib/api/client";
 import type { ConnectionDirection, Schema } from "../../lib/api/types";
 import { profiles } from "@/lib/data/profiles";
 import { relationships } from "@/lib/data/relationships";
 import type { ProfilePatch } from "@/lib/data/types";
-import { readAllPages } from "@/lib/api/pagination";
+import { readAllPages } from "@/lib/data/pages";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
 import { isCurrentAccount } from "../../shared/query/account";

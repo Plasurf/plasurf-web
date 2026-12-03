@@ -4,19 +4,18 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { NotebookPen, Star } from "lucide-react";
 import { PlacePicker } from "@/features/reviews/components/place-picker";
-import { mockMode } from "@/lib/api/runtime";
 import { Modal } from "@/shared/ui/components";
 import styles from "./post.module.css";
 
 export function CreateMenu({ onClose }: { onClose: () => void }) {
   const router = useRouter();
-  const [kind, setKind] = useState<"post" | "review" | null>(mockMode ? null : "review");
+  const [kind, setKind] = useState<"post" | "review" | null>(null);
 
   if (kind) {
     return (
       <PlacePicker
         forPost={kind === "post"}
-        onClose={mockMode ? () => setKind(null) : onClose}
+        onClose={() => setKind(null)}
         onSelect={(place) => {
           onClose();
           const path = kind === "post" ? "posts/new" : "review";

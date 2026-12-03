@@ -4,7 +4,7 @@ import { useAuthState } from "@/features/auth/hooks";
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { synchronizeSession } from "@/features/auth/session";
-import { ensureApiReady } from "@/lib/api/runtime";
+import { runMock } from "@/lib/data/mock";
 import { createQueryClient } from "@/shared/query/client";
 import { keys } from "@/shared/query/keys";
 import { UIStoreProvider, useUIStore } from "@/shared/ui/provider";
@@ -17,7 +17,8 @@ export function PlasurfProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     setError("");
-    ensureApiReady()
+    // Opens the in-browser store (client only: it lives in localStorage).
+    runMock(() => undefined)
       .then(() => {
         if (active) setReady(true);
       })

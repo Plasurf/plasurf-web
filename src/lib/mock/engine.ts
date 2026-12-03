@@ -1,4 +1,3 @@
-import { paginate } from "./pagination";
 import { ApiError, type ReviewFeedEntry, type Page, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
 import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRecords, types } from "./data";
 import { savedByProfile, suggestedFeed } from "./suggestions";
@@ -6,7 +5,7 @@ import { DataError } from "../data/errors";
 import type {
   AreaPlaces, AreaQuery, FeedItem, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, NewPost, OwnReview,
   FeedReview, MyProfile, Page as DataPage, Place, Post, ProfilePatch, ProfileView, ReviewEntry, SavedPlace,
-  PlaceDetail, PlaceOptions, Review, ReviewPatch, Notification, NotificationList, NewAccount, SignupCode, SignupContext,
+  PlaceDetail, PlaceOptions, Review, ReviewPatch, MediaRef, Notification, NotificationList, NewAccount, SignupCode, SignupContext,
   ProfileRef, ProfileSuggestion, Relationship, ReportReason, ReportReceipt, ReportSnapshot, ReportTarget,
 } from "../data/types";
 import { mapHighlights } from "./highlights";
@@ -14,6 +13,8 @@ import { descriptions } from "./catalog";
 import { suggestedProfiles } from "./suggestions";
 import { normalizeText, textLength } from "../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../data/username";
+import { imageProblem, MAX_IMAGE_BYTES } from "../data/media";
+import { convertForDisplay, sniffImage } from "./convert";
 import { SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../data/accounts";
 import { compareFeedItems } from "../data/feed-order";
 import { connectionProfiles, mockFollowerIds, mockFollowingIds } from "./connections";
@@ -1184,80 +1185,31 @@ export class MockEngine {
       .flatMap((profileId) => this.profileReviews(viewer, profileId, placeId))
       .sort((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt));
   }
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const result = await this.dispatch<unknown>(method, path, body);
-    if (method === "GET" && result && typeof result === "object" && "items" in result && "nextCursor" in result && !path.includes("/connections?")) {
-      const page = result as { items: unknown[]; nextCursor: string | null };
-      if (page.nextCursor === null) return paginate(page.items, new URL(path, "http://plasurf.test").searchParams) as T;
+  // ---- media (lib/data/media.ts) ----
+
+  async uploadMedia(file: Blob & { name?: string }): Promise<MediaRef> {
+    const account = this.account();
+    if (!file?.size) throw new DataError("IMAGE_INVALID", "사진 파일을 확인해 주세요.", "invalid");
+    const problem = imageProblem({ type: file.type, name: file.name, size: file.size });
+    if (problem) throw new DataError(file.size > MAX_IMAGE_BYTES ? "IMAGE_TOO_LARGE" : "IMAGE_TYPE_UNSUPPORTED", problem, "invalid");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // The real format decides, not the name or declared type.
+    const sniffed = sniffImage(bytes);
+    if ("problem" in sniffed)
+      throw sniffed.problem === "animated"
+        ? new DataError("IMAGE_ANIMATED", "움직이는 이미지(GIF 등)는 올릴 수 없어요.", "invalid")
+        : new DataError("IMAGE_INVALID", "사진 파일을 읽지 못했어요.", "invalid");
+    const url = await convertForDisplay(bytes, sniffed.type);
+    if (!url)
+      throw new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다른 사진을 선택해 주세요.", "unavailable");
+    const id = `media-${crypto.randomUUID()}`;
+    this.db.media[id] = { profileId: account.profile.id, url };
+    try {
+      this.persist();
+    } catch (error) {
+      delete this.db.media[id];
+      throw error;
     }
-    if (method === "POST" && path === "/api/v1/map/places/query" && result && typeof result === "object" && "items" in result) {
-      const options = body as { cursor?: string; limit?: number };
-      const params = new URLSearchParams();
-      if (options.cursor) params.set("cursor", options.cursor);
-      if (options.limit) params.set("limit", String(options.limit));
-      return paginate((result as { items: unknown[] }).items, params) as T;
-    }
-    return result as T;
-  }
-  private async dispatch<T>(
-    method: string,
-    rawPath: string,
-    body?: unknown,
-  ): Promise<T> {
-    if (method === "POST" && rawPath === "/api/v1/media") {
-      const account = this.account();
-      const file = body instanceof FormData ? body.get("file") : null;
-      if (!(file instanceof Blob) || !file.size)
-        throw new ApiError("IMAGE_INVALID", "사진 파일을 확인해 주세요.", 422);
-      if (
-        !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
-          file.type,
-        )
-      )
-        throw new ApiError(
-          "IMAGE_TYPE_UNSUPPORTED",
-          "지원하지 않는 사진 형식이에요.",
-          415,
-        );
-      if (file.size > 10 * 1024 * 1024)
-        throw new ApiError(
-          "IMAGE_TOO_LARGE",
-          "사진은 한 장당 10MB 이하로 선택해 주세요.",
-          413,
-        );
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const signature = Array.from(bytes.slice(0, 12));
-      const valid =
-        file.type === "image/jpeg"
-          ? signature[0] === 0xff &&
-          signature[1] === 0xd8 &&
-          signature[2] === 0xff
-          : file.type === "image/png"
-            ? signature.slice(0, 8).join() === "137,80,78,71,13,10,26,10"
-            : file.type === "image/gif"
-              ? String.fromCharCode(...signature.slice(0, 6)).match(
-                /^GIF8[79]a$/,
-              )
-              : String.fromCharCode(...signature.slice(0, 4)) === "RIFF" &&
-              String.fromCharCode(...signature.slice(8, 12)) === "WEBP";
-      if (!valid)
-        throw new ApiError("IMAGE_INVALID", "사진 파일을 읽지 못했어요.", 422);
-      let binary = "";
-      for (let i = 0; i < bytes.length; i += 8192)
-        binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      const id = `media-${crypto.randomUUID()}`;
-      this.db.media[id] = {
-        profileId: account.profile.id,
-        url: `data:${file.type};base64,${btoa(binary)}`,
-      };
-      try {
-        this.persist();
-      } catch (error) {
-        delete this.db.media[id];
-        throw error;
-      }
-      return { id } as T;
-    }
-    throw new ApiError("NOT_FOUND", "요청한 화면을 찾을 수 없어요.", 404);
+    return { id, url };
   }
 }

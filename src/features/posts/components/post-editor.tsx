@@ -1,4 +1,5 @@
 "use client";
+import { IMAGE_ACCEPT } from "@/lib/data/media";
 
 import { MAX_POST_TEXT } from "@/lib/data/posts";
 import { textLength } from "@/lib/data/text";
@@ -9,7 +10,6 @@ import { ArrowLeft, ImagePlus, MapPin } from "lucide-react";
 import { useMyProfile } from "@/features/profiles/queries";
 import { usePlace } from "@/features/places/queries";
 import composerStyles from "@/features/reviews/components/review-composer.module.css";
-import { mockMode } from "@/lib/api/runtime";
 import type { Schema } from "@/lib/api/types";
 import { Avatar, EmptyState, Loading } from "@/shared/ui/components";
 import { ComposerMedia } from "@/shared/ui/composer-media";
@@ -20,7 +20,7 @@ import { useCreatePost } from "../queries";
 export function PostEditor({ placeId }: { placeId: string }) {
   const router = useRouter();
   const { data: profile } = useMyProfile();
-  const placeQuery = usePlace(mockMode ? placeId : "");
+  const placeQuery = usePlace(placeId);
   const place = placeQuery.data?.place;
   const placeHref = `/places/${encodeURIComponent(placeId)}?tab=posts`;
   const notify = useUIStore((state) => state.notify);
@@ -52,9 +52,6 @@ export function PostEditor({ placeId }: { placeId: string }) {
     }
   }
 
-  if (!mockMode) {
-    return <EmptyState title="게시글 작성은 미리보기에서 이용할 수 있어요" description="" action={<Link href="/" className="button secondary">홈으로</Link>} />;
-  }
   if (!place) {
     return (
       <div className={`post-page post-loading ${composerStyles.root}`}>
@@ -85,7 +82,7 @@ export function PostEditor({ placeId }: { placeId: string }) {
         ref={media.inputRef}
         className="visually-hidden"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept={IMAGE_ACCEPT}
         multiple
         disabled={busy || media.uploading}
         aria-label="게시글 사진 선택"

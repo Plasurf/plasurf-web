@@ -7,7 +7,6 @@ import { useAccountId } from "@/features/auth/queries";
 import { GuestPlaceDetail } from "./guest-place-detail";
 import { useMyProfile } from "@/features/profiles/queries";
 import { PlacePosts } from "@/features/posts/components/place-posts";
-import { mockMode } from "@/lib/api/runtime";
 
 import { useUIStore } from "@/shared/ui/provider";
 
@@ -51,12 +50,12 @@ function MemberPlaceDetail({
   const following = followingQuery.data?.items ?? [];
   const savers = saversQuery.data?.items ?? [];
   const [tab, setTab] = useState<"info" | "following" | "posts">(
-    initialTab === "posts" && mockMode ? "posts" : initialTab === "following" ? "following" : "info",
+    initialTab === "posts" ? "posts" : initialTab === "following" ? "following" : "info",
   );
   const tabs = [
     { key: "info" as const, label: "장소 정보" },
     { key: "following" as const, label: `지인의 리뷰 ${following.length}` },
-    ...(mockMode ? [{ key: "posts" as const, label: "게시글" }] : []),
+    { key: "posts" as const, label: "게시글" },
   ];
   const record = detail?.myRecord ?? undefined;
   const editing = usePlaceRecordEditor(id, record);

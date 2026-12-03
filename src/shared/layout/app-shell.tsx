@@ -9,7 +9,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Compass, Bell, Home, LogOut, Menu, RotateCcw, Route, Search, PenLine, SquarePlus, UserRound } from "lucide-react";
 import { accounts } from "@/lib/data/accounts";
-import { mockMode } from "@/lib/api/runtime";
 import { demoControls } from "@/lib/demo";
 import { useNotifications } from "@/features/notifications/queries";
 import { NotificationItem, UnreadBadge } from "@/features/notifications/components/notification-item";
@@ -84,8 +83,8 @@ function ShellTools({
       <button
         type="button"
         className="icon-button"
-        aria-label={mockMode ? "새로 만들기" : "리뷰 쓰기"}
-        title={mockMode ? "새로 만들기" : "리뷰 쓰기"}
+        aria-label="새로 만들기"
+        title="새로 만들기"
         aria-haspopup="dialog"
         aria-expanded={creating}
         onClick={onCreate}

@@ -1,9 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { api } from "@/lib/api/client";
 import type { Schema } from "@/lib/api/types";
-import { preparePostImage } from "@/lib/post-image";
+import { imageProblem, media } from "@/lib/data/media";
 
 type Photo = Schema["MediaRef"];
 
@@ -33,9 +32,9 @@ export function useComposerMedia({ photos, onPhotosChange, busy, onError }: {
     const added: Photo[] = [];
     try {
       for (const file of files) {
-        const prepared = await preparePostImage(file);
-        const uploaded = await api.uploadMedia(prepared.file);
-        added.push({ id: uploaded.id, url: prepared.url });
+        const problem = imageProblem(file);
+        if (problem) throw new Error(problem);
+        added.push(await media.upload(file));
       }
     } catch (error) {
       onError((error as Error).message);

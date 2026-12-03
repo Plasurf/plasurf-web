@@ -6,13 +6,10 @@ import { records } from "../src/lib/data/records";
 import { relationships } from "../src/lib/data/relationships";
 import { setMockEngine } from "../src/lib/mock/instance";
 import assert from "node:assert/strict";
-import { setupServer } from "msw/node";
-import { http, HttpResponse } from "msw";
 import { QueryObserver } from "@tanstack/react-query";
 import { MockEngine } from "../src/lib/mock/engine";
-import { createMockHandlers } from "../src/lib/mock/handlers";
-import { api } from "../src/lib/api/client";
 import { accounts } from "../src/lib/data/accounts";
+import { media } from "../src/lib/data/media";
 import { createQueryClient } from "../src/shared/query/client";
 import { keys } from "../src/shared/query/keys";
 import { updateRecordCache } from "../src/features/places/cache";
@@ -21,29 +18,7 @@ import { synchronizeSession } from "../src/features/auth/session";
 import { createUIStore } from "../src/shared/ui/store";
 import type { PlaceDetail, Session } from "../src/lib/api/types";
 
-test("app mock handlers leave third-party API paths available to map tile services", async () => {
-  const data = new Map<string, string>();
-  const engine = new MockEngine({
-    getItem: (key) => data.get(key) ?? null,
-    setItem: (key, value) => { data.set(key, value); },
-    removeItem: (key) => { data.delete(key); },
-  });
-  const server = setupServer(
-    ...createMockHandlers(() => engine, 0),
-    http.get("https://maps-cdn.test/api/v1/tile/example.png", () => new HttpResponse("map tile")),
-  );
-  server.listen({onUnhandledFrame: "error"});
-  try {
-    const tile = await fetch("https://maps-cdn.test/api/v1/tile/example.png");
-    assert.equal(tile.status, 200);
-    assert.equal(await tile.text(), "map tile");
-    // The app's own path still reaches the mock engine.
-    const upload = await fetch("http://plasurf.test/api/v1/media", { method: "POST", body: new FormData() });
-    assert.equal(upload.status, 422);
-    assert.equal((await upload.json()).code, "IMAGE_INVALID");
-  } finally { server.close(); }
-});
-
+// Data clients (lib/data) call this store directly, as in the browser.
 function transport() {
   const data = new Map<string, string>();
   const engine = new MockEngine({
@@ -55,29 +30,16 @@ function transport() {
       data.delete(key);
     },
   });
-  const server = setupServer(...createMockHandlers(() => engine, 0));
-  // Data clients (lib/data) call the same store directly.
   setMockEngine(engine);
-  const original = globalThis.fetch;
-  server.listen({ onUnhandledFrame: "error" });
-  const intercepted = globalThis.fetch;
-  globalThis.fetch = (input, init) =>
-    intercepted(
-      typeof input === "string" ? new URL(input, "http://plasurf.test") : input,
-      init,
-    );
   return {
     engine,
     close() {
       setMockEngine(undefined);
-      globalThis.fetch = intercepted;
-      server.close();
-      globalThis.fetch = original;
     },
   };
 }
 
-test("HTTP transport preserves multipart media, API errors and empty 204 responses", async () => {
+test("data clients keep uploaded media, report error kinds and end the session on logout", async () => {
   const fixture = transport();
   try {
     assert.equal((await accounts.session()).state, "authenticated");
@@ -87,8 +49,12 @@ test("HTTP transport preserves multipart media, API errors and empty 204 respons
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ioAAAAASUVORK5CYII=",
       "base64",
     );
-    const uploaded = await api.uploadMedia(
+    const uploaded = await media.upload(
       new File([bytes], "photo.png", { type: "image/png" }),
+    );
+    await assert.rejects(
+      media.upload(new File([Buffer.from("GIF89a")], "moving.gif", { type: "image/gif" })),
+      { code: "IMAGE_TYPE_UNSUPPORTED", kind: "invalid" },
     );
     const profile = await profiles.updateMe({ photoId: uploaded.id });
     assert.equal(profile.photo?.id, uploaded.id);

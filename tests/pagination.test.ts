@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readAllPages } from "../src/lib/api/pagination";
+import { readAllPages } from "../src/lib/data/pages";
 import { MockEngine } from "../src/lib/mock/engine";
 import type { Page, Schema } from "../src/lib/api/types";
 
