@@ -7,16 +7,36 @@ import { Modal } from "@/shared/ui/components";
 
 import { useUIStore } from "@/shared/ui/provider";
 import { useMyPlaceRecord, useRecordActions } from "../hooks";
+import { useAccountId } from "@/features/auth/queries";
+import { LoginPrompt } from "@/features/auth/components/login-prompt";
 
-export function SaveButton({
-  id,
-  label = false,
-  className = "",
-}: {
-  id: string;
-  label?: boolean;
-  className?: string;
-}) {
+type SaveButtonProps = { id: string; label?: boolean; className?: string };
+
+export function SaveButton(props: SaveButtonProps) {
+  // Saving needs an account (policy): guests get a login prompt instead.
+  return useAccountId() ? <MemberSaveButton {...props} /> : <GuestSaveButton {...props} />;
+}
+
+function GuestSaveButton({ label = false, className = "" }: SaveButtonProps) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className={`${label ? "button" : "save-button"} ${className}`}
+        aria-label="장소 저장"
+        aria-haspopup="dialog"
+        onClick={() => setAsking(true)}
+      >
+        <Bookmark size={label ? 19 : 20} fill="none" />{" "}
+        {label && "내 장소에 저장"}
+      </button>
+      {asking && <LoginPrompt action="장소를 저장할까요?" onClose={() => setAsking(false)} />}
+    </>
+  );
+}
+
+function MemberSaveButton({ id, label = false, className = "" }: SaveButtonProps) {
   const state = useMyPlaceRecord(id);
   const record = state.record;
   const patchRecord = useRecordActions();

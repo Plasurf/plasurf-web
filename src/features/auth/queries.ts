@@ -17,6 +17,13 @@ export function useAccountId() {
   const { data } = useSession();
   return data?.state === "authenticated" ? data.accountId : null;
 }
+/**
+ * Public data (places) can load for guests too, once the session is known.
+ * The account id stays in the query key: null for a guest.
+ */
+export function usePublicDataReady() {
+  return !!useSession().data;
+}
 export function useSignupContext(enabled: boolean) {
   const { data: session } = useSession();
   return useQuery({

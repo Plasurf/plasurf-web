@@ -7,7 +7,7 @@ import { readAllPages } from "@/lib/api/pagination";
 import { mockMode } from "@/lib/api/runtime";
 import { api } from "../../lib/api/client";
 import { keys } from "../../shared/query/keys";
-import { useAccountId } from "../auth/queries";
+import { useAccountId, usePublicDataReady } from "../auth/queries";
 import { buildHomeTimeline } from "./timeline";
 
 export function useFollowingReviewFeed() {
@@ -44,5 +44,6 @@ export function useNotifications(enabled: boolean) {
 
 export function useDiscoveryPlaces() {
   const accountId = useAccountId();
-  return useQuery({ queryKey: [...keys.account(accountId), "discovery-places"], queryFn: places.recommended, enabled: !!accountId });
+  const ready = usePublicDataReady();
+  return useQuery({ queryKey: [...keys.account(accountId), "discovery-places"], queryFn: places.recommended, enabled: ready });
 }

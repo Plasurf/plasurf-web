@@ -3,7 +3,7 @@ import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery
 import { api } from "../../lib/api/client";
 import type { RecordPatch, Schema } from "../../lib/api/types";
 import { keys } from "../../shared/query/keys";
-import { useAccountId } from "../auth/queries";
+import { useAccountId, usePublicDataReady } from "../auth/queries";
 import { readAllPages } from "@/lib/api/pagination";
 import { places } from "@/lib/data/places";
 import { updateRecordCache } from "./cache";
@@ -13,9 +13,10 @@ import { MAP_PAGE_LIMIT, snapArea, type MapArea } from "./map-area";
 // (see the invalidation in places/cache.ts and profiles/cache.ts).
 export function usePlaceSearch(query: string, { enabled = true } = {}) {
   const accountId = useAccountId();
+  const ready = usePublicDataReady();
   return useQuery({
     queryKey: [...keys.account(accountId), "explore", "search", query],
-    enabled: !!accountId && !!query && enabled,
+    enabled: ready && !!query && enabled,
     queryFn: () => places.search(query),
   });
 }
@@ -30,13 +31,15 @@ export { MAP_PAGE_LIMIT, type MapArea } from "./map-area";
 // per pan. `truncated` says the area holds more than was returned.
 export function useAreaPlaces(area: MapArea | undefined, query: string) {
   const accountId = useAccountId();
+  const ready = usePublicDataReady();
   const snapped = area && snapArea(area);
   // Only a keyword search orders by distance from the centre; without one the
   // centre would only split the cache for the same bounds.
   const keyArea = snapped && (query ? snapped : snapped.bounds);
   return useQuery({
     queryKey: [...keys.account(accountId), "explore", "area", query, keyArea],
-    enabled: !!accountId && !!snapped,
+    // Friends' places need a member; a keyword search works for guests too.
+    enabled: (query ? ready : !!accountId) && !!snapped,
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const { bounds, center } = snapped!;
@@ -63,7 +66,8 @@ export const recordOptions = (
     enabled: !!accountId,
   });
 export function usePlace(id: string) {
-  return useQuery(placeOptions(useAccountId(), id));
+  const ready = usePublicDataReady();
+  return useQuery({ ...placeOptions(useAccountId(), id), enabled: ready && !!id });
 }
 export function useMyRecords(view: "saved" | "recorded") {
   return useQuery(recordOptions(useAccountId(), view));
@@ -92,10 +96,11 @@ export function usePlaceSavers(id: string) {
 }
 export function usePlaceOptions(enabled = true) {
   const accountId = useAccountId();
+  const ready = usePublicDataReady();
   return useQuery({
     queryKey: [...keys.account(accountId), "place-options"],
     queryFn: places.options,
-    enabled: !!accountId && enabled,
+    enabled: ready && enabled,
     staleTime: Infinity,
   });
 }

@@ -587,3 +587,27 @@ test("private profiles take follow requests, and blocking hides a profile until 
   // Unblocking restores neither the follow nor the close friend designation.
   await expect(page.getByRole("button", { name: "jiyoon.zip 팔로우", exact: true })).toBeVisible();
 });
+
+test("guests browse explore and a place's public page, and login brings them back", async ({ page }) => {
+  await page.goto("/login");
+  // Log out through the in-browser mock once its worker controls the page.
+  await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+  await page.evaluate(() => fetch("/api/v1/auth/session", { method: "DELETE" }));
+  await page.goto("/explore");
+  await expect(page.getByRole("heading", { name: "많이 모은 장소" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "지인이 저장한 곳" })).toHaveCount(0);
+  await page.goto("/explore?q=뚝섬");
+  await expect(page.getByRole("heading", { name: /뚝섬 피크닉 마당/ })).toContainText("휴업");
+
+  await page.goto("/places/p1");
+  await expect(page.getByRole("heading", { name: "오후의 여백", level: 1 })).toBeVisible();
+  await expect(page.locator(".place-saved-count")).toHaveCount(0);
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.getByRole("button", { name: "장소 저장" }).click();
+  const prompt = page.getByRole("dialog", { name: "로그인이 필요해요" });
+  await expect(prompt.getByText("로그인하고 장소를 저장할까요?")).toBeVisible();
+  await prompt.getByRole("link", { name: "로그인" }).click();
+  await page.getByRole("button", { name: /카카오로/ }).click();
+  await expect(page).toHaveURL(/\/places\/p1$/);
+  await expect(page.getByRole("tab", { name: /지인의 리뷰/ })).toBeVisible();
+});

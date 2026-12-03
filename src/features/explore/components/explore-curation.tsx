@@ -1,5 +1,7 @@
 "use client";
 
+import { useAccountId } from "@/features/auth/queries";
+import { GuestLoginLink } from "@/shared/layout/guest-shell";
 import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Map } from "lucide-react";
@@ -23,12 +25,13 @@ function useCuration() {
     () => new Set(Object.values(records).filter((r) => r.saved).map((r) => r.placeId)),
     [records],
   );
-  const collections = useMemo(() => buildCollections(places, savedIds), [places, savedIds]);
-  return { discovery, places, collections };
+  const guest = !useAccountId();
+  const collections = useMemo(() => buildCollections(places, savedIds, guest), [places, savedIds, guest]);
+  return { discovery, places, collections, guest };
 }
 
 export function ExploreCuration({ types }: { types: Schema["PlaceType"][] }) {
-  const { discovery, places, collections } = useCuration();
+  const { discovery, places, collections, guest } = useCuration();
   const shelves = buildTypeShelves(places, types);
 
   if (discovery.isPending) return <Loading />;
@@ -101,14 +104,26 @@ export function ExploreCuration({ types }: { types: Schema["PlaceType"][] }) {
           </div>
         </section>
       )}
-      <Link href="/?view=map" className={styles.mapPrompt}>
-        <Map size={20} aria-hidden="true" />
-        <span>
-          <strong>내 주변에서 찾고 있나요?</strong>
-          <small>홈 지도에서 주변의 지인 장소와 새 기록, 인기 장소를 볼 수 있어요</small>
-        </span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </Link>
+      {guest ? (
+        // The home map is about people I follow: it needs an account.
+        <GuestLoginLink className={styles.mapPrompt} label="로그인하고 지인의 장소 보기">
+          <Map size={20} aria-hidden="true" />
+          <span>
+            <strong>지인이 모은 장소가 궁금한가요?</strong>
+            <small>로그인하면 홈 지도에서 주변의 지인 장소와 새 기록을 볼 수 있어요</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </GuestLoginLink>
+      ) : (
+        <Link href="/?view=map" className={styles.mapPrompt}>
+          <Map size={20} aria-hidden="true" />
+          <span>
+            <strong>내 주변에서 찾고 있나요?</strong>
+            <small>홈 지도에서 주변의 지인 장소와 새 기록, 인기 장소를 볼 수 있어요</small>
+          </span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </Link>
+      )}
     </div>
   );
 }

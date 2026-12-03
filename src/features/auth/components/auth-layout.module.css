@@ -644,3 +644,9 @@
 :global(.auth-form-side .login-form h2):where(.root, .root *) {
   color: var(--ink);
 }
+:global(.login-browse):where(.root, .root *) {
+  display: block;
+  margin-top: 14px;
+  font-size: 0.875rem;
+  text-align: center;
+}

@@ -1,4 +1,5 @@
 "use client";
+import { takeReturnPath } from "@/features/auth/return-path";
 import layoutStyles from "./auth-layout.module.css";
 import { useAuthState } from "@/features/auth/hooks";
 import { useRefreshSession } from "@/features/auth/hooks";
@@ -104,6 +105,9 @@ export function LoginScreen() {
         >
           새 계정 가입 체험
         </button>
+        <Link className="text-link login-browse" href="/explore">
+          로그인 없이 장소 둘러보기
+        </Link>
         <p className="login-note">
           이 화면에서는 카카오 외부 연결 없이
           <br />
@@ -135,7 +139,7 @@ export function AuthResultScreen() {
         if (active)
           router.replace(
             session.state === "authenticated"
-              ? "/"
+              ? takeReturnPath() ?? "/"
               : session.state === "signupRequired"
                 ? "/signup"
                 : "/login",

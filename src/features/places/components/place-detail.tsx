@@ -2,6 +2,8 @@
 import { BUSINESS_STATUS_LABEL, BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { SaveButton } from "@/features/places/components/save-button";
+import { useAccountId } from "@/features/auth/queries";
+import { GuestPlaceDetail } from "./guest-place-detail";
 import { useMyProfile } from "@/features/profiles/queries";
 import { PlacePosts } from "@/features/posts/components/place-posts";
 import { mockMode } from "@/lib/api/runtime";
@@ -24,7 +26,12 @@ import { MapCanvas } from "@/features/places/components/map-canvas";
 
 import { PlaceImage } from "@/shared/ui/place-image";
 
-export function PlaceDetailScreen({
+export function PlaceDetailScreen(props: { id: string; initialTab?: string }) {
+  // Guests see public place information only (policy: 로그인 여부에 따른 열람).
+  return useAccountId() ? <MemberPlaceDetail {...props} /> : <GuestPlaceDetail id={props.id} />;
+}
+
+function MemberPlaceDetail({
   id,
   initialTab = "info",
 }: {

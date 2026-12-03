@@ -23,7 +23,7 @@ const bySavedCount = (a: Place, b: Place) => (b.savedMemberCount ?? 0) - (a.save
 // Curation is composed on the client from the discovery source until the
 // contract has a recommendation endpoint. `savedIds` keeps "new to me"
 // collections honest after the viewer saves something.
-export function buildCollections(places: Place[], savedIds: ReadonlySet<string>): Collection[] {
+export function buildCollections(places: Place[], savedIds: ReadonlySet<string>, guest = false): Collection[] {
   const collections: Collection[] = [
     {
       id: "following",
@@ -31,10 +31,11 @@ export function buildCollections(places: Place[], savedIds: ReadonlySet<string>)
       description: "팔로우한 사람들이 모은 장소",
       places: places.filter((place) => place.savedByFollowing).sort(bySavedCount),
     },
+    // Guests have no list of their own (and no friends): plain popular places.
     {
       id: "popular",
-      title: "아직 저장하지 않은 인기 장소",
-      description: "많은 사람이 저장했지만 내 목록에는 없는 곳",
+      title: guest ? "많이 모은 장소" : "아직 저장하지 않은 인기 장소",
+      description: guest ? "Plasurf에서 많은 사람이 모은 곳" : "많은 사람이 저장했지만 내 목록에는 없는 곳",
       places: places.filter((place) => !savedIds.has(place.id)).sort(bySavedCount),
     },
   ];

@@ -680,3 +680,10 @@
     font-size: 1rem;
   }
 }
+
+/* Guest place page: what logging in adds. */
+.guestNote {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}

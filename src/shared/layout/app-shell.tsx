@@ -13,6 +13,8 @@ import { mockMode } from "@/lib/api/runtime";
 import { demoControls } from "@/lib/demo";
 import { useNotifications } from "@/features/feed/queries";
 import { NotificationItem } from "@/features/relationships/components/notification-item";
+import { isPublicPath } from "@/features/auth/return-path";
+import { GuestShell } from "./guest-shell";
 import { useUIStore } from "@/shared/ui/provider";
 import { Avatar, Loading, Modal } from "@/shared/ui/components";
 import { CreateMenu } from "@/features/posts/components/create-menu";
@@ -126,10 +128,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     path.startsWith("/legal/");
   const home = path === "/" || path === "/feed";
   const editor = path === "/posts/new" || /^\/places\/[^/]+\/(review|posts\/new)$/.test(path);
+  // Guests may browse public pages (explore, a place's page); the rest asks to log in.
+  const guest = ready && session.state === "anonymous" && isPublicPath(path);
   useEffect(() => {
-    if (ready && !authPage && session.state !== "authenticated")
+    if (ready && !authPage && !guest && session.state !== "authenticated")
       router.replace(session.state === "signupRequired" ? "/signup" : "/login");
-  }, [ready, session.state, authPage, router]);
+  }, [ready, session.state, authPage, guest, router]);
   useEffect(() => {
     setUtility(null);
   }, [path]);
@@ -157,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return href === "/" ? home : path.startsWith(href);
   }
   if (authPage) return <>{children}</>;
+  if (guest) return <GuestShell path={path}>{children}</GuestShell>;
   if (profileQuery.error && session.state === "authenticated")
     return (
       <div className="full-loading">

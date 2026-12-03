@@ -623,3 +623,29 @@
     max-width: 630px;
   }
 }
+
+/* Guest shell (guest-shell.tsx). */
+.guestNote {
+  margin: 18px 12px 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
+@media (max-width: 1150px) {
+  .guestNote {
+    display: none;
+  }
+}
+
+.guestLogin:global(.button) {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 1151px) {
+  .guestLogin:global(.button) {
+    display: none;
+  }
+}
