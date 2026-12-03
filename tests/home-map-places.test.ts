@@ -24,10 +24,15 @@ test("recent reviews keep the last seven days, newest first", () => {
 });
 
 test("recent reviews skip future and unparseable dates", () => {
-  const future = { ...feed[0], record: { ...feed[0].record, id: "future", updatedAt: "2026-12-03T00:00:00Z" } };
-  const invalid = { ...feed[0], record: { ...feed[0].record, id: "invalid", updatedAt: "not a date" } };
+  const future = { ...feed[0], record: { ...feed[0].record, id: "future", writtenAt: "2026-12-03T00:00:00Z" } };
+  const invalid = { ...feed[0], record: { ...feed[0].record, id: "invalid", writtenAt: "not a date" } };
   const ids = recentReviews([future, invalid, ...feed], now).map(({ record }) => record.id);
   assert.ok(!ids.includes("future") && !ids.includes("invalid"));
+});
+
+test("NEW counts from when a review was first written; an edit does not renew it", () => {
+  const edited = { ...feed[0], record: { ...feed[0].record, id: "edited", writtenAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-29T00:00:00Z" } };
+  assert.ok(!recentReviews([edited], now).some(({ record }) => record.id === "edited"));
 });
 
 test("reasons follow priority and places are ordered by their strongest reason", () => {

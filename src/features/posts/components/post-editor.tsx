@@ -1,5 +1,7 @@
 "use client";
 
+import { MAX_POST_TEXT } from "@/lib/data/posts";
+import { textLength } from "@/lib/data/text";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,10 +32,13 @@ export function PostEditor({ placeId }: { placeId: string }) {
   const publishLock = useRef(false);
   const busy = createPost.isPending || published;
   const media = useComposerMedia({ photos, onPhotosChange: setPhotos, busy, onError: setError });
-  const hasContent = !!text.trim() || photos.length > 0;
+  // Counted like the server: trimmed, NFC, code points (공통 입력 기준).
+  const textCount = textLength(text);
+  const tooLong = textCount > MAX_POST_TEXT;
+  const hasContent = textCount > 0 || photos.length > 0;
 
   async function publish() {
-    if (!place || !hasContent || publishLock.current || media.uploadLock.current) return;
+    if (!place || !hasContent || tooLong || publishLock.current || media.uploadLock.current) return;
     publishLock.current = true;
     setError("");
     try {
@@ -72,7 +77,7 @@ export function PostEditor({ placeId }: { placeId: string }) {
           <span>닫기</span>
         </button>
         <h1>새 게시글</h1>
-        <button type="submit" form="feed-post-form" className="post-publish" disabled={busy || media.uploading || !hasContent}>
+        <button type="submit" form="feed-post-form" className="post-publish" disabled={busy || media.uploading || !hasContent || tooLong}>
           {busy ? "올리는 중…" : "공유하기"}
         </button>
       </header>
@@ -108,7 +113,7 @@ export function PostEditor({ placeId }: { placeId: string }) {
             aria-describedby="feed-post-count"
             placeholder="이 장소에서 있었던 일을 남겨보세요…"
             value={text}
-            maxLength={2000}
+            aria-invalid={tooLong || undefined}
             disabled={busy}
             onChange={(event) => setText(event.target.value)}
           />
@@ -117,7 +122,9 @@ export function PostEditor({ placeId }: { placeId: string }) {
               <ImagePlus size={22} />
               <span>{media.uploading ? "사진을 불러오는 중…" : photos.length ? `사진 ${photos.length}장` : "사진 추가"}</span>
             </button>
-            <span id="feed-post-count">{text.length.toLocaleString()} / 2,000</span>
+            <span id="feed-post-count" className={tooLong ? "field-error" : undefined}>
+              {textCount.toLocaleString()} / {MAX_POST_TEXT.toLocaleString()}
+            </span>
           </div>
           {error && <p className="field-error post-error" role="alert">{error}</p>}
         </form>

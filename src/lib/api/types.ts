@@ -8,18 +8,9 @@ import type { Place } from "../data/types";
 export type { PlaceRecord, RecordPatch } from "../data/types";
 export type Profile = Schema["MemberProfile"];
 export type Session = Schema["Session"];
-// Embedded places use the domain place (its business status includes 휴업).
-export type ReviewFeedEntry = Omit<Schema["FeedEntry"], "place"> & { place: Place };
+export type { ReviewEntry as ReviewFeedEntry } from "../data/types";
 export type Page<T> = { items: T[]; nextCursor: string | null };
-export type Post = {
-  id: string;
-  author: Schema["ProfileSummary"];
-  place: Pick<Place, "id" | "name" | "address">;
-  text: string;
-  photos: Schema["MediaRef"][];
-  createdAt: string;
-};
-export type NewPost = { text: string; photoIds: string[]; placeId: string };
+export type { Post, NewPost } from "../data/types";
 
 export class ApiError extends Error {
   constructor(

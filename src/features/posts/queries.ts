@@ -2,18 +2,17 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountId } from "@/features/auth/queries";
-import { api } from "@/lib/api/client";
-import { readAllPages } from "@/lib/api/pagination";
-import { mockMode } from "@/lib/api/runtime";
+import { posts } from "@/lib/data/posts";
 import { isCurrentAccount } from "@/shared/query/account";
 import { keys } from "@/shared/query/keys";
 
-export function usePostFeed(placeId?: string) {
+/** Posts at a place that I may see. */
+export function usePlacePosts(placeId: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.posts(accountId), placeId ?? null],
-    queryFn: ({ signal }) => readAllPages((options) => api.posts(options, placeId), signal),
-    enabled: !!accountId && mockMode,
+    queryKey: [...keys.posts(accountId), placeId],
+    queryFn: async () => ({ items: await posts.atPlace(placeId), nextCursor: null }),
+    enabled: !!accountId && !!placeId,
   });
 }
 
@@ -21,9 +20,14 @@ export function useCreatePost() {
   const accountId = useAccountId();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: api.createPost,
+    mutationFn: posts.create,
     onSuccess: async () => {
-      if (isCurrentAccount(client, accountId)) await client.invalidateQueries({ queryKey: keys.posts(accountId) });
+      if (!isCurrentAccount(client, accountId)) return;
+      // A new post shows at its place and in the home feed.
+      await Promise.all([
+        client.invalidateQueries({ queryKey: keys.posts(accountId) }),
+        client.invalidateQueries({ queryKey: keys.followingReviewFeed(accountId) }),
+      ]);
     },
   });
 }

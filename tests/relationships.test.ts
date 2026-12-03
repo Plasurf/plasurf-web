@@ -24,6 +24,8 @@ function fails(run: () => unknown, code: string) {
 
 const notifications = (store: MockEngine) =>
   store.request<Schema["NotificationPage"]>("GET", "/api/v1/me/notifications");
+const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
+const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
 const followerCount = async (store: MockEngine) =>
   (await store.request<Profile>("GET", "/api/v1/me/profile")).followerCount;
 
@@ -83,7 +85,7 @@ test("blocking ends relationships, hides records and search, and unblocking rest
   assert.equal(blocked.id, "friend-1");
   const search = await store.request<Schema["ProfilePage"]>("GET", `/api/v1/profiles?query=${blocked.username}`);
   assert.ok(!search.items.some(({ id }) => id === "friend-1"));
-  const feed = await store.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
+  const feed = await reviewFeed(store);
   assert.ok(!feed.items.some(({ record }) => record.author.id === "friend-1"));
 
   store.setBlocked("friend-1", false);
@@ -92,7 +94,7 @@ test("blocking ends relationships, hides records and search, and unblocking rest
 
 test("reports are tied to the content version the reporter saw", async () => {
   const store = setup();
-  const feed = await store.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
+  const feed = await reviewFeed(store);
   const review = { kind: "review", reviewId: feed.items[0].record.id } as const;
   const { version } = store.reportSnapshot(review);
   const first = store.report({ target: review, version, reason: "spam" });
@@ -101,7 +103,7 @@ test("reports are tied to the content version the reporter saw", async () => {
     "the same version again returns the existing report");
   fails(() => store.report({ target: review, version: "seen-before-an-edit", reason: "spam" }), "REPORT_CONTENT_CHANGED");
 
-  const [post] = (await store.request<Page<Post>>("GET", "/api/v1/posts")).items;
+  const [post] = (await feedPosts(store)).items;
   const postTarget = { kind: "post", postId: post.id } as const;
   assert.equal(store.report({ target: postTarget, version: store.reportSnapshot(postTarget).version, reason: "other", note: "  광고 링크가 있어요 " }).alreadyReported, false);
   fails(() => store.reportSnapshot({ kind: "post", postId: "missing" }), "NOT_FOUND");

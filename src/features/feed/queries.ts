@@ -1,36 +1,34 @@
 "use client";
-import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { usePostFeed } from "@/features/posts/queries";
+import { feed } from "@/lib/data/feed";
 import { places } from "@/lib/data/places";
 import { readAllPages } from "@/lib/api/pagination";
-import { mockMode } from "@/lib/api/runtime";
 import { api } from "../../lib/api/client";
 import { keys } from "../../shared/query/keys";
 import { useAccountId, usePublicDataReady } from "../auth/queries";
-import { buildHomeTimeline } from "./timeline";
 
+/** Reviews of the profiles I follow (home map NEW and pins). */
 export function useFollowingReviewFeed() {
   const accountId = useAccountId();
   return useQuery({
     queryKey: keys.followingReviewFeed(accountId),
-    queryFn: ({ signal }) => readAllPages(api.followingReviewFeed, signal),
+    queryFn: async () => ({ items: await feed.reviews(), nextCursor: null }),
     enabled: !!accountId,
   });
 }
 
+/** The home feed: posts and reviews, already in policy order. */
 export function useHomeTimeline() {
-  const reviews = useFollowingReviewFeed();
-  const posts = usePostFeed();
-  const items = useMemo(
-    () => buildHomeTimeline(reviews.data?.items ?? [], posts.data?.items ?? []),
-    [reviews.data, posts.data],
-  );
-
+  const accountId = useAccountId();
+  const query = useQuery({
+    queryKey: [...keys.followingReviewFeed(accountId), "home"],
+    queryFn: feed.home,
+    enabled: !!accountId,
+  });
   return {
-    items,
-    busy: reviews.isPending || (mockMode && posts.isPending),
-    error: (reviews.error ?? posts.error)?.message ?? "",
+    items: query.data ?? [],
+    busy: query.isPending,
+    error: query.error?.message ?? "",
   };
 }
 export function useNotifications(enabled: boolean) {

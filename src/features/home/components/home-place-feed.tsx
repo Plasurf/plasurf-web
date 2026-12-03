@@ -5,7 +5,7 @@ import Link from "next/link";
 import { nearbyMapHref } from "@/features/home/map-places";
 import { ChevronRight, X } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
-import type { FeedItem } from "@/features/feed/timeline";
+import type { FeedItem } from "@/lib/data/types";
 import { useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 import { ProfileListPerson } from "@/features/profiles/components/profile-list-person";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";

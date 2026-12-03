@@ -1,10 +1,11 @@
 import { paginate } from "./pagination";
-import { ApiError, type ReviewFeedEntry, type Page, type PlaceRecord, type Post, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
+import { ApiError, type ReviewFeedEntry, type Page, type PlaceRecord, type Profile, type RecordPatch, type Schema, type Session } from "../api/types";
 import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRecords, types } from "./data";
 import { savedByProfile, suggestedFeed } from "./suggestions";
 import { DataError } from "../data/errors";
 import type {
-  AreaPlaces, AreaQuery, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, OwnReview, Page as DataPage, Place,
+  AreaPlaces, AreaQuery, FeedItem, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, NewPost, OwnReview,
+  FeedReview, Page as DataPage, Place, Post, ReviewEntry,
   PlaceDetail, PlaceOptions, Review, ReviewPatch,
   ProfileRef, ProfileSuggestion, Relationship, ReportReason, ReportReceipt, ReportSnapshot, ReportTarget,
 } from "../data/types";
@@ -12,6 +13,7 @@ import { mapHighlights } from "./highlights";
 import { descriptions } from "./catalog";
 import { suggestedProfiles } from "./suggestions";
 import { normalizeText, textLength } from "../data/text";
+import { compareFeedItems } from "../data/feed-order";
 import { connectionProfiles, mockFollowerIds, mockFollowingIds } from "./connections";
 import { postSummary, samplePosts, type StoredPost } from "./posts";
 
@@ -234,6 +236,82 @@ export class MockEngine {
       : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null };
   }
 
+  // ---- Feed and posts (data clients: lib/data/feed.ts, posts.ts) ----
+
+  feedReviews(): ReviewEntry[] {
+    const account = this.account();
+    return this.followingReviews(account).map((entry) => ({ ...entry, place: this.summary(entry.place, account) }));
+  }
+
+  homeFeed(): FeedItem[] {
+    const account = this.account();
+    // Posts of profiles I follow (and mine), as in the feed's review rule.
+    const following = new Set([account.profile.id, ...account.followingIds]);
+    const items: FeedItem[] = [
+      ...this.feedReviews().map((entry): FeedItem => ({ kind: "review", entry })),
+      ...this.visiblePosts(account).filter((post) => following.has(post.author.id)).map((post): FeedItem => ({ kind: "post", post })),
+    ];
+    return items.sort(compareFeedItems);
+  }
+
+  placePosts(placeId: string): Post[] {
+    const account = this.account();
+    if (!places.some(({ id }) => id === placeId))
+      throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    return this.visiblePosts(account).filter((post) => post.place.id === placeId);
+  }
+
+  /**
+   * Posts follow the author's profile visibility (policy: 게시글): public
+   * profiles' posts for any member, private ones for approved followers.
+   */
+  private visiblePosts(account: Account): Post[] {
+    const authors = new Map<string, Schema["ProfileInfo"]>(otherProfiles.map((profile) => [profile.id, profile]));
+    for (const { profile } of Object.values(this.db.accounts)) authors.set(profile.id, profile);
+    const canSee = (authorId: string) => {
+      if (authorId === account.profile.id) return true;
+      if (this.blocked(account, authorId) || this.accountForProfile(authorId)?.profile.restricted) return false;
+      return !this.isPrivate(authorId) || account.followingIds.includes(authorId);
+    };
+    // Newest first; the same time falls back to the higher id, as in the feed.
+    return [...this.db.posts, ...samplePosts]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+      .flatMap((post) => {
+        const author = authors.get(post.profileId);
+        const place = places.find(({ id }) => id === post.placeId);
+        return author && place && canSee(post.profileId) ? [postSummary(post, author, place)] : [];
+      });
+  }
+
+  createPost({ placeId, text, photoIds }: NewPost): Post {
+    const account = this.account();
+    const place = places.find(({ id }) => id === placeId);
+    if (!place) throw new DataError("NOT_FOUND", "게시글을 남길 장소를 찾을 수 없어요.", "notFound");
+    const body = normalizeText(text ?? "");
+    if (textLength(body) > 2000)
+      throw new DataError("POST_TOO_LONG", "게시글은 2,000자 이하로 입력해 주세요.", "invalid");
+    const photos = this.attachedPhotos(account, photoIds ?? []);
+    if (!body && !photos.length)
+      throw new DataError("POST_EMPTY", "글이나 사진을 추가해 주세요.", "invalid");
+    const post: StoredPost = {
+      id: `post-${crypto.randomUUID()}`,
+      profileId: account.profile.id,
+      placeId,
+      text: body,
+      photos,
+      createdAt: new Date().toISOString(),
+    };
+    const previous = this.db.posts;
+    this.db.posts = [post, ...previous];
+    try {
+      this.persist();
+    } catch (error) {
+      this.db.posts = previous;
+      throw error;
+    }
+    return postSummary(post, account.profile, place);
+  }
+
   // ---- My place records (data client: lib/data/records.ts) ----
 
   myPlaceRecords(view: "saved" | "recorded"): DataPage<MyPlaceEntry> {
@@ -323,7 +401,7 @@ export class MockEngine {
   }
 
   /** Reviews of the place by profiles I follow that I may see. */
-  friendReviews(placeId: string): Review[] {
+  friendReviews(placeId: string): FeedReview[] {
     const account = this.account();
     if (!places.some(({ id }) => id === placeId))
       throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
@@ -739,7 +817,7 @@ export class MockEngine {
       const { id, rating, review: text, photos, updatedAt } = review;
       return [{
         place,
-        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt },
+        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt, writtenAt: review.writtenAt ?? updatedAt },
       }];
     });
   }
@@ -979,56 +1057,6 @@ export class MockEngine {
       }
     }
     const account = this.account();
-    if (path === "/api/v1/posts" && method === "POST") {
-      const { text, photoIds, placeId } = body ?? {};
-      if (typeof placeId !== "string" || !placeId.trim())
-        throw new ApiError("VALIDATION_FAILED", "게시글을 남길 장소를 선택해 주세요.", 422);
-      const place = places.find(({ id }) => id === placeId);
-      if (!place) throw new ApiError("NOT_FOUND", "게시글을 남길 장소를 찾을 수 없어요.", 404);
-      if (typeof text !== "string" || text.length > 2000)
-        throw new ApiError("VALIDATION_FAILED", "게시글은 2,000자 이하로 입력해 주세요.", 422);
-      const photos = this.attachedPhotos(account, photoIds);
-      if (!text.trim() && !photos.length)
-        throw new ApiError("VALIDATION_FAILED", "글이나 사진을 추가해 주세요.", 422);
-      const post: StoredPost = {
-        id: `post-${crypto.randomUUID()}`,
-        profileId: account.profile.id,
-        placeId,
-        text: text.trim(),
-        photos,
-        createdAt: new Date().toISOString(),
-      };
-      const previous = this.db.posts;
-      this.db.posts = [post, ...previous];
-      try {
-        this.persist();
-      } catch (error) {
-        this.db.posts = previous;
-        throw error;
-      }
-      return postSummary(post, account.profile, place);
-    }
-    if (path === "/api/v1/posts" && method === "GET") {
-      const placeId = query.get("placeId");
-      if (placeId !== null && !places.some(({ id }) => id === placeId))
-        throw new ApiError("NOT_FOUND", "장소를 찾을 수 없어요.", 404);
-      const visible = new Set([account.profile.id, ...account.followingIds]);
-      const authors = new Map(otherProfiles.map((profile) => [profile.id, profile]));
-      for (const { profile } of Object.values(this.db.accounts)) {
-        if (profile.restricted && profile.id !== account.profile.id) visible.delete(profile.id);
-        authors.set(profile.id, profile);
-      }
-      const items = [...this.db.posts, ...samplePosts]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .flatMap((post) => {
-          if (!visible.has(post.profileId) || (placeId !== null && post.placeId !== placeId)) return [];
-          const author = authors.get(post.profileId);
-          // Older mock data can include posts created before a place was required.
-          const place = places.find(({ id }) => id === post.placeId);
-          return author && place ? [postSummary(post, author, place)] : [];
-        });
-      return { items, nextCursor: null } satisfies Page<Post>;
-    }
     if (method === "GET" && path === "/api/v1/profiles") {
       const term = query.get("query")?.trim().toLowerCase();
       if (!term || term.length > 30)
@@ -1164,12 +1192,6 @@ export class MockEngine {
         return undefined;
       }
     }
-    if (
-      account.profile.followingCount === 0 &&
-      (path === "/api/v1/feed" ||
-        path.endsWith("/following-records"))
-    )
-      return { items: [], nextCursor: null };
     if (path === "/api/v1/me/profile" && method === "GET")
       return { ...account.profile, ...this.profileInfo(account.profile.id) };
     if (path === "/api/v1/me/profile" && method === "PATCH") {
@@ -1211,15 +1233,6 @@ export class MockEngine {
       }
       return account.profile;
     }
-    if (path === "/api/v1/feed")
-      return {
-        items: this.followingReviews(account)
-          .map((f) => ({
-            ...f,
-            place: this.summary(f.place, account),
-          })),
-        nextCursor: null,
-      } satisfies Page<ReviewFeedEntry>;
     if (path === "/api/v1/me/notifications") {
       // Received requests: actionable while pending (the profile is private),
       // kept without an action once the recipient decided them.

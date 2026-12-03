@@ -41,11 +41,15 @@ export function homeMapFilterParam(filter: HomeMapFilter): string | null {
 }
 
 /** Following reviews from the last RECENT_DAYS, newest first. */
+/**
+ * NEW: reviews first written in the last 7 days by profiles I follow
+ * (policy: an edit does not renew it), newest change first.
+ */
 export function recentReviews(entries: ReviewFeedEntry[], now: number): ReviewFeedEntry[] {
   const cutoff = now - RECENT_DAYS * 86_400_000;
   return entries
     .filter(({ record }) => {
-      const time = Date.parse(record.updatedAt);
+      const time = Date.parse(record.writtenAt);
       return Number.isFinite(time) && time >= cutoff && time <= now;
     })
     .sort((a, b) => Date.parse(b.record.updatedAt) - Date.parse(a.record.updatedAt));

@@ -12,6 +12,7 @@ import type {
   PlaceDetail,
   PlaceRecord,
   RecordPatch,
+  NewPost,
   Post,
   Schema,
   Session,
@@ -36,6 +37,11 @@ const savedPath = "p1";
 const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) => store.updatePlaceRecord(id, patch);
 const myRecords = async (store: MockEngine, view: "saved" | "recorded") => store.myPlaceRecords(view);
 const friendReviewsPage = async (store: MockEngine, id: string) => ({ items: store.friendReviews(id), nextCursor: null });
+// Feed and post store methods (lib/data/feed.ts, posts.ts), promise-returning.
+const createPost = async (store: MockEngine, post: Partial<NewPost>) => store.createPost(post as NewPost);
+const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
+const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
+const placePostsPage = async (store: MockEngine, placeId: string) => ({ items: store.placePosts(placeId), nextCursor: null });
 
 test("multiple posts can link to a place without replacing its single review", async () => {
   const { engine, storage } = setup();
@@ -44,15 +50,15 @@ test("multiple posts can link to a place without replacing its single review", a
     savedPlaceIconCode: "heart",
     representativeRecord: { rating: 4, review: "처음 작성한 장소 리뷰" },
   });
-  const first = await engine.request<Post>("POST", "/api/v1/posts", { text: "같은 장소의 첫 게시글", photoIds: [], placeId: "p1" });
-  const second = await engine.request<Post>("POST", "/api/v1/posts", { text: "같은 장소의 두 번째 게시글", photoIds: [], placeId: "p1" });
+  const first = await createPost(engine, { text: "같은 장소의 첫 게시글", photoIds: [], placeId: "p1" });
+  const second = await createPost(engine, { text: "같은 장소의 두 번째 게시글", photoIds: [], placeId: "p1" });
   assert.notEqual(first.id, second.id);
   assert.equal(first.place.id, "p1");
   assert.deepEqual(engine.placeDetail("p1").myRecord, before);
-  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "장소 없는 게시글", photoIds: [] }), { status: 422 });
-  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "없는 장소", photoIds: [], placeId: "invalid" }), { status: 404 });
-  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: " ", photoIds: [], placeId: "p1" }), { status: 422 });
-  await assert.rejects(engine.request("POST", "/api/v1/posts", { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { status: 422 });
+  await assert.rejects(createPost(engine, { text: "장소 없는 게시글", photoIds: [] }), { code: "NOT_FOUND" });
+  await assert.rejects(createPost(engine, { text: "없는 장소", photoIds: [], placeId: "invalid" }), { code: "NOT_FOUND" });
+  await assert.rejects(createPost(engine, { text: " ", photoIds: [], placeId: "p1" }), { code: "POST_EMPTY" });
+  await assert.rejects(createPost(engine, { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { code: "MEDIA_NOT_AVAILABLE" });
 
   const updated = await patchRecord(engine, "p1", {
     representativeRecord: { rating: 5, review: "수정한 장소 리뷰" },
@@ -75,13 +81,16 @@ test("multiple posts can link to a place without replacing its single review", a
   snapshot.session.profileId = "reader-profile";
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const reloaded = new MockEngine(storage);
-  const posts = await reloaded.request<Page<Post>>("GET", "/api/v1/posts");
+  const posts = await feedPosts(reloaded);
   assert.deepEqual(new Set(posts.items.map(({ id }) => id)), new Set([first.id, second.id]));
-  const placePosts = await reloaded.request<Page<Post>>("GET", "/api/v1/posts?placeId=p1");
-  assert.deepEqual(placePosts.items, posts.items);
-  assert.deepEqual((await reloaded.request<Page<Post>>("GET", "/api/v1/posts?placeId=p2")).items, []);
+  // A place shows every post the viewer may see: followed profiles and any
+  // public profile (posts follow the author's profile visibility).
+  const placePosts = await placePostsPage(reloaded, "p1");
+  assert.ok(posts.items.every(({ id }) => placePosts.items.some((post) => post.id === id)));
+  assert.ok(placePosts.items.every(({ place }) => place.id === "p1"));
+  assert.deepEqual((await placePostsPage(reloaded, "p2")).items, []);
   assert.ok(JSON.parse(storage.getItem(STORAGE_KEY)!).posts.some(({ id }: Post) => id === "legacy-post"));
-  const feed = await reloaded.request<Page<ReviewFeedEntry>>("GET", "/api/v1/feed");
+  const feed = await reviewFeed(reloaded);
   assert.deepEqual(feed.items.filter(({ place }) => place.id === "p1").map(({ record }) => record.review), ["수정한 장소 리뷰"]);
   assert.equal(feed.items.some(({ record }) => record.review === "비공개 리뷰"), false);
   const reviews = await friendReviewsPage(reloaded, "p1");
@@ -93,7 +102,7 @@ test("multiple posts can link to a place without replacing its single review", a
   assert.deepEqual(await reloaded.request("GET", `${profilePath}/places/p1/representative-record`), reviews.items[0]);
   await assert.rejects(reloaded.request("GET", `${profilePath}/places/p2/representative-record`), { status: 404 });
   await reloaded.request("DELETE", "/api/v1/me/following/profile-demo");
-  assert.deepEqual((await reloaded.request<Page<Post>>("GET", "/api/v1/posts")).items, []);
+  assert.deepEqual((await feedPosts(reloaded)).items, []);
   assert.deepEqual(await reloaded.request("GET", `${profilePath}/places/p1/representative-record`), reviews.items[0]);
 
   const privateSnapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
@@ -294,10 +303,7 @@ test("follow recommendations persist once, update the following feed and can be 
     followed.profile.followerCount,
     candidate.profile.followerCount + 1,
   );
-  const feed = await reloaded.request<Schema["FeedPage"]>(
-    "GET",
-    "/api/v1/feed",
-  );
+  const feed = await reviewFeed(reloaded);
   assert.equal(
     feed.items.filter((item) => item.record.author.id === "suggested-hana")
       .length,
@@ -317,7 +323,7 @@ test("follow recommendations persist once, update the following feed and can be 
   assert.deepEqual(await reloaded.request("GET", path), candidate);
   assert.equal(
     (
-      await reloaded.request<Schema["FeedPage"]>("GET", "/api/v1/feed")
+      await reviewFeed(reloaded)
     ).items.some((item) => item.record.author.id === "suggested-hana"),
     false,
   );
@@ -345,11 +351,11 @@ test("a new account only sees the people it follows across feed, place records, 
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const engine = new MockEngine(storage);
   assert.deepEqual(
-    (await engine.request<Schema["FeedPage"]>("GET", "/api/v1/feed")).items,
+    (await reviewFeed(engine)).items,
     [],
   );
   await engine.request("POST", "/api/v1/profiles/suggested-hana/follow");
-  const feed = await engine.request<Schema["FeedPage"]>("GET", "/api/v1/feed");
+  const feed = await reviewFeed(engine);
   assert.deepEqual(
     feed.items.map((item) => item.record.author.id),
     ["suggested-hana"],

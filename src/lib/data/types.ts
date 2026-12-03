@@ -193,3 +193,36 @@ export type Review = {
   photos: MediaRef[];
   updatedAt: string;
 };
+
+// ---- Feed and posts (product policy: 홈 피드, 게시글) ----
+
+/** A followed profile's representative review in the feed or on a map. */
+export type FeedReview = Review & {
+  /** First written: NEW counts from here; edits do not renew it. */
+  writtenAt: string;
+};
+
+export type ReviewEntry = { place: Place; record: FeedReview };
+
+/** A post: several per place are allowed; it follows the author's profile visibility. */
+export type Post = {
+  id: string;
+  author: ProfileRef;
+  place: Pick<Place, "id" | "name" | "address">;
+  /** Up to 2,000 code points. */
+  text: string;
+  /** Up to 10. */
+  photos: MediaRef[];
+  createdAt: string;
+};
+
+export type NewPost = { placeId: string; text: string; photoIds: string[] };
+
+/**
+ * One home feed item. Order: newest first (posts by creation, reviews by
+ * their last content change); on a tie posts first; within a kind, the
+ * higher id first.
+ */
+export type FeedItem =
+  | { kind: "review"; entry: ReviewEntry }
+  | { kind: "post"; post: Post };

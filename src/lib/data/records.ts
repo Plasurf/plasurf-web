@@ -1,5 +1,5 @@
 import { mockClient } from "./mock";
-import type { MyPlaceEntry, Page, PlaceRecord, RecordPatch, Review } from "./types";
+import type { FeedReview, MyPlaceEntry, Page, PlaceRecord, RecordPatch } from "./types";
 
 /** Limits in code points (see text.ts). */
 export const MAX_MEMO = 500;
@@ -22,7 +22,7 @@ export type RecordsClient = {
    */
   update(placeId: string, patch: RecordPatch): Promise<PlaceRecord>;
   /** Reviews of the place by profiles I follow that I may see, newest first. */
-  friendsReviews(placeId: string): Promise<Review[]>;
+  friendsReviews(placeId: string): Promise<FeedReview[]>;
 };
 
 export const records = mockClient<RecordsClient>("records", {

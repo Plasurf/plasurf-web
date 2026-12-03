@@ -89,13 +89,6 @@ export const api = {
     request<void>("DELETE", `/me/following/${encodeURIComponent(id)}`),
   patchProfile: (patch: Schema["ProfilePatch"]) =>
     request<Profile>("PATCH", "/me/profile", patch),
-  followingReviewFeed: (options: PageOptions = {}) => request<Schema["FeedPage"]>("GET", `/feed?${pageQuery(options)}`, undefined, options.signal),
-  posts: (options: PageOptions = {}, placeId?: string) => {
-    const query = new URLSearchParams(pageQuery(options));
-    if (placeId) query.set("placeId", placeId);
-    return request<Page<Post>>("GET", `/posts?${query}`, undefined, options.signal);
-  },
-  createPost: (post: NewPost) => request<Post>("POST", "/posts", post),
   notifications: (options: PageOptions = {}) =>
     request<Schema["NotificationPage"]>("GET", `/me/notifications?${pageQuery(options)}`, undefined, options.signal),
   uploadMedia: (file: File) => {

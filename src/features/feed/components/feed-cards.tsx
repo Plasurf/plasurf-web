@@ -11,7 +11,7 @@ import type { Post, ReviewFeedEntry, Schema } from "@/lib/api/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
-import type { FeedItem } from "../timeline";
+import type { FeedItem } from "@/lib/data/types";
 import layoutStyles from "./feed-layout.module.css";
 
 function dateLabel(date: string) {

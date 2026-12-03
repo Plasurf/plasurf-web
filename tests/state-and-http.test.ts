@@ -1,4 +1,5 @@
 import test from "node:test";
+import { feed } from "../src/lib/data/feed";
 import { places } from "../src/lib/data/places";
 import { records } from "../src/lib/data/records";
 import { setMockEngine } from "../src/lib/mock/instance";
@@ -164,7 +165,7 @@ test("follow updates invalidate the current account's feed while preserving unre
   try {
     client.setQueryData(keys.session, await api.session());
     const feedKey = keys.followingReviewFeed("demo");
-    await client.fetchQuery({ queryKey: feedKey, queryFn: api.followingReviewFeed });
+    await client.fetchQuery({ queryKey: feedKey, queryFn: feed.reviews });
     client.setQueryData(["account", "demo", "place-options"], { stable: true });
     client.setQueryData(keys.followingReviewFeed("other"), { items: [] });
     const cards = keys.profileCards("demo", "suggested-hana");
@@ -181,10 +182,10 @@ test("follow updates invalidate the current account's feed while preserving unre
     assert.deepEqual(client.getQueryData(unrelatedRecord), { id: "r1" });
     const refreshed = await client.fetchQuery({
       queryKey: feedKey,
-      queryFn: api.followingReviewFeed,
+      queryFn: feed.reviews,
     });
     assert.ok(
-      refreshed.items.some(
+      refreshed.some(
         (item) => item.record.author.id === "suggested-hana",
       ),
     );

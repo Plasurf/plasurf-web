@@ -64,6 +64,7 @@ export const feed: ReviewFeedEntry[] = [
         "햇살이 드는 창가 자리가 정말 좋아요. 책 한 권 가져가서 한참을 읽다 왔어요. 라떼도 고소하고 공간도 조용해서, 혼자만 알고 싶은 곳 ☕",
       photos: [places[0].photo!],
       updatedAt: "2026-11-29T05:30:00Z",
+      writtenAt: "2026-11-29T05:30:00Z",
     },
   },
   {
@@ -77,6 +78,7 @@ export const feed: ReviewFeedEntry[] = [
         "산책하다 우연히 들어간 서점. 주인장님의 손글씨 추천을 따라 고른 책 한 권이 이번 주의 작은 행복이 됐어요.",
       photos: [places[2].photo!],
       updatedAt: "2026-11-28T07:00:00Z",
+      writtenAt: "2026-11-28T07:00:00Z",
     },
   },
   {
@@ -90,6 +92,7 @@ export const feed: ReviewFeedEntry[] = [
         "바쁘게 보낸 한 주 끝에는 역시 서울숲. 커피 한 잔 들고 천천히 걸으니 기분이 한결 가벼워졌어요. 🌿",
       photos: [places[4].photo!],
       updatedAt: "2026-11-27T04:00:00Z",
+      writtenAt: "2026-11-27T04:00:00Z",
     },
   },
   {
@@ -102,6 +105,7 @@ export const feed: ReviewFeedEntry[] = [
       review: "창가에 놓인 독립출판물이 좋았어요. 다음에는 산문집을 한 권 골라 오려고요.",
       photos: [],
       updatedAt: "2026-11-26T07:00:00Z",
+      writtenAt: "2026-11-26T07:00:00Z",
     },
   },
   {
@@ -114,6 +118,7 @@ export const feed: ReviewFeedEntry[] = [
       review: "평일 오전이라 한산했어요. 연못에서 은행나무 길까지 걸으니 30분 정도 걸렸어요.",
       photos: [],
       updatedAt: "2026-11-26T03:00:00Z",
+      writtenAt: "2026-11-26T03:00:00Z",
     },
   },
   {
@@ -126,6 +131,7 @@ export const feed: ReviewFeedEntry[] = [
       review: "늦은 저녁에 갔는데 조용해서 대화하기 좋았어요. 따뜻한 수프가 기억에 남아요.",
       photos: [],
       updatedAt: "2026-11-25T07:00:00Z",
+      writtenAt: "2026-11-25T07:00:00Z",
     },
   },
   {
@@ -138,6 +144,7 @@ export const feed: ReviewFeedEntry[] = [
       review: "서울숲을 걷고 들렀어요. 창가에 앉아 골목을 바라보기 좋은 곳이에요.",
       photos: [],
       updatedAt: "2026-11-23T06:00:00Z",
+      writtenAt: "2026-11-23T06:00:00Z",
     },
   },
   {
@@ -150,6 +157,7 @@ export const feed: ReviewFeedEntry[] = [
       review: "작은 물건 하나하나에 설명이 붙어 있어서 천천히 구경하게 돼요. 창가 조명이 예뻐요.",
       photos: [places[6].photo!],
       updatedAt: "2026-11-29T12:00:00Z",
+      writtenAt: "2026-11-29T12:00:00Z",
     },
   },
 ];
@@ -179,6 +187,7 @@ export function seedRecords(): Record<string, PlaceRecord> {
           "책을 고르는 시간이 이렇게 즐거울 줄이야. 다음에 또 들르고 싶어요.",
         photos: [],
         updatedAt: "2026-11-28T07:00:00Z",
+        writtenAt: "2026-11-28T07:00:00Z",
         restricted: false,
       },
     },
