@@ -52,6 +52,7 @@
 .heading > svg {
   flex-shrink: 0;
   margin-top: 3px;
+  color: var(--accent-on-photo);
 }
 
 .heading > span {
@@ -112,8 +113,17 @@
   font-weight: 600;
 }
 
+/* On the photo the star takes the lightened accent. */
+.rating > svg {
+  color: var(--accent-on-photo);
+}
+
 .visit {
   color: #ffffffe6;
+}
+
+.visit > svg {
+  color: var(--accent-on-photo);
 }
 
 .card:global(.place-card) .save {
@@ -134,6 +144,12 @@
 .card:global(.place-card) .save > svg {
   width: 20px;
   height: 20px;
+}
+
+/* Saved: the bookmark in the lightened accent, like the other icons on
+   the photo. */
+.card:global(.place-card) .save:global(.is-saved) {
+  color: var(--accent-on-photo);
 }
 
 .card .save:focus-visible,

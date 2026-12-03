@@ -149,7 +149,7 @@
 :global(.ig-rail-heading > a):where(.root, .root *) {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #101010;
+  color: var(--accent);
 }
 :global(.ig-nearby):where(.root, .root *) {
   display: flex;
@@ -491,7 +491,7 @@
 .reviewMark {
   display: inline-flex;
   flex-shrink: 0;
-  color: var(--muted);
+  color: var(--accent);
 }
 
 .postText {

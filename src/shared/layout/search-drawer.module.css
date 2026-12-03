@@ -14,7 +14,7 @@
 }
 
 .modes button[aria-pressed="true"] {
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--accent);
   color: var(--ink);
 }
 

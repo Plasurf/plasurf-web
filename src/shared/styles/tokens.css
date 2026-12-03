@@ -6,12 +6,14 @@
   --ink: #101010;
   --muted: #737373;
   --line: #e5e5e5;
-  --accent: #101010;
-  --accent-hover: #262626;
-  --accent-soft: #f3f3f3;
-  --yellow: #e5e5e5;
-
-  --blue: var(--accent);
-  --deep-blue: var(--accent);
-  --pale-blue: var(--accent-soft)
+  /* One accent for actions, links, selection, saved state, ratings and
+     the icons inside map pins; text and structure stay ink. #2A64E0 is the logo blue (#367CF5)
+     darkened to 5.3:1 on white so it also works for small text. */
+  --accent: #2a64e0;
+  --accent-hover: #1f4fb8;
+  --accent-soft: #eef4ff;
+  /* Filled rating stars. */
+  --star: var(--accent);
+  /* The same blue, lightened to read on dark photos (cards). */
+  --accent-on-photo: #8fb2ff;
 }

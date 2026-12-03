@@ -99,7 +99,7 @@ export function PlaceDetailScreen({
         <section className="place-overview">
           <div className="place-topline">
             <span className="place-category">
-              {place.primaryType.name}
+              <b>{place.primaryType.name}</b>
               <i />
               서울, 성수
             </span>

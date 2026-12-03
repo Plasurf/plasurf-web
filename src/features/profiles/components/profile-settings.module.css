@@ -42,7 +42,7 @@
   bottom: -1px;
   left: 0;
   height: 2px;
-  background: var(--ink);
+  background: var(--accent);
 }
 
 .tabs > button:disabled {

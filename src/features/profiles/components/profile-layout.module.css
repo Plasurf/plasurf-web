@@ -117,7 +117,9 @@
   height: 150px;
   font-size: 3.25rem;
   border: 0;
-  background: #eee;
+  /* Shown only without a photo: the initial on a soft accent. */
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .identity {
   min-width: 0;
@@ -474,7 +476,12 @@
   border-radius: 7px;
 }
 :global(.ig-profile-highlights > button.active > span):where(.root, .root *) {
-  border-color: var(--accent);
+  border: 2px solid var(--accent);
+  padding: 3px;
+}
+:global(.ig-profile-highlights > button.active strong):where(.root, .root *) {
+  color: var(--accent);
+  font-weight: 600;
 }
 :global(.ig-profile-grid-tabs > .active):where(.root, .root *) {
   color: var(--accent);
@@ -604,8 +611,8 @@
   border-radius: 6px;
 }
 :global(.profile-view-switch > button[aria-pressed="true"]):where(.root, .root *) {
-  color: #101010;
-  background: #f3f3f3;
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 :global(.profile-places-map):where(.root, .root *) {
   height: 470px;

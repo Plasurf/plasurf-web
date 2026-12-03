@@ -88,7 +88,7 @@
 }
 :global(.signup-progress > span.active > b):where(.root, .root *) {
   background: #e4efff;
-  color: var(--deep-blue);
+  color: var(--accent);
 }
 :global(.signup-form > .eyebrow):where(.root, .root *) {
   font-size: 11px;
@@ -172,14 +172,14 @@
 :global(.consent-all input):where(.root, .root *) {
   width: 16px;
   height: 16px;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
   margin: 0;
   flex-shrink: 0;
 }
 :global(.consent-list input):where(.root, .root *) {
   width: 16px;
   height: 16px;
-  accent-color: var(--blue);
+  accent-color: var(--accent);
   margin: 0;
   flex-shrink: 0;
 }
@@ -390,7 +390,7 @@
 :global(.login-form .button.secondary):where(.root, .root *) {
   font-size: 0.875rem;
   background: transparent;
-  color: #0076d3;
+  color: var(--accent);
   border: 0;
 }
 :global(.login-form > .login-note):where(.root, .root *) {
@@ -642,5 +642,5 @@
   }
 }
 :global(.auth-form-side .login-form h2):where(.root, .root *) {
-  color: var(--accent);
+  color: var(--ink);
 }

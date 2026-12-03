@@ -33,7 +33,7 @@ export function PlasurfProvider({ children }: { children: ReactNode }) {
       <div className="full-loading">
         <img
           className="plasurf-logo"
-          src="/brand/logo-mono.svg"
+          src="/brand/logo.svg"
           alt="Plasurf"
           width={150}
           height={45}

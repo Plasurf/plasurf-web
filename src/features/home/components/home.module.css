@@ -23,7 +23,7 @@
 }
 
 .navigation a[aria-current="page"] {
-  border-bottom-color: var(--ink);
+  border-bottom-color: var(--accent);
   color: var(--ink);
 }
 
@@ -51,7 +51,6 @@
   font-weight: 650;
   letter-spacing: -0.03em;
 }
-
 
 .mapStage {
   position: relative;
@@ -329,9 +328,9 @@
 }
 
 .mapFilters > button[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: white;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .filterCount {
@@ -394,11 +393,6 @@
   font-size: 0.5625rem;
   font-weight: 700;
   line-height: 1.5;
-}
-
-.mapFilters > button[aria-pressed="true"] .chipBadge {
-  background: white;
-  color: var(--ink);
 }
 
 .legend {

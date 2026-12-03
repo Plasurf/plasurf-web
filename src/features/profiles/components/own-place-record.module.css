@@ -140,3 +140,7 @@
 @media (max-width: 767px) {
   .cover > img { height: 220px; }
 }
+
+.visit > svg {
+  color: var(--accent);
+}

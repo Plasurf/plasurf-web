@@ -141,7 +141,7 @@
 }
 @media (max-width: 900px) {
   :global(.mobile-nav > a.active):where(.root, .root *) {
-    color: var(--deep-blue);
+    color: var(--accent);
     font-weight: 650;
   }
 }
@@ -518,7 +518,7 @@
 }
 @media (max-width: 767px) {
   :global(.mobile-nav > button):where(.root, .root *) {
-    color: var(--accent);
+    color: var(--ink);
   }
 }
 @media (max-width: 767px) {

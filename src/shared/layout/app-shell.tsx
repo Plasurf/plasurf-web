@@ -170,7 +170,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="full-loading">
         <img
           className="plasurf-logo"
-          src="/brand/logo-mono.svg"
+          src="/brand/logo.svg"
           alt="Plasurf"
           width={150}
           height={45}
@@ -193,14 +193,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Link href="/" className="ig-brand" aria-label="Plasurf 홈">
           <img
             className="plasurf-logo"
-            src="/brand/logo-mono.svg"
+            src="/brand/logo.svg"
             alt="Plasurf"
             width={150}
             height={45}
           />
           <img
             className="ig-compact-logo"
-            src="/brand/symbol-mono.svg"
+            src="/brand/symbol.svg"
             alt=""
             width={30}
             height={30}
@@ -277,7 +277,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="Plasurf 홈"
           >
             <img
-              src="/brand/logo-mono.svg"
+              src="/brand/logo.svg"
               alt="Plasurf"
               width={128}
               height={38}

@@ -44,7 +44,7 @@
   gap: 13px;
 }
 :global(.empty-symbol):where(.root, .root *) {
-  background: var(--pale-blue);
+  background: var(--accent-soft);
   color: #8eaee2;
   width: 76px;
   height: 76px;
@@ -80,7 +80,7 @@
   width: 25px;
   height: 25px;
   border: 2px solid #dbe7f8;
-  border-top-color: var(--blue);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.75s linear infinite;
 }
