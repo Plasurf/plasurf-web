@@ -4,7 +4,7 @@ import { useRefreshSession } from "@/features/auth/hooks";
 import { useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api/client";
+import { accounts } from "@/lib/data/accounts";
 import type { Profile } from "@/lib/api/types";
 import { Modal } from "@/shared/ui/components";
 import { BlockedProfilesPanel, CloseFriendsPanel } from "@/features/relationships/components/relationship-panels";
@@ -48,7 +48,7 @@ export function ProfileSettings({
     setLoggingOut(true);
     setError("");
     try {
-      await api.logout();
+      await accounts.logout();
       await refresh();
       onClose();
       router.replace("/login");

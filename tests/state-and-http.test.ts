@@ -12,6 +12,7 @@ import { QueryObserver } from "@tanstack/react-query";
 import { MockEngine } from "../src/lib/mock/engine";
 import { createMockHandlers } from "../src/lib/mock/handlers";
 import { api } from "../src/lib/api/client";
+import { accounts } from "../src/lib/data/accounts";
 import { createQueryClient } from "../src/shared/query/client";
 import { keys } from "../src/shared/query/keys";
 import { updateRecordCache } from "../src/features/places/cache";
@@ -36,9 +37,10 @@ test("app mock handlers leave third-party API paths available to map tile servic
     const tile = await fetch("https://maps-cdn.test/api/v1/tile/example.png");
     assert.equal(tile.status, 200);
     assert.equal(await tile.text(), "map tile");
-    const session = await fetch("http://plasurf.test/api/v1/auth/session");
-    assert.equal(session.status, 200);
-    assert.equal((await session.json()).state, "authenticated");
+    // The app's own path still reaches the mock engine.
+    const upload = await fetch("http://plasurf.test/api/v1/media", { method: "POST", body: new FormData() });
+    assert.equal(upload.status, 422);
+    assert.equal((await upload.json()).code, "IMAGE_INVALID");
   } finally { server.close(); }
 });
 
@@ -78,7 +80,7 @@ function transport() {
 test("HTTP transport preserves multipart media, API errors and empty 204 responses", async () => {
   const fixture = transport();
   try {
-    assert.equal((await api.session()).state, "authenticated");
+    assert.equal((await accounts.session()).state, "authenticated");
     assert.equal(await relationships.follow("suggested-hana"), "following");
     assert.equal(await relationships.unfollow("suggested-hana"), undefined);
     const bytes = Buffer.from(
@@ -91,7 +93,7 @@ test("HTTP transport preserves multipart media, API errors and empty 204 respons
     const profile = await profiles.updateMe({ photoId: uploaded.id });
     assert.equal(profile.photo?.id, uploaded.id);
     await assert.rejects(places.get("missing"), { code: "NOT_FOUND", kind: "notFound" });
-    await api.logout();
+    await accounts.logout();
     await assert.rejects(profiles.me(), { code: "AUTHENTICATION_REQUIRED", kind: "unauthenticated" });
   } finally {
     fixture.close();
@@ -104,7 +106,7 @@ test("Query shares concurrent reads and refreshes saved collections without chan
   let stop = () => {};
   try {
     let calls = 0;
-    client.setQueryData(keys.session, await api.session());
+    client.setQueryData(keys.session, await accounts.session());
     const options = {
       queryKey: keys.place("demo", "p1"),
       queryFn: async () => {
@@ -162,7 +164,7 @@ test("follow updates invalidate the current account's feed while preserving unre
   const fixture = transport();
   const client = createQueryClient();
   try {
-    client.setQueryData(keys.session, await api.session());
+    client.setQueryData(keys.session, await accounts.session());
     const feedKey = keys.followingReviewFeed("demo");
     await client.fetchQuery({ queryKey: feedKey, queryFn: feed.reviews });
     client.setQueryData(["account", "demo", "place-options"], { stable: true });
@@ -206,7 +208,7 @@ test("a session transition removes private caches, including late in-flight resp
   const fixture = transport();
   const client = createQueryClient();
   try {
-    const session = await api.session();
+    const session = await accounts.session();
     client.setQueryData<Session>(keys.session, session);
     client.setQueryData(keys.records("demo", "saved"), { private: true });
     let resolve!: (value: object) => void;

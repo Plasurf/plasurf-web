@@ -6,7 +6,7 @@ import { DataError } from "../data/errors";
 import type {
   AreaPlaces, AreaQuery, FeedItem, FollowRequest, FollowState, MapHighlight, MyPlaceEntry, NewPost, OwnReview,
   FeedReview, MyProfile, Page as DataPage, Place, Post, ProfilePatch, ProfileView, ReviewEntry, SavedPlace,
-  PlaceDetail, PlaceOptions, Review, ReviewPatch, Notification, NotificationList,
+  PlaceDetail, PlaceOptions, Review, ReviewPatch, Notification, NotificationList, NewAccount, SignupCode, SignupContext,
   ProfileRef, ProfileSuggestion, Relationship, ReportReason, ReportReceipt, ReportSnapshot, ReportTarget,
 } from "../data/types";
 import { mapHighlights } from "./highlights";
@@ -14,6 +14,7 @@ import { descriptions } from "./catalog";
 import { suggestedProfiles } from "./suggestions";
 import { normalizeText, textLength } from "../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../data/username";
+import { SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../data/accounts";
 import { compareFeedItems } from "../data/feed-order";
 import { connectionProfiles, mockFollowerIds, mockFollowingIds } from "./connections";
 import { postSummary, samplePosts, type StoredPost } from "./posts";
@@ -102,7 +103,10 @@ type Database = {
   session: Session;
   identity: string;
   verifiedEmail: string | null;
-  challenge: { email: string; expiresAt: number; sentAt: number } | null;
+  /** The active sign-up code; a new send replaces it, success uses it up. */
+  challenge: { email: string; expiresAt: number; attempts?: number } | null;
+  /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
+  signupSends?: Record<string, number[]>;
   followRequests: StoredFollowRequest[];
   reports: StoredReport[];
   /** Released usernames kept from others until the time given (ms). */
@@ -245,6 +249,125 @@ export class MockEngine {
     this.db.challenge = null;
     this.db.verifiedEmail = null;
     this.persist();
+  }
+  // ---- accounts (lib/data/accounts.ts) ----
+
+  session(): Session {
+    this.expireSession();
+    return this.db.session;
+  }
+  logout() {
+    this.db.session = { state: "anonymous" };
+    this.db.verifiedEmail = null;
+    this.db.challenge = null;
+    this.persist();
+  }
+  /** The provider round trip is simulated: the result page reads the session. */
+  startSocialLogin() {
+    this.simulateOAuthRedirect();
+    return { authorizationUrl: "/auth/result" };
+  }
+  signupContext(): SignupContext {
+    this.signup();
+    return {
+      expiresAt: this.db.session.state !== "anonymous" ? this.db.session.expiresAt : expires(),
+      requiredConsents: consents,
+      verifiedEmail: this.db.verifiedEmail,
+    };
+  }
+  private emailTaken(email: string) {
+    const key = email.toLowerCase();
+    return Object.values(this.db.accounts).some((account) => account.email.toLowerCase() === key);
+  }
+  sendSignupCode(input: string): SignupCode {
+    this.signup();
+    const email = input.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw new DataError("EMAIL_INVALID", "이메일 주소를 확인해 주세요.", "invalid");
+    if (this.emailTaken(email))
+      throw new DataError("EMAIL_UNAVAILABLE", "이미 가입된 이메일이에요.", "conflict");
+    const now = Date.now();
+    const key = email.toLowerCase();
+    this.db.signupSends ??= {};
+    const recent = (this.db.signupSends[key] ?? []).filter((at) => now - at < SIGNUP_CODE_MINUTES * 60_000);
+    if (recent.length >= SIGNUP_SENDS_PER_10_MINUTES)
+      throw new DataError("EMAIL_SEND_LIMIT_REACHED", "인증 메일은 10분에 5번까지 보낼 수 있어요. 잠시 후 다시 요청해 주세요.", "invalid");
+    this.db.signupSends[key] = [...recent, now];
+    // A new code replaces the previous one.
+    this.db.challenge = { email, expiresAt: now + SIGNUP_CODE_MINUTES * 60_000, attempts: 0 };
+    this.db.verifiedEmail = null;
+    this.persist();
+    return {
+      expiresAt: new Date(this.db.challenge.expiresAt).toISOString(),
+      remainingSends: SIGNUP_SENDS_PER_10_MINUTES - recent.length - 1,
+    };
+  }
+  verifySignupCode(input: string, code: string) {
+    this.signup();
+    const challenge = this.db.challenge;
+    if (!challenge || challenge.expiresAt <= Date.now() || challenge.email.toLowerCase() !== input.trim().toLowerCase())
+      throw new DataError("CODE_EXPIRED", "인증 코드가 만료되었어요. 코드를 다시 받아 주세요.", "invalid");
+    const attempts = challenge.attempts ?? 0;
+    if (attempts >= SIGNUP_CODE_ATTEMPTS)
+      throw new DataError("CODE_ATTEMPTS_EXCEEDED", "입력 횟수를 모두 사용했어요. 코드를 다시 받아 주세요.", "invalid");
+    if (code !== DEMO_CODE) {
+      challenge.attempts = attempts + 1;
+      this.persist();
+      const left = SIGNUP_CODE_ATTEMPTS - challenge.attempts;
+      throw left > 0
+        ? new DataError("CODE_INVALID", `인증 코드가 맞지 않아요. ${left}번 더 입력할 수 있어요.`, "invalid")
+        : new DataError("CODE_ATTEMPTS_EXCEEDED", "입력 횟수를 모두 사용했어요. 코드를 다시 받아 주세요.", "invalid");
+    }
+    // A code works once.
+    this.db.challenge = null;
+    this.db.verifiedEmail = challenge.email;
+    this.persist();
+    return { verifiedEmail: challenge.email };
+  }
+  completeSignup(form: NewAccount): Session {
+    this.signup();
+    const email = form.email.trim();
+    if (!this.db.verifiedEmail || this.db.verifiedEmail.toLowerCase() !== email.toLowerCase())
+      throw new DataError("EMAIL_NOT_VERIFIED", "먼저 이메일 인증을 완료해 주세요.", "conflict");
+    // Verifying did not hold the address: check again now.
+    if (this.emailTaken(email))
+      throw new DataError("EMAIL_UNAVAILABLE", "이미 가입된 이메일이에요.", "conflict");
+    const username = normalizeUsername(form.username);
+    const problem = usernameProblem(username);
+    if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
+    const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
+      .some((profile) => profile.username === username);
+    if (taken || (this.db.usernameHolds[username] ?? 0) > Date.now())
+      throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
+    const nickname = normalizeText(form.nickname ?? "");
+    if (textLength(nickname) > 20)
+      throw new DataError("NICKNAME_TOO_LONG", "닉네임은 20자 이하로 입력해 주세요.", "invalid");
+    const accepted = form.acceptedConsents;
+    if (!consents.every((c) => accepted.some((a) => a.key === c.key && a.version === c.version)))
+      throw new DataError("CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");
+    const profile: Profile = {
+      ...structuredClone(demoProfile),
+      id: `profile-${this.db.identity}`,
+      username,
+      nickname: nickname || null,
+      bio: null,
+      followerCount: 0,
+      followingCount: 0,
+    };
+    this.db.accounts[this.db.identity] = {
+      email: this.db.verifiedEmail,
+      profile,
+      records: {},
+      followingIds: [],
+      closeFriendIds: [],
+      blockedIds: [],
+      removedFollowerIds: [],
+    };
+    this.db.session = memberSession(this.db.identity, profile.id);
+    this.db.challenge = null;
+    this.db.verifiedEmail = null;
+    this.persist();
+    return this.db.session;
   }
   /** The signed-in account, or undefined for a guest (public places only). */
   private viewer() {
@@ -1135,162 +1258,6 @@ export class MockEngine {
       }
       return { id } as T;
     }
-    const result = this.handle(
-      method,
-      rawPath,
-      body as Record<string, unknown> | undefined,
-    );
-    return structuredClone(result) as T;
-  }
-  private handle(
-    method: string,
-    rawPath: string,
-    body: Record<string, unknown> = {},
-  ): unknown {
-    const url = new URL(rawPath, "http://mock.local");
-    const path = url.pathname.replace(/\/$/, "");
-    const query = url.searchParams;
-    if (path === "/api/v1/auth/session" && method === "GET") {
-      this.expireSession();
-      return this.db.session;
-    }
-    if (path === "/api/v1/auth/session" && method === "DELETE") {
-      this.db.session = { state: "anonymous" };
-      this.db.verifiedEmail = null;
-      this.db.challenge = null;
-      this.persist();
-      return undefined;
-    }
-    if (path === "/api/v1/auth/kakao/start" && method === "POST")
-      return { authorizationUrl: "/auth/result" };
-    if (path === "/api/v1/auth/kakao/callback" && method === "GET") {
-      this.simulateOAuthRedirect();
-      return undefined;
-    }
-    if (path.startsWith("/api/v1/signup")) {
-      this.signup();
-      if (method === "GET" && path === "/api/v1/signup")
-        return {
-          expiresAt:
-            this.db.session.state !== "anonymous"
-              ? this.db.session.expiresAt
-              : expires(),
-          requiredConsents: consents,
-          verifiedEmail: this.db.verifiedEmail,
-        };
-      if (method === "POST" && path === "/api/v1/signup/email-challenges") {
-        const email = String(body.email ?? "").trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-          throw new ApiError(
-            "VALIDATION_FAILED",
-            "이메일 주소를 확인해 주세요.",
-            422,
-          );
-        if (Object.values(this.db.accounts).some((a) => a.email === email))
-          throw new ApiError(
-            "EMAIL_UNAVAILABLE",
-            "이미 가입된 이메일이에요.",
-            409,
-          );
-        if (this.db.challenge && Date.now() - this.db.challenge.sentAt < 60_000)
-          throw new ApiError(
-            "EMAIL_SEND_LIMIT_REACHED",
-            "잠시 후 다시 요청해 주세요.",
-            429,
-          );
-        this.db.challenge = {
-          email,
-          expiresAt: Date.now() + 300_000,
-          sentAt: Date.now(),
-        };
-        this.db.verifiedEmail = null;
-        this.persist();
-        return {
-          expiresAt: new Date(this.db.challenge.expiresAt).toISOString(),
-        };
-      }
-      if (method === "POST" && path === "/api/v1/signup/email-verifications") {
-        if (
-          !this.db.challenge ||
-          this.db.challenge.expiresAt <= Date.now() ||
-          this.db.challenge.email !== body.email ||
-          body.code !== DEMO_CODE
-        )
-          throw new ApiError(
-            "INVALID_OR_EXPIRED_CODE",
-            "인증 코드가 맞지 않거나 만료되었어요.",
-            422,
-          );
-        this.db.verifiedEmail = String(body.email);
-        this.persist();
-        return { verifiedEmail: this.db.verifiedEmail };
-      }
-      if (method === "POST" && path === "/api/v1/signup") {
-        if (!this.db.verifiedEmail || this.db.verifiedEmail !== body.email)
-          throw new ApiError(
-            "EMAIL_NOT_VERIFIED",
-            "먼저 이메일 인증을 완료해 주세요.",
-            409,
-          );
-        const username = String(body.username ?? "");
-        if (
-          !/^[a-z0-9_.]{1,30}$/.test(username) ||
-          String(body.nickname ?? "").length > 20
-        )
-          throw new ApiError(
-            "VALIDATION_FAILED",
-            "프로필 입력 내용을 확인해 주세요.",
-            422,
-          );
-        if (
-          Object.values(this.db.accounts).some(
-            (a) => a.profile.username === username,
-          )
-        )
-          throw new ApiError(
-            "USERNAME_UNAVAILABLE",
-            "이미 사용 중인 사용자명이에요.",
-            409,
-          );
-        const accepted = body.acceptedConsents as
-          Schema["ConsentAcceptance"][] | undefined;
-        if (
-          !accepted ||
-          accepted.length !== 3 ||
-          !consents.every((c) =>
-            accepted.some((a) => a.key === c.key && a.version === c.version),
-          )
-        )
-          throw new ApiError(
-            "CONSENTS_CHANGED",
-            "필수 동의 항목을 다시 확인해 주세요.",
-            409,
-          );
-        const profile: Profile = {
-          ...structuredClone(demoProfile),
-          id: `profile-${this.db.identity}`,
-          username,
-          nickname: body.nickname ? String(body.nickname) : null,
-          bio: null,
-          followerCount: 0,
-          followingCount: 0,
-        };
-        this.db.accounts[this.db.identity] = {
-          email: String(body.email),
-          profile,
-          records: {},
-          followingIds: [],
-          closeFriendIds: [],
-          blockedIds: [],
-          removedFollowerIds: [],
-        };
-        this.db.session = memberSession(this.db.identity, profile.id);
-        this.db.challenge = null;
-        this.persist();
-        return this.db.session;
-      }
-    }
-    const account = this.account();
     throw new ApiError("NOT_FOUND", "요청한 화면을 찾을 수 없어요.", 404);
   }
 }

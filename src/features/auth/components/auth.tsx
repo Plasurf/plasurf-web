@@ -9,9 +9,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Mail, MessageCircle, Sparkles } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { accounts } from "@/lib/data/accounts";
 import { demoControls } from "@/lib/demo";
 import { DEMO_CODE } from "@/lib/demo";
+import { normalizeUsername } from "@/lib/data/username";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signupFormSchema, type SignupFormValues } from "@/features/auth/forms";
@@ -57,7 +58,7 @@ export function LoginScreen() {
     setBusy(true);
     try {
       if (fresh) await demoControls.selectIdentity("new");
-      const { authorizationUrl } = await api.startKakao();
+      const { authorizationUrl } = await accounts.startSocialLogin("kakao");
       router.push(authorizationUrl);
     } catch (e) {
       notify((e as Error).message, true);
@@ -263,9 +264,9 @@ export function SignupScreen() {
                 if (!(await form.trigger(sent ? ["email", "code"] : ["email"])))
                   return;
                 if (!sent) {
-                  await api.sendEmail(email.trim());
+                  await accounts.sendSignupCode(email.trim());
                   setSent(true);
-                  notify("인증 코드 발송 단계를 완료했어요.");
+                  notify("인증 코드를 보냈어요.");
                 } else {
                   await verifyEmail.mutateAsync({ email: email.trim(), code });
                   setVerified(true);
@@ -292,7 +293,7 @@ export function SignupScreen() {
               <>
                 <div className="prototype-code-note">
                   화면 체험용 인증 코드 <strong>{DEMO_CODE}</strong>
-                  <span>실제 메일은 발송되지 않아요.</span>
+                  <span>실제 메일은 발송되지 않아요. 코드는 10분 동안, 10번까지 입력할 수 있어요.</span>
                 </div>
                 <label className="form-field">
                   인증 코드
@@ -320,8 +321,9 @@ export function SignupScreen() {
                     disabled={busy}
                     onClick={() =>
                       run(async () => {
-                        await api.sendEmail(email.trim());
-                        notify("인증 코드를 다시 요청했어요.");
+                        const { remainingSends } = await accounts.sendSignupCode(email.trim());
+                        form.setValue("code", "");
+                        notify(`새 인증 코드를 보냈어요. 이전 코드는 쓸 수 없어요. (10분 안에 ${remainingSends}번 더 받을 수 있어요)`);
                       })
                     }
                   >
@@ -373,20 +375,19 @@ export function SignupScreen() {
               <input
                 required
                 autoComplete="username"
-                pattern="[a-z0-9_.]{1,30}"
-                maxLength={30}
+                autoCapitalize="none"
+                spellCheck={false}
                 {...form.register("username", {
                   onChange: (e) =>
                     form.setValue("username", e.target.value.toLowerCase()),
                 })}
                 placeholder="my.surf"
               />
-              <small>영문 소문자, 숫자, 밑줄(_), 마침표(.) · 최대 30자</small>
+              <small>영문 소문자, 숫자, 밑줄(_), 마침표(.) · 1~30자. 마침표는 처음·끝에 쓰거나 연달아 쓸 수 없어요.</small>
             </label>
             <label className="form-field">
               닉네임 <span className="optional-mark">선택</span>
               <input
-                maxLength={20}
                 autoComplete="nickname"
                 {...form.register("nickname")}
                 placeholder="어떻게 불러 드릴까요?"
@@ -428,9 +429,9 @@ export function SignupScreen() {
               e.preventDefault();
               run(async () => {
                 if (!context) return;
-                await api.completeSignup({
+                await accounts.completeSignup({
                   email: email.trim(),
-                  username,
+                  username: normalizeUsername(username),
                   nickname: nickname.trim() || null,
                   acceptedConsents: context.requiredConsents.map((c) => ({
                     key: c.key,

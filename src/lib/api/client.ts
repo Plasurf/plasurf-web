@@ -39,21 +39,6 @@ async function request<T>(
 }
 
 export const api = {
-  session: () => request<Session>("GET", "/auth/session"),
-  logout: () => request<void>("DELETE", "/auth/session"),
-  startKakao: () => request<Schema["KakaoStart"]>("POST", "/auth/kakao/start"),
-  signupContext: () => request<Schema["SignupContext"]>("GET", "/signup"),
-  sendEmail: (email: string) =>
-    request<Schema["AcceptedEmail"]>("POST", "/signup/email-challenges", {
-      email,
-    }),
-  verifyEmail: (email: string, code: string) =>
-    request<Schema["VerifiedEmail"]>("POST", "/signup/email-verifications", {
-      email,
-      code,
-    }),
-  completeSignup: (body: Schema["SignupCompletion"]) =>
-    request<Session>("POST", "/signup", body),
   uploadMedia: (file: File) => {
     const body = new FormData();
     body.set("file", file);

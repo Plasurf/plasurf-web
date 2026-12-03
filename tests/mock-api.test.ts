@@ -243,7 +243,7 @@ test("public record reads work independently of saving and distinguish an empty 
   assert.throws(() => engine.profileSavedPlaces("missing"), { code: "NOT_FOUND" });
   assert.throws(() => engine.profileReview("missing", "p6"), { code: "NOT_FOUND" });
   assert.throws(() => engine.profileReview("suggested-hana", "p1"), { code: "REVIEW_NOT_FOUND" });
-  await engine.request("DELETE", "/api/v1/auth/session");
+  engine.logout();
   await assert.rejects(
     savedPlaces(engine, "suggested-hana"),
     { status: 401 },
@@ -767,13 +767,13 @@ test("saving twice stays unique across logout, re-login and a new browser engine
   const { engine, storage } = setup();
   await patchRecord(engine, "p1", { saved: true });
   await patchRecord(engine, "p1", { saved: true });
-  await engine.request("DELETE", "/api/v1/auth/session");
+  engine.logout();
   await assert.rejects(
     myRecords(engine, "saved"),
     { code: "AUTHENTICATION_REQUIRED", status: 401 },
   );
   const reloaded = new MockEngine(storage);
-  await reloaded.request("POST", "/api/v1/auth/kakao/start");
+  reloaded.startSocialLogin();
   reloaded.simulateOAuthRedirect();
   const page = await myRecords(reloaded, "saved");
   assert.equal(page.items.filter((e) => e.place.id === "p1").length, 1);
@@ -869,64 +869,58 @@ test("signup enforces verification and current consent versions, creates an isol
   const { engine, storage } = setup();
   engine.selectIdentity("new");
   engine.simulateOAuthRedirect();
-  assert.equal(
-    (await engine.request<Session>("GET", "/api/v1/auth/session")).state,
-    "signupRequired",
-  );
+  assert.equal(engine.session().state, "signupRequired");
   // Before signing up, places are public information only (policy).
   const guestView = engine.placeDetail("p1");
   assert.equal(guestView.myRecord, null);
   assert.equal(guestView.savedMemberCount, null);
   const body = {
     email: "new@example.com",
-    username: "new.surfer",
+    username: "New.Surfer",
     nickname: null,
     acceptedConsents: consents.map((c) => ({ key: c.key, version: c.version })),
   };
-  await assert.rejects(engine.request("POST", "/api/v1/signup", body), {
-    code: "EMAIL_NOT_VERIFIED",
-  });
-  await engine.request("POST", "/api/v1/signup/email-challenges", {
-    email: body.email,
-  });
-  await assert.rejects(
-    engine.request("POST", "/api/v1/signup/email-verifications", {
-      email: body.email,
-      code: "000000",
-    }),
-    { code: "INVALID_OR_EXPIRED_CODE" },
-  );
-  await assert.rejects(
-    engine.request("POST", "/api/v1/signup/email-challenges", {
-      email: body.email,
-    }),
-    { status: 429 },
-  );
-  await engine.request("POST", "/api/v1/signup/email-verifications", {
-    email: body.email,
-    code: DEMO_CODE,
-  });
-  await assert.rejects(
-    engine.request("POST", "/api/v1/signup", {
-      ...body,
-      acceptedConsents: [{ key: "privacy", version: "old" }],
-    }),
+  assert.throws(() => engine.completeSignup(body), { code: "EMAIL_NOT_VERIFIED" });
+  const sent = engine.sendSignupCode(body.email);
+  assert.equal(sent.remainingSends, 4);
+  assert.throws(() => engine.verifySignupCode(body.email, "000000"), { code: "CODE_INVALID" });
+  // Emails compare without case; the code verifies the same address.
+  engine.verifySignupCode("NEW@example.com", DEMO_CODE);
+  assert.throws(() => engine.verifySignupCode(body.email, DEMO_CODE), { code: "CODE_EXPIRED" }, "a code works once");
+  assert.throws(
+    () => engine.completeSignup({ ...body, acceptedConsents: [{ key: "privacy", version: "old" }] }),
     { code: "CONSENTS_CHANGED" },
   );
-  const session = await engine.request<Session>("POST", "/api/v1/signup", body);
+  assert.throws(() => engine.completeSignup({ ...body, username: "admin" }), { code: "USERNAME_INVALID" });
+  assert.throws(() => engine.completeSignup({ ...body, username: "slow.surfer" }), { code: "USERNAME_UNAVAILABLE" });
+  const session = engine.completeSignup(body);
   assert.equal(session.state, "authenticated");
+  assert.equal(engine.myProfile().username, "new.surfer", "upper case becomes lower case");
   const empty = await myRecords(engine, "saved");
   assert.deepEqual(empty.items, []);
   await patchRecord(engine, "p1", { saved: true });
-  await engine.request("DELETE", "/api/v1/auth/session");
+  engine.logout();
   const reloaded = new MockEngine(storage);
   reloaded.simulateOAuthRedirect();
-  assert.equal(
-    (
-      await myRecords(reloaded, "saved")
-    ).items.length,
-    1,
-  );
+  assert.equal((await myRecords(reloaded, "saved")).items.length, 1);
+});
+
+test("sign-up codes: 10 tries each, a new send replaces the code, 5 sends per 10 minutes, emails ignore case", async () => {
+  const { engine } = setup();
+  engine.selectIdentity("new");
+  engine.simulateOAuthRedirect();
+  assert.throws(() => engine.sendSignupCode("Surfer@Example.com"), { code: "EMAIL_UNAVAILABLE" });
+  engine.sendSignupCode("try@example.com");
+  for (let i = 0; i < 9; i++)
+    assert.throws(() => engine.verifySignupCode("try@example.com", "000000"), { code: "CODE_INVALID" });
+  assert.throws(() => engine.verifySignupCode("try@example.com", "000000"), { code: "CODE_ATTEMPTS_EXCEEDED" });
+  assert.throws(() => engine.verifySignupCode("try@example.com", DEMO_CODE), { code: "CODE_ATTEMPTS_EXCEEDED" });
+  // A new code starts over.
+  engine.sendSignupCode("try@example.com");
+  assert.deepEqual(engine.verifySignupCode("try@example.com", DEMO_CODE), { verifiedEmail: "try@example.com" });
+  for (let i = 0; i < 3; i++) engine.sendSignupCode("TRY@example.com");
+  assert.throws(() => engine.sendSignupCode("try@example.com"), { code: "EMAIL_SEND_LIMIT_REACHED" });
+  assert.equal(engine.sendSignupCode("other@example.com").remainingSends, 4, "counted per address");
 });
 
 test("name search returns matching locations, empty search results and consistent saved flags", async () => {
@@ -947,7 +941,7 @@ test("closed places leave search but stay reachable; suspended ones stay in sear
   assert.ok(engine.placeDetail("p8"), "closed: still reachable by link");
   assert.deepEqual(engine.searchPlaces("뚝섬 피크닉").map((place) => place.businessStatus), ["suspended"]);
 
-  await engine.request("DELETE", "/api/v1/auth/session");
+  engine.logout();
   const [guest] = engine.searchPlaces("오후");
   assert.deepEqual([guest.savedByMe, guest.savedByFollowing, guest.savedMemberCount], [false, false, null]);
   assert.deepEqual(engine.followingPlacesInArea({
@@ -963,7 +957,7 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
   storage.setItem(STORAGE_KEY, JSON.stringify(db));
   const expired = new MockEngine(storage);
   assert.equal(
-    (await expired.request<Session>("GET", "/api/v1/auth/session")).state,
+    expired.session().state,
     "anonymous",
   );
   await assert.rejects(patchRecord(expired, "p1", { saved: true }), {
@@ -972,7 +966,7 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
   storage.setItem(STORAGE_KEY, "invalid json");
   const recovered = new MockEngine(storage);
   assert.equal(
-    (await recovered.request<Session>("GET", "/api/v1/auth/session")).state,
+    recovered.session().state,
     "authenticated",
   );
 });

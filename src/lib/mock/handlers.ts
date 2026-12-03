@@ -32,11 +32,6 @@ export function createMockHandlers(
           `${url.pathname}${url.search}`,
           body,
         );
-        if (
-          request.method === "POST" &&
-          url.pathname === "/api/v1/auth/kakao/start"
-        )
-          engine.simulateOAuthRedirect();
         return result === undefined
           ? new HttpResponse(null, { status: 204 })
           : HttpResponse.json(result as Record<string, unknown>);
@@ -54,24 +49,6 @@ export function createMockHandlers(
         return HttpResponse.json(
           { code: "UNEXPECTED_ERROR", message: "요청을 처리하지 못했어요." },
           { status: 500 },
-        );
-      }
-    }),
-    http.post(`${origin}/__plasurf_demo/:action`, async ({ request, params }) => {
-      try {
-        const engine = getEngine();
-        if (params.action === "identity") {
-          const { identity } = (await request.json()) as {
-            identity: "new" | "existing";
-          };
-          engine.selectIdentity(identity);
-        } else if (params.action === "reset") engine.reset();
-        else return new HttpResponse(null, { status: 404 });
-        return new HttpResponse(null, { status: 204 });
-      } catch (error) {
-        return HttpResponse.json(
-          { code: "STORAGE_UNAVAILABLE", message: (error as Error).message },
-          { status: 503 },
         );
       }
     }),

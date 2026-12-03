@@ -102,20 +102,20 @@ src/lib/mock/            # 데모 저장소·fixture, 남은 화면용 MSW HTTP 
 
 첫 접속은 예시 장소 4개를 저장한 데모 계정으로 시작한다.
 
-| 화면                  | 경로                                                  | 연결한 API 계약                                                                                                      |
-| --------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| 홈 / 탐색 / 이름 검색 | `/`, `/explore`, `/explore?q=오후`                    | `GET /api/v1/feed`, 탐색 큐레이션(로컬 모음), `GET /api/v1/places?query=…`                                              |
-| 리뷰 작성             | `/places/p1/review`                                   | `GET /places/{id}`, `PATCH /me/place-records/{id}`                                                                   |
-| 장소 상세             | `/places/p1`                                          | `GET /places/{id}`, `PATCH /me/place-records/{id}`                                                                   |
-| 프로필 장소 / 기록    | `/profile?view=saved`, `/profile?view=recorded`       | `GET /me/place-records?view=saved\|recorded`                                                                         |
-| 검색 결과 지도·홈 위치 | `/explore?q=오후&display=map`, `/?view=map&at=37.5469,127.0538` | `GET /places?query=…` → `POST /map/places/query` (`search`), 지인 장소는 `following`                                  |
-| 지인의 발견           | `/feed`                                               | `GET /feed`, 장소별 `following-records`, `saved-by-following`                                                        |
-| 내 프로필             | `/profile`                                            | `GET/PATCH /me/profile`                                                                                              |
-| 다른 회원 프로필      | `/profiles/suggested-hana`                            | `GET /profiles/{id}`, `GET /profiles/{id}/saved-places`, `GET /profiles/{id}/places/{placeId}/representative-record` |
-| 로그인 결과           | `/login`, `/auth/result`                              | `POST /auth/kakao/start`, `GET /auth/session`, `DELETE /auth/session`                                                |
-| 가입                  | `/signup`                                             | `GET/POST /signup`, 이메일 코드 발급·검증                                                                            |
+| 화면 | 경로 | 데이터 계층 함수 (`src/lib/data`) |
+| --- | --- | --- |
+| 홈 피드·지도 | `/`, `/?view=map&at=37.5469,127.0538` | `feed.home`, `feed.reviews`, `places.followingInArea`, `places.highlights` |
+| 탐색·이름 검색 | `/explore`, `/explore?q=오후` | `places.search`, `places.recommended` |
+| 검색 결과 지도 | `/explore?q=오후&display=map` | `places.searchArea` |
+| 장소 상세 | `/places/p1` | `places.get`, `places.savers`, `records.update`, `records.friendsReviews`, `posts.atPlace` |
+| 리뷰 작성 | `/places/p1/review` | `places.get`, `records.update` |
+| 내 프로필 | `/profile`, `/profile?view=saved` | `profiles.me`, `profiles.updateMe`, `records.mine` |
+| 다른 회원 프로필 | `/profiles/suggested-hana` | `profiles.get`, `profiles.savedPlaces`, `profiles.review`, `relationships.*`, `safety.report` |
+| 알림 | 알림 패널 | `notifications.list`, `notifications.open`, `relationships.decideRequest` |
+| 로그인 | `/login`, `/auth/result` | `accounts.startSocialLogin`, `accounts.session`, `accounts.logout` |
+| 가입 | `/signup` | `accounts.signupContext`, `accounts.sendSignupCode`, `accounts.verifySignupCode`, `accounts.completeSignup` |
 
-표의 API 경로에는 공통으로 `/api/v1` 접두사가 붙는다. 추천 장소는 화면 예시용 로컬 큐레이션이며, API 계약에 없는 추천 조회 엔드포인트를 만들지 않았다.
+추천 장소는 화면 예시용 로컬 큐레이션이다.
 
 ### 첫 구현 범위 체험
 
@@ -139,7 +139,7 @@ API는 아직 정하지 않았다. `plasurf-specs`의 OpenAPI는 임시 초안�
 - `src/lib/data/username.ts`: 사용자명 규칙(소문자 변환, 문자·마침표 규칙, 운영용 이름 6개, 반환 후 30일 재사용 제한).
 - 화면은 실패 종류를 `isDataError(error, "forbidden" | "notFound" …)`로 구분한다. HTTP 상태 코드는 보지 않는다.
 - `src/lib/data/text.ts`: 공통 입력 기준의 글자 수. 항목별 공백 처리 후 NFC 정규화한 값의 코드 포인트 수로 세며, 화면 표시·검증과 저장소 검증이 같이 쓴다. 옮긴 영역부터 `length`·`maxLength` 대신 이 함수를 쓴다.
-- 옮긴 영역: **프로필**(`profiles.ts`: 내 프로필·수정(사용자명 변경 포함), 다른 프로필, 사용자명 검색, 팔로워·팔로잉, 공개 저장 장소, 프로필의 대표 리뷰), **피드**(`feed.ts`: 게시글·리뷰를 정책 순서로 섞은 홈 피드, 지인 리뷰), **게시글**(`posts.ts`: 장소별 게시글, 작성), **내 장소 기록**(`records.ts`: 내 저장·기록 목록, 저장·메모·방문·공개 범위·대표 리뷰 변경, 지인 리뷰), **관계**(`relationships.ts`: 팔로우·요청·친한 친구·차단, 팔로우 추천), **신고**(`safety.ts`), **장소**(`places.ts`: 이름·지역 검색, 지인 장소 지도, 상세, 저장한 지인, 카테고리, 소개, NEW·OPEN·HOT, 추천 장소), **알림**(`notifications.ts`: 목록과 읽지 않은 수, 개별 열기로 읽음 처리. 목록을 여는 것만으로는 읽음이 되지 않는다). 장소 함수는 비회원도 부를 수 있고, 회원 기록(저장 수·저장 여부·지인 저장)은 비회원에게 비워서 준다. 나머지 영역(계정·미디어 업로드)은 아직 아래 HTTP 경로를 쓴다. 모두 옮기면 MSW와 OpenAPI 타입을 걷어낸다.
+- 옮긴 영역: **프로필**(`profiles.ts`: 내 프로필·수정(사용자명 변경 포함), 다른 프로필, 사용자명 검색, 팔로워·팔로잉, 공개 저장 장소, 프로필의 대표 리뷰), **피드**(`feed.ts`: 게시글·리뷰를 정책 순서로 섞은 홈 피드, 지인 리뷰), **게시글**(`posts.ts`: 장소별 게시글, 작성), **내 장소 기록**(`records.ts`: 내 저장·기록 목록, 저장·메모·방문·공개 범위·대표 리뷰 변경, 지인 리뷰), **관계**(`relationships.ts`: 팔로우·요청·친한 친구·차단, 팔로우 추천), **신고**(`safety.ts`), **장소**(`places.ts`: 이름·지역 검색, 지인 장소 지도, 상세, 저장한 지인, 카테고리, 소개, NEW·OPEN·HOT, 추천 장소), **알림**(`notifications.ts`: 목록과 읽지 않은 수, 개별 열기로 읽음 처리. 목록을 여는 것만으로는 읽음이 되지 않는다). 장소 함수는 비회원도 부를 수 있고, 회원 기록(저장 수·저장 여부·지인 저장)은 비회원에게 비워서 준다. **계정**(`accounts.ts`: 세션·로그아웃·소셜 로그인 시작, 가입 이메일 코드 발송·확인, 가입 완료. 코드는 10분·10회, 같은 주소로 10분에 5번까지 발송하고, 이메일은 대소문자를 구분하지 않는다. 가입 사용자명도 프로필 수정과 같은 규칙을 쓴다). 데모 전환·초기화(`lib/demo.ts`)도 저장소를 직접 부른다. 남은 영역(미디어 업로드)만 아래 HTTP 경로를 쓴다. 모두 옮기면 MSW와 OpenAPI 타입을 걷어낸다.
 - 비회원은 `/explore`와 `/places/{id}`를 로그인 없이 연다(`isPublicPath`, `GuestShell`). 저장·리뷰 같은 회원 동작은 `LoginPrompt`로 안내하고, 로그인 후 보던 페이지로 돌아온다(`return-path.ts`).
 - 장소 영업 상태는 영업 중·휴업·폐업이다. 폐업은 일반 검색·추천에서 빠지고 저장 목록·직접 링크에서는 폐업 표시와 함께 보인다. 휴업은 휴업 표시와 함께 검색된다. mock에서는 `테이블 포 투`가 폐업, `뚝섬 피크닉 마당`이 휴업 예시다.
 - 테스트는 `setMockEngine`으로 데이터 클라이언트가 쓸 저장소를 지정한다. 브라우저 테스트는 mock 모드에서 `window.__plasurfStore`로 데이터를 준비하고, `window.__plasurfFailures = { "records.mine": { code, message } }`처럼 `영역.함수` 이름으로 실패를 주입한다(`mockClient`가 이름을 붙인다).
@@ -157,7 +157,7 @@ API는 아직 정하지 않았다. `plasurf-specs`의 OpenAPI는 임시 초안�
 - 다른 회원의 장소 목록은 `GET /profiles/{id}/saved-places`, 기록은 `GET /profiles/{id}/places/{placeId}/representative-record`를 사용한다. 두 프로필의 공통 카드는 장소 아이콘·이름·유형·주소와 글·별점·기록일을 기본 표시하고, 마우스를 올리면 정보를 숨겨 사진을 보여준다. 사진·지도 마커를 누르면 기록 팝업을 연다. 내 카드에는 개인 메모와 방문 상태도 표시하며, 이를 다른 회원의 정보로 섞지 않는다. 다른 회원 페이지는 공개된 저장 목록을 기준으로 하며 저장을 해제한 장소의 기록 전체를 나열하는 별도 API를 만들지 않는다. 북마크는 현재 로그인한 계정의 저장 동작이다.
 - 브라우저 `localStorage`의 `plasurf.prototype.v1` 키에 계정·세션·기록을 보관한다. 사진 업로드는 `POST /api/v1/media` 계약을 따르는 브라우저 mock이며 서버로 전송하지 않는다. 선택 사진은 긴 변 1280px 이하 JPEG로 변환해 보관한다. 리뷰 임시 글은 별도 `plasurf.review-draft.v1:*` 키에 프로필·장소별로 저장하고 리뷰 저장 성공 후 삭제한다. 로그아웃은 세션만 종료한다. 저장 공간을 지우면 데이터가 초기화된다.
 - **체험 안내 → 데모 데이터 초기화**로 처음 상태로 돌아간다.
-- 카카오 인증과 서버 콜백은 mock 안에서 모의 처리한다. 결과 화면은 계약대로 `GET /auth/session`으로 상태를 판단한다. 실제 OAuth, 인증 메일, 세션 쿠키, 서버 권한 검사를 대체하는 구현이 아니다.
+- 카카오 인증과 서버 콜백은 mock 안에서 모의 처리한다. 결과 화면은 `accounts.session`으로 상태를 판단한다. 실제 OAuth, 인증 메일, 세션 쿠키, 서버 권한 검사를 대체하는 구현이 아니다.
 - 지도는 카카오맵 JavaScript SDK를 사용한다. `.env.local`에 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`를 설정하고, 해당 JavaScript 키의 SDK 도메인에 `http://localhost:3000`과 `http://127.0.0.1:3000`을 등록한다. 키는 Git에 포함하지 않는다. 장소 데이터는 기존 API/mock의 좌표를 사용하며 실제 장소 검색·기기 위치 조회는 추가하지 않는다. 키가 없거나 SDK 로딩이 실패하면 지도에 재시도 화면을 표시한다. [카카오 공식 설정 가이드](https://apis.map.kakao.com/web/guide/)
 - mock 목록도 `cursor`·`limit`에 따라 나눠 반환하며, 기본 페이지 크기는 20개다. 사진은 작성기에서 최대 10장까지 첨부할 수 있다. 공개 예시 계정의 팔로우·해제만 제공하며 비공개 계정의 요청·승인, 신고, 탈퇴 및 관리자 기능은 구현 범위에 포함하지 않는다. 데모는 지인 3명을 팔로우하며, 기존 저장 데이터의 표시용 팔로잉 수는 실제 mock 관계 수로 맞춘다.
 - 가입 동의 본문과 사진·상호는 화면 검토용 예시다. 실제 서비스 가입이나 법적 동의는 처리하지 않는다. 실제 개인정보 대신 예시 데이터를 사용한다.

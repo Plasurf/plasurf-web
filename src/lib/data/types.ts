@@ -284,3 +284,33 @@ export type Notification = {
 };
 
 export type NotificationList = { items: Notification[]; unreadCount: number };
+
+// ---- Accounts (product policy: 계정 가입과 인증) ----
+
+export type Session =
+  | { state: "anonymous" }
+  /** Signed in with a provider but not yet a member. */
+  | { state: "signupRequired"; expiresAt: string }
+  | { state: "authenticated"; accountId: string; profileId: string; expiresAt: string };
+
+export type ConsentKey = "termsOfService" | "privacy" | "locationInformation";
+export type ConsentItem = { key: ConsentKey; version: string; title: string; url: string; required: true };
+export type ConsentAcceptance = { key: ConsentKey; version: string };
+
+export type SignupContext = {
+  expiresAt: string;
+  /** Current versions; signing up records the ones accepted. */
+  requiredConsents: ConsentItem[];
+  /** Verified in this signup, not yet held by anyone. */
+  verifiedEmail: string | null;
+};
+
+/** A sign-up code was sent: valid 10 minutes, up to 10 tries. */
+export type SignupCode = { expiresAt: string; /** Sends left in the last 10 minutes (5 at most). */ remainingSends: number };
+
+export type NewAccount = {
+  email: string;
+  username: string;
+  nickname: string | null;
+  acceptedConsents: ConsentAcceptance[];
+};

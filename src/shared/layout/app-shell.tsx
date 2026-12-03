@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Compass, Bell, Home, LogOut, Menu, RotateCcw, Route, Search, PenLine, SquarePlus, UserRound } from "lucide-react";
-import { api } from "@/lib/api/client";
+import { accounts } from "@/lib/data/accounts";
 import { mockMode } from "@/lib/api/runtime";
 import { demoControls } from "@/lib/demo";
 import { useNotifications } from "@/features/notifications/queries";
@@ -145,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   async function logout() {
     try {
       setUtility(null);
-      await api.logout();
+      await accounts.logout();
       await refresh();
       router.push("/login");
     } catch (e) {

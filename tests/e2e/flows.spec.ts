@@ -570,9 +570,9 @@ test("private profiles take follow requests, and blocking hides a profile until 
 
 test("guests browse explore and a place's public page, and login brings them back", async ({ page }) => {
   await page.goto("/login");
-  // Log out through the in-browser mock once its worker controls the page.
-  await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
-  await page.evaluate(() => fetch("/api/v1/auth/session", { method: "DELETE" }));
+  // Log out in the in-browser mock store (accounts.logout in lib/data).
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  await page.evaluate(() => window.__plasurfStore!.logout());
   await page.goto("/explore");
   await expect(page.getByRole("heading", { name: "많이 모은 장소" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "지인이 저장한 곳" })).toHaveCount(0);
