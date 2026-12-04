@@ -1,4 +1,4 @@
-:global(.ig-home):where(.root, .root *) {
+:global(.home-layout):where(.root, .root *) {
   display: grid;
   grid-template-columns: minmax(0, 630px) 285px;
   gap: 56px;
@@ -6,49 +6,49 @@
   margin: 0 auto;
   align-items: start;
 }
-:global(.ig-timeline):where(.root, .root *) {
+:global(.feed-timeline):where(.root, .root *) {
   min-width: 0;
 }
-:global(.ig-posts):where(.root, .root *) {
+:global(.feed-posts):where(.root, .root *) {
   max-width: 470px;
   margin: 0 auto;
 }
-:global(.ig-post):where(.root, .root *) {
+:global(.feed-card):where(.root, .root *) {
   border-bottom: 1px solid #dbdbdb;
   padding-bottom: 15px;
   margin-bottom: 22px;
 }
-:global(.ig-post-header):where(.root, .root *) {
+:global(.feed-card-header):where(.root, .root *) {
   display: flex;
   align-items: center;
   padding: 0 0 12px 0;
   min-height: 50px;
 }
-:global(.ig-post-author):where(.root, .root *) {
+:global(.feed-card-author):where(.root, .root *) {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0;
   text-align: left;
 }
-:global(.ig-post-author > span:last-child):where(.root, .root *) {
+:global(.feed-card-author > span:last-child):where(.root, .root *) {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-:global(.ig-post-author strong):where(.root, .root *) {
+:global(.feed-card-author strong):where(.root, .root *) {
   font-size: 0.875rem;
   font-weight: 650;
   white-space: nowrap;
 }
-:global(.ig-post-author small):where(.root, .root *) {
+:global(.feed-card-author small):where(.root, .root *) {
   font-size: 0.75rem;
   color: #262626;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:global(.ig-post-date):where(.root, .root *) {
+:global(.feed-card-date):where(.root, .root *) {
   font-size: 0.75rem;
   color: #737373;
   white-space: nowrap;
@@ -56,13 +56,13 @@
   align-self: flex-start;
   padding-top: 3px;
 }
-:global(.ig-post-header > .icon-button):where(.root, .root *) {
+:global(.feed-card-header > .icon-button):where(.root, .root *) {
   margin-left: auto;
   width: 30px;
   height: 30px;
   flex-shrink: 0;
 }
-:global(.ig-post-photo):where(.root, .root *) {
+:global(.feed-card-photo):where(.root, .root *) {
   display: block;
   position: relative;
   width: 100%;
@@ -71,18 +71,18 @@
   border: 1px solid #dbdbdb;
   background: #efefef;
 }
-:global(.ig-post-photo > img):where(.root, .root *) {
+:global(.feed-card-photo > img):where(.root, .root *) {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-:global(.ig-post-actions):where(.root, .root *) {
+:global(.feed-card-actions):where(.root, .root *) {
   display: flex;
   align-items: center;
   gap: 16px;
   padding: 13px 0 10px;
 }
-:global(.ig-post-actions > button):where(.root, .root *) {
+:global(.feed-card-actions > button):where(.root, .root *) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -90,7 +90,7 @@
   height: 28px;
   color: #000;
 }
-:global(.ig-post-actions > a):where(.root, .root *) {
+:global(.feed-card-actions > a):where(.root, .root *) {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -98,19 +98,19 @@
   height: 28px;
   color: #000;
 }
-:global(.ig-post-actions > button:hover):where(.root, .root *) {
+:global(.feed-card-actions > button:hover):where(.root, .root *) {
   color: #737373;
 }
-:global(.ig-post-actions > a:hover):where(.root, .root *) {
+:global(.feed-card-actions > a:hover):where(.root, .root *) {
   color: #737373;
 }
-:global(.ig-post-actions > .ig-wanted):where(.root, .root *) {
+:global(.feed-card-actions > .feed-wanted):where(.root, .root *) {
   color: #ed4956;
 }
-:global(.ig-post-actions > .ig-wanted:hover):where(.root, .root *) {
+:global(.feed-card-actions > .feed-wanted:hover):where(.root, .root *) {
   color: #ed4956;
 }
-:global(.ig-post-actions > .save-button):where(.root, .root *) {
+:global(.feed-card-actions > .save-button):where(.root, .root *) {
   position: static;
   margin-left: auto;
   width: 26px;
@@ -121,66 +121,66 @@
   transform: none;
   opacity: 1;
 }
-:global(.ig-post-actions > .save-button svg):where(.root, .root *) {
+:global(.feed-card-actions > .save-button svg):where(.root, .root *) {
   width: 25px;
   height: 25px;
   stroke-width: 1.8;
 }
-:global(.ig-post-actions > .save-button.is-saved):where(.root, .root *) {
+:global(.feed-card-actions > .save-button.is-saved):where(.root, .root *) {
   color: #000;
   background: none;
 }
-:global(.ig-right-rail):where(.root, .root *) {
+:global(.feed-rail):where(.root, .root *) {
   padding-top: 22px;
   min-width: 0;
 }
-:global(.ig-rail-heading):where(.root, .root *) {
+:global(.feed-rail-heading):where(.root, .root *) {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 15px;
 }
-:global(.ig-rail-heading > h2):where(.root, .root *) {
+:global(.feed-rail-heading > h2):where(.root, .root *) {
   font-size: 0.875rem;
   font-weight: 600;
   color: #737373;
   letter-spacing: 0;
 }
-:global(.ig-rail-heading > a):where(.root, .root *) {
+:global(.feed-rail-heading > a):where(.root, .root *) {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--accent);
 }
-:global(.ig-nearby):where(.root, .root *) {
+:global(.feed-nearby):where(.root, .root *) {
   display: flex;
   align-items: center;
   gap: 10px;
   margin-top: 16px;
 }
-:global(.ig-nearby > img):where(.root, .root *) {
+:global(.feed-nearby > img):where(.root, .root *) {
   width: 43px;
   height: 43px;
   border-radius: 7px;
   object-fit: cover;
 }
-:global(.ig-nearby > span):where(.root, .root *) {
+:global(.feed-nearby > span):where(.root, .root *) {
   display: flex;
   flex-direction: column;
   gap: 2px;
   flex: 1;
 }
-:global(.ig-nearby strong):where(.root, .root *) {
+:global(.feed-nearby strong):where(.root, .root *) {
   font-size: 0.875rem;
   font-weight: 600;
 }
-:global(.ig-nearby small):where(.root, .root *) {
+:global(.feed-nearby small):where(.root, .root *) {
   color: #737373;
   font-size: 0.75rem;
 }
-:global(.ig-nearby > svg):where(.root, .root *) {
+:global(.feed-nearby > svg):where(.root, .root *) {
   color: #737373;
 }
-:global(.ig-feed-end):where(.root, .root *) {
+:global(.feed-end):where(.root, .root *) {
   max-width: 470px;
   margin: 45px auto 30px;
   text-align: center;
@@ -189,155 +189,155 @@
   align-items: center;
   gap: 12px;
 }
-:global(.ig-feed-end > svg):where(.root, .root *) {
+:global(.feed-end > svg):where(.root, .root *) {
   color: #737373;
 }
-:global(.ig-feed-end > h2):where(.root, .root *) {
+:global(.feed-end > h2):where(.root, .root *) {
   font-size: 1rem;
   font-weight: 500;
 }
-:global(.ig-feed-end > p):where(.root, .root *) {
+:global(.feed-end > p):where(.root, .root *) {
   font-size: 0.875rem;
   color: #737373;
 }
-:global(.ig-feed-end > a):where(.root, .root *) {
+:global(.feed-end > a):where(.root, .root *) {
   font-size: 0.875rem;
 }
 @media (min-width: 1700px) {
-  :global(.ig-home):where(.root, .root *) {
+  :global(.home-layout):where(.root, .root *) {
     gap: 75px;
   }
 }
 @media (max-width: 1300px) {
-  :global(.ig-home):where(.root, .root *) {
+  :global(.home-layout):where(.root, .root *) {
     grid-template-columns: minmax(0, 580px) 255px;
     gap: 35px;
   }
 }
 @media (max-width: 1150px) {
-  :global(.ig-home):where(.root, .root *) {
+  :global(.home-layout):where(.root, .root *) {
     grid-template-columns: minmax(0, 630px);
     max-width: 630px;
     margin: 0 auto;
   }
 }
 @media (max-width: 1150px) {
-  :global(.ig-right-rail):where(.root, .root *) {
+  :global(.feed-rail):where(.root, .root *) {
     display: none;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-home):where(.root, .root *) {
+  :global(.home-layout):where(.root, .root *) {
     display: block;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-posts):where(.root, .root *) {
+  :global(.feed-posts):where(.root, .root *) {
     width: 100%;
     max-width: 470px;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-header):where(.root, .root *) {
+  :global(.feed-card-header):where(.root, .root *) {
     padding: 0 13px 10px;
     gap: 8px;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-date):where(.root, .root *) {
+  :global(.feed-card-date):where(.root, .root *) {
     font-size: 0.75rem;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-author):where(.root, .root *) {
+  :global(.feed-card-author):where(.root, .root *) {
     gap: 8px;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-author strong):where(.root, .root *) {
+  :global(.feed-card-author strong):where(.root, .root *) {
     font-size: 0.875rem;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-author small):where(.root, .root *) {
+  :global(.feed-card-author small):where(.root, .root *) {
     font-size: 0.75rem;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-photo):where(.root, .root *) {
+  :global(.feed-card-photo):where(.root, .root *) {
     border: 0;
     border-top: 1px solid #efefef;
     border-bottom: 1px solid #efefef;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-actions):where(.root, .root *) {
+  :global(.feed-card-actions):where(.root, .root *) {
     padding: 12px 14px 10px;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post-caption):where(.root, .root *) {
+  :global(.feed-card-caption):where(.root, .root *) {
     padding: 0 14px;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-post):where(.root, .root *) {
+  :global(.feed-card):where(.root, .root *) {
     margin-bottom: 20px;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-feed-end):where(.root, .root *) {
+  :global(.feed-end):where(.root, .root *) {
     padding: 15px 20px;
     margin: 28px auto;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-feed-end > h2):where(.root, .root *) {
+  :global(.feed-end > h2):where(.root, .root *) {
     font-size: 1rem;
   }
 }
 @media (max-width: 767px) {
-  :global(.ig-feed-end > p):where(.root, .root *) {
+  :global(.feed-end > p):where(.root, .root *) {
     font-size: 0.875rem;
   }
 }
 @media (max-width: 430px) {
-  :global(.ig-post-date):where(.root, .root *) {
+  :global(.feed-card-date):where(.root, .root *) {
     margin-left: 0;
     font-size: 0.75rem;
   }
 }
 @media (min-width: 1151px) and (max-width: 1300px) {
-  :global(.ig-home):where(.root, .root *) {
+  :global(.home-layout):where(.root, .root *) {
     max-width: 870px;
   }
 }
-:global(.ig-post):where(.root, .root *) {
+:global(.feed-card):where(.root, .root *) {
   border-color: var(--line);
 }
-:global(.ig-post-photo):where(.root, .root *) {
+:global(.feed-card-photo):where(.root, .root *) {
   border-color: #e9e9e9;
   border-radius: 12px;
 }
-:global(.ig-post-actions > .ig-wanted):where(.root, .root *) {
+:global(.feed-card-actions > .feed-wanted):where(.root, .root *) {
   color: var(--accent);
 }
-:global(.ig-post-actions > .ig-wanted:hover):where(.root, .root *) {
+:global(.feed-card-actions > .feed-wanted:hover):where(.root, .root *) {
   color: var(--accent);
 }
-:global(.ig-post-actions > .save-button.is-saved):where(.root, .root *) {
+:global(.feed-card-actions > .save-button.is-saved):where(.root, .root *) {
   color: var(--accent);
 }
 @media (max-width: 767px) {
   /* Inset from the screen edges, in line with the caption and actions. */
-  :global(.ig-post-photo):where(.root, .root *) {
+  :global(.feed-card-photo):where(.root, .root *) {
     width: auto;
     margin-inline: 14px;
     border: 1px solid #efefef;
     border-radius: 8px;
   }
 }
-:global(.ig-rail-heading > button):where(.root, .root *) {
+:global(.feed-rail-heading > button):where(.root, .root *) {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--accent);
@@ -392,7 +392,7 @@
 :global(.follow-suggestion-action:hover):where(.root, .root *) {
   color: #737373;
 }
-:global(.ig-rail-heading > button:hover):where(.root, .root *) {
+:global(.feed-rail-heading > button:hover):where(.root, .root *) {
   color: #737373;
 }
 :global(.follow-suggestion-action:disabled):where(.root, .root *) {
@@ -429,15 +429,15 @@
   gap: 10px;
   margin-bottom: 16px;
 }
-:global(.home-place-recommendation .ig-nearby):where(.root, .root *) {
+:global(.home-place-recommendation .feed-nearby):where(.root, .root *) {
   margin: 0;
   flex: 1;
   min-width: 0;
 }
-:global(.home-place-recommendation .ig-nearby > span):where(.root, .root *) {
+:global(.home-place-recommendation .feed-nearby > span):where(.root, .root *) {
   min-width: 0;
 }
-:global(.home-place-recommendation .ig-nearby strong):where(.root, .root *) {
+:global(.home-place-recommendation .feed-nearby strong):where(.root, .root *) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -458,24 +458,24 @@
 :global(.home-place-recommendation .save-button.is-saved):where(.root, .root *) {
   color: #101010;
 }
-:global(.ig-post-header):where(.root, .root *) {
+:global(.feed-card-header):where(.root, .root *) {
   gap: 12px;
 }
-:global(.ig-post-author):where(.root, .root *) {
+:global(.feed-card-author):where(.root, .root *) {
   flex: 1;
   min-width: 0;
 }
-:global(.ig-post-author > span:last-child):where(.root, .root *) {
+:global(.feed-card-author > span:last-child):where(.root, .root *) {
   flex: 1;
   gap: 2px;
 }
-:global(.ig-post-author strong):where(.root, .root *) {
+:global(.feed-card-author strong):where(.root, .root *) {
   display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:global(.ig-post-author .ig-post-date):where(.root, .root *) {
+:global(.feed-card-author .feed-card-date):where(.root, .root *) {
   display: block;
   align-self: auto;
   padding: 0;
@@ -530,7 +530,7 @@
   border-radius: 12px;
   font-size: 0.75rem;
 }
-:global(.ig-post-place):where(.root, .root *) {
+:global(.feed-card-place):where(.root, .root *) {
   display: flex;
   align-items: center;
   align-self: center;
@@ -542,35 +542,35 @@
   font-weight: 550;
   color: #262626;
 }
-:global(.ig-post-place > span):where(.root, .root *) {
+:global(.feed-card-place > span):where(.root, .root *) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:global(.ig-post-place:hover):where(.root, .root *) {
+:global(.feed-card-place:hover):where(.root, .root *) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-:global(.ig-post-review):where(.root, .root *) {
+:global(.feed-card-review):where(.root, .root *) {
   display: flex;
   align-items: flex-start;
   gap: 15px;
   padding-bottom: 2px;
 }
-:global(.ig-post-review .ig-caption-copy):where(.root, .root *) {
+:global(.feed-card-review .feed-card-text):where(.root, .root *) {
   flex: 1;
   min-width: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-:global(.ig-post-review .ig-caption-copy > .ig-more-text):where(.root, .root *) {
+:global(.feed-card-review .feed-card-text > .feed-card-more):where(.root, .root *) {
   font-weight: 400;
   color: #737373;
   margin: 0;
   padding: 0 0 0 5px;
 }
-:global(.ig-post-rating):where(.root, .root *) {
+:global(.feed-card-rating):where(.root, .root *) {
   display: flex;
   align-items: center;
   gap: 4px;
@@ -581,7 +581,7 @@
   font-size: 0.75rem;
 }
 @media (min-width: 1151px) {
-  :global(.ig-right-rail):where(.root, .root *) {
+  :global(.feed-rail):where(.root, .root *) {
     position: sticky;
     top: 28px;
     align-self: start;

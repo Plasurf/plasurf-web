@@ -42,14 +42,14 @@ export function ProfileScreen() {
     setEditing(true);
   }
   return (
-    <div className={`ig-profile ${layoutStyles.root}`}>
-      <header className="ig-profile-header">
+    <div className={`profile-page ${layoutStyles.root}`}>
+      <header className="profile-header">
         <ProfilePhoto
-          className="ig-profile-avatar"
+          className="profile-avatar"
           name={profile.nickname ?? profile.username}
           photo={profile.photo}
         />
-        <div className="ig-profile-details">
+        <div className="profile-details">
           <div className={layoutStyles.identity}>
             <div className={layoutStyles.identityTop}>
               <ProfileName nickname={profile.nickname} username={profile.username} />
@@ -75,7 +75,7 @@ export function ProfileScreen() {
           </div>
           <ProfileBio key={bio} text={bio} />
           {profile.restricted && <RestrictionNote target="profile" />}
-          <div className="ig-profile-statline">
+          <div className="profile-statline">
             <button onClick={() => showCollection("recorded")}>
               내 기록 <b>{recordedCount}</b>
             </button>
@@ -88,7 +88,7 @@ export function ProfileScreen() {
           </div>
         </div>
       </header>
-      <div className="ig-profile-highlights" role="group" aria-label="내 장소 모아보기">
+      <div className="profile-filters" role="group" aria-label="내 장소 모아보기">
         {profileFilters.map((h) => {
           const first = filterProfileEntries(collection.entries, h.key, query)[0];
           return (

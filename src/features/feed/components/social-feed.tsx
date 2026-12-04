@@ -25,18 +25,18 @@ export function SocialFeed() {
   }
 
   return (
-    <div className={`ig-home ${layoutStyles.root}`}>
+    <div className={`home-layout ${layoutStyles.root}`}>
       <section
-        className="ig-timeline"
+        className="feed-timeline"
         aria-label="게시글과 장소 리뷰"
       >
         {!busy && hasEntries ? (
           <>
-            {error && <p className="ig-posts field-error" role="alert">피드 일부를 불러오지 못했어요. {error}</p>}
+            {error && <p className="feed-posts field-error" role="alert">피드 일부를 불러오지 못했어요. {error}</p>}
             <FeedCards items={items} onAuthor={openAuthor} />
           </>
         ) : (
-          <div className="ig-posts">
+          <div className="feed-posts">
             {busy ? (
               <Loading />
             ) : error ? (
@@ -55,7 +55,7 @@ export function SocialFeed() {
           </div>
         )}
         {!busy && !error && hasEntries && (
-          <div className="ig-feed-end">
+          <div className="feed-end">
             <CheckCircle2 size={42} strokeWidth={1.2} />
             <h2>오늘의 취향을 모두 둘러봤어요</h2>
             <p>다른 장소가 궁금하다면 탐색에서 만나 보세요.</p>

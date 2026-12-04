@@ -109,8 +109,8 @@ export function HomeSidebar({
 
   return (
     <>
-      <aside className="ig-right-rail" aria-label="팔로우와 장소 추천">
-        <div className="ig-rail-heading">
+      <aside className="feed-rail" aria-label="팔로우와 장소 추천">
+        <div className="feed-rail-heading">
           <h2>팔로우 추천</h2>
           {available.length > 3 && (
             <button onClick={() => setAllOpen(true)}>모두 보기</button>
@@ -128,14 +128,14 @@ export function HomeSidebar({
         ) : (
           <p className="follow-suggestion-status">새로운 추천이 없어요.</p>
         )}
-        <div className="ig-rail-heading home-places-heading">
+        <div className="feed-rail-heading home-places-heading">
           <h2>장소 추천</h2>
           <Link href="/explore">더 보기</Link>
         </div>
         {recommendedPlaces.length ? (
           recommendedPlaces.map((place) => (
             <div className="home-place-recommendation" key={place.id}>
-              <Link href={`/places/${place.id}`} className="ig-nearby">
+              <Link href={`/places/${place.id}`} className="feed-nearby">
                 <PlaceImage src={place.photo?.url} />
                 <span>
                   <strong>{place.name}</strong>

@@ -186,13 +186,13 @@
     font-size: 11px;
   }
 }
-:global(.ig-brand):where(.root, .root *) {
+:global(.shell-brand):where(.root, .root *) {
   display: flex;
   align-items: center;
   height: 87px;
   padding: 7px 12px 19px;
 }
-:global(.ig-compact-logo):where(.root, .root *) {
+:global(.shell-compact-logo):where(.root, .root *) {
   display: none;
 }
 :global(.sidebar):where(.root, .root *) {
@@ -233,7 +233,7 @@
 :global(.sidebar-bottom):where(.root, .root *) {
   padding-top: 24px;
 }
-:global(.ig-sidebar-preview):where(.root, .root *) {
+:global(.shell-guide-link):where(.root, .root *) {
   display: block;
   font-size: 0.75rem;
   color: #737373;
@@ -273,14 +273,14 @@
   }
 }
 @media (max-width: 1150px) {
-  :global(.ig-brand):where(.root, .root *) {
+  :global(.shell-brand):where(.root, .root *) {
     padding: 3px 9px 20px;
     justify-content: center;
     height: 84px;
   }
 }
 @media (max-width: 1150px) {
-  :global(.ig-compact-logo):where(.root, .root *) {
+  :global(.shell-compact-logo):where(.root, .root *) {
     display: block;
   }
 }
@@ -303,7 +303,7 @@
   }
 }
 @media (max-width: 1150px) {
-  :global(.ig-sidebar-preview):where(.root, .root *) {
+  :global(.shell-guide-link):where(.root, .root *) {
     display: none;
   }
 }
@@ -462,13 +462,13 @@
 :global(.mobile-nav):where(.root, .root *) {
   border-color: var(--line);
 }
-:global(.ig-brand .plasurf-logo):where(.root, .root *) {
+:global(.shell-brand .plasurf-logo):where(.root, .root *) {
   display: block;
   width: 150px;
   height: 45px;
   object-fit: contain;
 }
-:global(.ig-brand .ig-compact-logo):where(.root, .root *) {
+:global(.shell-brand .shell-compact-logo):where(.root, .root *) {
   display: none;
   flex-shrink: 0;
 }
@@ -495,16 +495,16 @@
 :global(.nav-item.active .avatar):where(.root, .root *) {
   outline-color: var(--accent);
 }
-:global(body:has(.ig-app) .toast):where(.root, .root *) {
+:global(body:has(.shell-app) .toast):where(.root, .root *) {
   left: calc(50% + var(--sidebar) / 2);
 }
 @media (max-width: 1150px) {
-  :global(.ig-brand .plasurf-logo):where(.root, .root *) {
+  :global(.shell-brand .plasurf-logo):where(.root, .root *) {
     display: none;
   }
 }
 @media (max-width: 1150px) {
-  :global(.ig-brand .ig-compact-logo):where(.root, .root *) {
+  :global(.shell-brand .shell-compact-logo):where(.root, .root *) {
     display: block;
     width: 30px;
     height: 30px;
@@ -596,29 +596,29 @@
     gap: 12px;
   }
 }
-:global(.main-content.ig-home-page):where(.root, .root *) {
+:global(.main-content.home-main):where(.root, .root *) {
   max-width: 1100px;
   padding: 28px 40px 0;
 }
 @media (min-width: 1700px) {
-  :global(.main-content.ig-home-page):where(.root, .root *) {
+  :global(.main-content.home-main):where(.root, .root *) {
     max-width: 1135px;
     padding-top: 35px;
   }
 }
 @media (max-width: 1300px) {
-  :global(.main-content.ig-home-page):where(.root, .root *) {
+  :global(.main-content.home-main):where(.root, .root *) {
     padding-left: 30px;
     padding-right: 30px;
   }
 }
 @media (max-width: 1150px) {
-  :global(.main-content.ig-home-page):where(.root, .root *) {
+  :global(.main-content.home-main):where(.root, .root *) {
     padding: 24px 35px 0;
   }
 }
 @media (max-width: 767px) {
-  :global(.main-content.ig-home-page):where(.root, .root *) {
+  :global(.main-content.home-main):where(.root, .root *) {
     padding: 0;
     max-width: 630px;
   }

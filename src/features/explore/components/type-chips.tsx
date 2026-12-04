@@ -21,7 +21,7 @@ export function TypeChips({
     .filter((t) => t.count > 0);
   if (present.length < 2 && !type) return null;
   return (
-    <div className="ig-explore-categories explore-type-chips" aria-label="장소 유형으로 좁히기">
+    <div className="explore-categories explore-type-chips" aria-label="장소 유형으로 좁히기">
       {[{ code: "all", name: "전체", count: places.length }, ...present].map((t) => {
         const active = (type ?? "all") === t.code;
         return (

@@ -31,14 +31,14 @@ export function GuestLoginLink({ className, children, label = "로그인" }: {
 export function GuestShell({ path, children }: { path: string; children: React.ReactNode }) {
   const exploring = path === "/explore";
   return (
-    <div id="app-shell" className={`app-shell ig-app guest-shell ${styles.root}`}>
+    <div id="app-shell" className={`app-shell shell-app guest-shell ${styles.root}`}>
       <a href="#main-content" className="skip-link">
         본문으로 건너뛰기
       </a>
       <aside className="sidebar">
-        <Link href="/explore" className="ig-brand" aria-label="Plasurf 장소 탐색">
+        <Link href="/explore" className="shell-brand" aria-label="Plasurf 장소 탐색">
           <img className="plasurf-logo" src="/brand/logo.svg" alt="Plasurf" width={150} height={45} />
-          <img className="ig-compact-logo" src="/brand/symbol.svg" alt="" width={30} height={30} />
+          <img className="shell-compact-logo" src="/brand/symbol.svg" alt="" width={30} height={30} />
         </Link>
         <nav className="desktop-nav" aria-label="주요 메뉴">
           <Link

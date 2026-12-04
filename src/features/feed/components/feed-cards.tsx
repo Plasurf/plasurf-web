@@ -24,7 +24,7 @@ export function FeedCards({
   onAuthor: (author: ProfileRef) => void;
 }) {
   return (
-    <div className={`ig-posts ${layoutStyles.root}`}>
+    <div className={`feed-posts ${layoutStyles.root}`}>
       {items.map((item, index) => item.kind === "review" ? (
         <PlaceReviewCard
           entry={item.entry}
@@ -47,14 +47,14 @@ function FeedAuthor({ author, date, review = false, index, onAuthor }: {
   onAuthor: () => void;
 }) {
   return (
-    <button type="button" className="ig-post-author" onClick={onAuthor}>
-      <span className="ig-author-ring">
+    <button type="button" className="feed-card-author" onClick={onAuthor}>
+      <span className="feed-author-ring">
         <Avatar name={author.nickname ?? author.username} photo={author.photo} index={index} />
       </span>
       <span>
         <strong>{author.username}</strong>
         <span className={layoutStyles.entryMeta}>
-          <time className="ig-post-date" dateTime={date}>{formatMonthDay(date)}</time>
+          <time className="feed-card-date" dateTime={date}>{formatMonthDay(date)}</time>
           {review && (
             <span className={layoutStyles.reviewMark} title="장소 리뷰" aria-hidden="true">
               <Star size={12} strokeWidth={1.5} />
@@ -68,7 +68,7 @@ function FeedAuthor({ author, date, review = false, index, onAuthor }: {
 
 function FeedPlaceLink({ place }: { place: Post["place"] }) {
   return (
-    <Link className="ig-post-place" href={`/places/${encodeURIComponent(place.id)}`} aria-label={`${place.name} 장소 정보 보기`} title={place.name}>
+    <Link className="feed-card-place" href={`/places/${encodeURIComponent(place.id)}`} aria-label={`${place.name} 장소 정보 보기`} title={place.name}>
       <MapPin size={15} />
       <span>{place.name}</span>
     </Link>
@@ -79,9 +79,9 @@ function FeedText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
   const collapsed = !expanded && text.length >= 95;
   return (
-    <p className="ig-caption-copy">
+    <p className="feed-card-text">
       {collapsed ? `${text.slice(0, 95)}…` : text}
-      {collapsed && <button type="button" className="ig-more-text" onClick={() => setExpanded(true)}>더 보기</button>}
+      {collapsed && <button type="button" className="feed-card-more" onClick={() => setExpanded(true)}>더 보기</button>}
     </p>
   );
 }
@@ -95,8 +95,8 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
   const count = post.photos.length;
   const others = !!viewer && viewer.id !== post.author.id;
   return (
-    <article className="ig-post" aria-label="게시글">
-      <header className="ig-post-header">
+    <article className="feed-card" aria-label="게시글">
+      <header className="feed-card-header">
         <FeedAuthor author={post.author} date={post.createdAt} index={index} onAuthor={onAuthor} />
         <FeedPlaceLink place={post.place} />
         {others && (
@@ -107,12 +107,12 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
       </header>
       {menu && (
         <Modal title="게시글 메뉴" onClose={() => setMenu(false)}>
-          <div className="ig-action-list">
+          <div className="action-list">
             <Link href={`/places/${post.place.id}`} onClick={() => setMenu(false)}>
               장소 정보 보기
             </Link>
             <button
-              className="ig-action-danger"
+              className="action-danger"
               onClick={() => {
                 setMenu(false);
                 setReporting(true);
@@ -132,7 +132,7 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
         />
       )}
       {photo && (
-        <div className="ig-post-photo">
+        <div className="feed-card-photo">
           <PlaceImage src={photo.url} alt={`게시글 사진 ${active + 1}`} />
           {count > 1 && <>
             <button type="button" className={`${layoutStyles.photoArrow} ${layoutStyles.previousPhoto}`} aria-label="이전 사진" onClick={() => setActive((active + count - 1) % count)}><ChevronLeft size={19} /></button>
@@ -142,8 +142,8 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
         </div>
       )}
       {post.text && (
-        <div className={`ig-post-caption ${layoutStyles.postText}`}>
-          <div className="ig-post-review"><FeedText text={post.text} /></div>
+        <div className={`feed-card-caption ${layoutStyles.postText}`}>
+          <div className="feed-card-review"><FeedText text={post.text} /></div>
         </div>
       )}
     </article>
@@ -199,8 +199,8 @@ function PlaceReviewCard({
     }
   }
   return (
-    <article className="ig-post" aria-label="장소 리뷰">
-      <header className="ig-post-header">
+    <article className="feed-card" aria-label="장소 리뷰">
+      <header className="feed-card-header">
         <FeedAuthor author={record.author} date={record.updatedAt} review index={index} onAuthor={onAuthor} />
         <FeedPlaceLink place={place} />
         <button
@@ -212,17 +212,17 @@ function PlaceReviewCard({
         </button>
       </header>
       {photo && (
-        <Link href={`/places/${place.id}`} className="ig-post-photo">
+        <Link href={`/places/${place.id}`} className="feed-card-photo">
           <PlaceImage src={photo.url} alt={`${place.name} 기록 사진`} />
         </Link>
       )}
-      <div className="ig-post-actions">
+      <div className="feed-card-actions">
         <button
           aria-label={
             wanted ? "가고 싶은 장소 표시 해제" : "가고 싶은 장소로 표시"
           }
           aria-pressed={wanted}
-          className={wanted ? "ig-wanted" : ""}
+          className={wanted ? "feed-wanted" : ""}
           title={wanted ? "가고 싶은 장소 표시 해제" : "가고 싶어요"}
           onClick={wantToGo}
           disabled={busy || current.pending || !!current.error}
@@ -236,15 +236,15 @@ function PlaceReviewCard({
         <button aria-label="장소 공유" onClick={() => setShare(true)}>
           <Send size={25} strokeWidth={1.8} />
         </button>
-        <SaveButton id={place.id} className="ig-save" />
+        <SaveButton id={place.id} className="feed-card-save" />
       </div>
       {(review || record.rating !== null) && (
-        <div className="ig-post-caption">
-          <div className="ig-post-review">
+        <div className="feed-card-caption">
+          <div className="feed-card-review">
             {review && <FeedText text={review} />}
             {record.rating !== null && (
               <span
-                className="ig-post-rating"
+                className="feed-card-rating"
                 aria-label={`별점 ${record.rating.toFixed(1)}점`}
               >
                 <Star size={13} fill="currentColor" />
@@ -256,14 +256,14 @@ function PlaceReviewCard({
       )}
       {menu && (
         <Modal title="게시물 메뉴" onClose={() => setMenu(false)}>
-          <div className="ig-action-list">
+          <div className="action-list">
             <Link href={`/places/${place.id}`} onClick={() => setMenu(false)}>
               장소 정보 보기
             </Link>
             <button onClick={copy}>장소 링크 복사</button>
             {viewer && viewer.id !== record.author.id && (
               <button
-                className="ig-action-danger"
+                className="action-danger"
                 onClick={() => {
                   setMenu(false);
                   setReporting(true);
@@ -285,7 +285,7 @@ function PlaceReviewCard({
       )}
       {share && (
         <Modal title="장소 공유하기" onClose={() => setShare(false)}>
-          <div className="ig-share-place">
+          <div className="feed-share-place">
             <PlaceImage src={place.photo?.url} />
             <h3>{place.name}</h3>
             <p>{place.address}</p>

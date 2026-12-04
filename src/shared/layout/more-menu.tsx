@@ -12,7 +12,7 @@ export function MoreMenu({ onClose, onOpenGuide, onStartSignup, onLogout }: {
 }) {
   return (
     <Modal title="더 보기" onClose={onClose}>
-      <div className="ig-action-list">
+      <div className="action-list">
         <Link href="/profile" onClick={onClose}>
           <UserRound size={19} />
           프로필 설정
@@ -29,7 +29,7 @@ export function MoreMenu({ onClose, onOpenGuide, onStartSignup, onLogout }: {
           로그아웃
         </button>
       </div>
-      <p className="ig-version-note">장소를 모으다, 취향을 찾다 · Plasurf</p>
+      <p className="menu-version-note">장소를 모으다, 취향을 찾다 · Plasurf</p>
     </Modal>
   );
 }

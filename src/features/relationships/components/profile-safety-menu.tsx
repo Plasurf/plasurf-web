@@ -26,7 +26,7 @@ export function ProfileSafetyMenu({ profile, blocked }: { profile: ProfileRef; b
       </button>
       {step === "menu" && (
         <Modal title={`${name} 메뉴`} onClose={() => setStep(undefined)}>
-          <div className="ig-action-list">
+          <div className="action-list">
             <button className={styles.danger} onClick={() => setStep("report")}>신고하기</button>
             <button className={styles.danger} onClick={() => setStep("block")}>{blocked ? "차단 해제" : "차단하기"}</button>
             <button onClick={() => setStep(undefined)}>취소</button>

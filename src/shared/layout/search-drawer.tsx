@@ -58,7 +58,7 @@ export function SearchDrawer({
   return (
     <Modal title="검색" side onClose={onClose}>
       <form
-        className="ig-explore-search"
+        className="explore-search"
         onSubmit={(event) => {
           event.preventDefault();
           if (searchingPeople) setSubmitted(term);
@@ -137,7 +137,7 @@ export function SearchDrawer({
           ) : null}
         </>
       ) : (
-        <div className="ig-search-suggestions">
+        <div className="search-suggestions">
           <h3>이런 장소는 어때요?</h3>
           {["오후", "성수", "서울", "페이지"].map((suggestion) => (
             <button

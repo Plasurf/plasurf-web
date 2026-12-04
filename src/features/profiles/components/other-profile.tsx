@@ -78,20 +78,20 @@ export function OtherProfileScreen({ id }: { id: string }) {
   const shown = places.filter((place) => place.name.includes(query.trim()));
 
   return (
-    <div className={`ig-profile other-profile ${layoutStyles.root}`}>
-      <header className="ig-profile-header">
+    <div className={`profile-page other-profile ${layoutStyles.root}`}>
+      <header className="profile-header">
         <ProfilePhoto
-          className="ig-profile-avatar"
+          className="profile-avatar"
           name={person.nickname ?? person.username}
           photo={person.photo}
         />
-        <div className="ig-profile-details">
+        <div className="profile-details">
           <div className={layoutStyles.identity}>
             <ProfileName nickname={person.nickname} username={person.username} />
           </div>
           {person.bio && <ProfileBio key={person.bio} text={person.bio} />}
           {/* Counts show only where the lists may be seen (policy: 저장 수와 관계 수). */}
-          {!blocked && !locked && person.followerCount !== null && person.followingCount !== null && <div className="ig-profile-statline">
+          {!blocked && !locked && person.followerCount !== null && person.followingCount !== null && <div className="profile-statline">
             <span>
               저장한 장소 <b>{places.length}</b>
             </span>
@@ -123,7 +123,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
               : "팔로우 요청이 승인되면 저장한 장소를 볼 수 있어요."}
         />
       ) : <>
-      <div className="ig-profile-grid-tabs">
+      <div className="profile-view-tabs">
         <h2 className="other-profile-collection-heading">
           <Bookmark size={15} />
           저장한 장소
@@ -178,7 +178,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
           <MapCanvas places={shown} onSelect={setSelected} />
         </div>
       ) : (
-        <div className="place-grid ig-gallery">
+        <div className="place-grid place-gallery">
           {shown.map((place) => (
             <PublicProfilePlaceCard
               key={place.id}

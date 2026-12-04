@@ -100,7 +100,7 @@ export function ProfilePlaces({
           />
         </div>
       ) : (
-        <div className="place-grid ig-gallery">
+        <div className="place-grid place-gallery">
           {shown.map((entry) => (
             <ProfilePlaceCard
               key={entry.place.id}

@@ -19,7 +19,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
         <p className="muted">아직 새로운 알림이 없어요.</p>
       ) : (
         <>
-          <h3 className="ig-notification-title">최근 알림</h3>
+          <h3 className="notification-title">최근 알림</h3>
           {notifications.map((n, i) => (
             <NotificationItem key={n.id} notification={n} index={i} />
           ))}

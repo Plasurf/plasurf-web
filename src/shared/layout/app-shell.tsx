@@ -106,12 +106,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
     );
   return (
-    <div id="app-shell" className={`app-shell ig-app ${styles.root}`}>
+    <div id="app-shell" className={`app-shell shell-app ${styles.root}`}>
       <a href="#main-content" className="skip-link">
         본문으로 건너뛰기
       </a>
       <aside className="sidebar">
-        <Link href="/" className="ig-brand" aria-label="Plasurf 홈">
+        <Link href="/" className="shell-brand" aria-label="Plasurf 홈">
           <img
             className="plasurf-logo"
             src="/brand/logo.svg"
@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             height={45}
           />
           <img
-            className="ig-compact-logo"
+            className="shell-compact-logo"
             src="/brand/symbol.svg"
             alt=""
             width={30}
@@ -141,7 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <DesktopNav path={path} profile={profile} />
         <div className="sidebar-bottom">
           <button
-            className="nav-item ig-more-button"
+            className="nav-item shell-more-button"
             onClick={() => setUtility("more")}
             aria-label="더 보기"
           >
@@ -149,7 +149,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>더 보기</span>
           </button>
           <button
-            className="ig-sidebar-preview"
+            className="shell-guide-link"
             onClick={() => setFlowOpen(true)}
           >
             Plasurf 화면 미리보기
@@ -182,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main
           id="main-content"
-          className={`main-content ${home ? "ig-home-page" : ""} `}
+          className={`main-content ${home ? "home-main" : ""} `}
         >
           {children}
         </main>

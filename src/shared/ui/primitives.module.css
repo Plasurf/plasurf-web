@@ -210,7 +210,7 @@
     font-size: 14px;
   }
 }
-:global(.ig-author-ring .avatar):where(.root, .root *) {
+:global(.feed-author-ring .avatar):where(.root, .root *) {
   width: 33px;
   height: 33px;
   border: 2px solid #fff;
@@ -241,7 +241,7 @@
 :global(.modal-side .modal-heading h2):where(.root, .root *) {
   font-size: 1.5rem;
 }
-:global(.modal-side .ig-explore-search):where(.root, .root *) {
+:global(.modal-side .explore-search):where(.root, .root *) {
   margin-top: 0;
 }
 @media (max-width: 767px) {
@@ -259,7 +259,7 @@
   }
 }
 @media (max-width: 767px) {
-  :global(.modal-side .ig-explore-search):where(.root, .root *) {
+  :global(.modal-side .explore-search):where(.root, .root *) {
     margin-top: 5px;
   }
 }

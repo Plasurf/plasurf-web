@@ -2,7 +2,7 @@ import { test, expect, devices } from "@playwright/test";
 
 test("profile settings preserve draft edits between tabs and keep logout inside account settings", async ({ page }) => {
   await page.goto("/profile");
-  await expect(page.locator(".ig-profile > .logout-button")).toHaveCount(0);
+  await expect(page.locator(".profile-page > .logout-button")).toHaveCount(0);
   await page.getByRole("button", { name: "프로필 설정", exact: true }).click();
   let dialog = page.getByRole("dialog", { name: "설정", exact: true });
   const profileTab = dialog.getByRole("tab", { name: "프로필 편집", exact: true });
@@ -56,7 +56,7 @@ test("profile image filters match their collections and keep saved and recorded 
     const filter = filters.getByRole("button", { name, exact: true });
     await filter.click();
     await expect(filter).toHaveAttribute("aria-pressed", "true");
-    const cover = await page.locator(".ig-profile .place-card img").first().getAttribute("src");
+    const cover = await page.locator(".profile-page .place-card img").first().getAttribute("src");
     await expect(filter.locator("img")).toHaveAttribute("src", cover!);
     if (name === "저장한 곳") {
       await expect(savedOnly).toBeVisible();
@@ -228,7 +228,7 @@ test("follow updates recommendation, profile summary and following feed together
   page,
 }) => {
   await page.goto("/feed");
-  await expect(page.locator(".ig-home-tabs")).toHaveCount(0);
+  await expect(page.locator(".home-tabs")).toHaveCount(0);
   await page
     .getByRole("button", { name: "하나 프로필 보기", exact: true })
     .click();
@@ -265,7 +265,7 @@ test("follow updates recommendation, profile summary and following feed together
   ).toBeVisible();
   await summary.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(
-    page.locator(".ig-post-author").filter({ hasText: "hana.coffee" }),
+    page.locator(".feed-card-author").filter({ hasText: "hana.coffee" }),
   ).toHaveCount(0);
 });
 
@@ -279,11 +279,11 @@ test("home opens on the following feed and switches to the map", async ({ page }
   await expect(feed).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("article", { name: "장소 리뷰", exact: true })).toHaveCount(8);
   await expect(page.getByRole("article", { name: "게시글", exact: true })).toHaveCount(3);
-  await expect(page.locator(".ig-post").first()).toHaveAttribute("aria-label", "게시글");
-  const textOnly = page.locator(".ig-post").filter({ hasText: "평일 오전이라 한산했어요." });
+  await expect(page.locator(".feed-card").first()).toHaveAttribute("aria-label", "게시글");
+  const textOnly = page.locator(".feed-card").filter({ hasText: "평일 오전이라 한산했어요." });
   await expect(textOnly).toHaveCount(1);
-  await expect(textOnly.locator(".ig-post-photo")).toHaveCount(0);
-  await expect(page.locator(".ig-post-photo")).toHaveCount(6);
+  await expect(textOnly.locator(".feed-card-photo")).toHaveCount(0);
+  await expect(page.locator(".feed-card-photo")).toHaveCount(6);
   await expect(page.getByRole("heading", { name: "팔로우 추천", exact: true })).toBeVisible();
   const feedNavigation = (await navigation.boundingBox())!;
   await map.click();
@@ -294,7 +294,7 @@ test("home opens on the following feed and switches to the map", async ({ page }
   expect(mapNavigation.x).toBeCloseTo(feedNavigation.x, 0);
   expect(mapNavigation.width).toBeCloseTo(feedNavigation.width, 0);
   expect((await feed.boundingBox())?.x).toBeCloseTo(mapNavigation.x, 0);
-  await expect(page.locator(".ig-post")).toHaveCount(0);
+  await expect(page.locator(".feed-card")).toHaveCount(0);
   await feed.click();
   await expect(page).toHaveURL(/\/$/);
   await expect(feed).toHaveAttribute("aria-current", "page");
@@ -307,7 +307,7 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   await expect(screen.getByRole("heading", { name: "오후의 여백" })).toBeVisible();
   await expect(screen.getByRole("article")).toHaveCount(2);
   await expect(screen.getByRole("article", { name: "게시글", exact: true })).toHaveCount(0);
-  await expect(screen.locator(".ig-post-photo")).toHaveCount(1);
+  await expect(screen.locator(".feed-card-photo")).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: "장소 피드" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "모바일 주요 메뉴" })).toHaveCount(0);
 
@@ -415,7 +415,7 @@ test("profile photo preview, cancel and persisted save keep the centered design"
     .click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByRole("heading", { name: "테스트 서퍼", exact: true })).toBeVisible();
-  const image = page.locator(".ig-profile-header .avatar img");
+  const image = page.locator(".profile-header .avatar img");
   await expect(image).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   const src = await image.getAttribute("src");
   await page.reload();
@@ -480,7 +480,7 @@ test("both profile card grids share default metadata and desktop hover behavior"
 }) => {
   for (const path of ["/profile", "/profiles/friend-1"]) {
     await page.goto(path);
-    const card = page.locator(".ig-profile .place-card").first();
+    const card = page.locator(".profile-page .place-card").first();
     const metadata = card.locator(".place-card-body");
     await page.mouse.move(0, 0);
     await expect(metadata).toHaveCSS("opacity", "1");
@@ -502,7 +502,7 @@ test("mobile keeps profile information visible and shell tools open correctly", 
   try {
     await page.goto("/profile");
     await expect(
-      page.locator(".ig-profile .place-card-body").first(),
+      page.locator(".profile-page .place-card-body").first(),
     ).toHaveCSS("opacity", "1");
     await page.getByRole("button", { name: "검색", exact: true }).click();
     const search = page.getByRole("dialog", { name: "검색", exact: true });

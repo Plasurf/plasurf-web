@@ -39,12 +39,12 @@ export function ExploreScreen() {
     router.replace(`/explore${next.size ? `?${next}` : ""}`, { scroll: false });
   };
   return (
-    <div className="ig-explore">
-      <div className="ig-page-title explore-page-title">
+    <div className="explore-page">
+      <div className="page-title explore-page-title">
         <h1>장소 탐색</h1>
       </div>
       <form
-        className="ig-explore-search"
+        className="explore-search"
         role="search"
         onSubmit={(e) => {
           e.preventDefault();

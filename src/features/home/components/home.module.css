@@ -32,7 +32,7 @@
   padding-bottom: 20px;
 }
 
-:global(.main-content.ig-home-page):has(.navigation) {
+:global(.main-content.home-main):has(.navigation) {
   max-width: none;
 }
 
@@ -336,21 +336,6 @@
 .filterCount {
   opacity: 0.6;
   font-variant-numeric: tabular-nums;
-}
-
-.newDot {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.feedback > .newDot {
-  align-self: center;
-  margin-right: -6px;
-  background: var(--ink);
 }
 
 .newTag {
