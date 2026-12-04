@@ -76,46 +76,46 @@
 
 ### 프로필 — `profiles`
 
-| 함수 | 하는 일 |
-|---|---|
-| `me()` / `updateMe(patch)` | 내 프로필 읽기·수정(사용자명·닉네임·소개·사진·공개 여부) |
-| `get(profileId)` | 다른 프로필. 목록을 볼 수 없으면 팔로워·팔로잉 수는 `null` |
-| `search(query, cursor?)` | 사용자명 검색(차단·노출 제한 제외) |
-| `connections(profileId, direction, cursor?)` | 팔로워·팔로잉(페이지) |
-| `savedPlaces(profileId)` | 그 프로필이 공개한 저장 장소 |
-| `review(profileId, placeId)` | 그 프로필의 대표 리뷰 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `me()` / `updateMe(patch)` | 내 프로필 읽기·수정(사용자명·닉네임·소개·사진·공개 여부) | `GET`·`PATCH /me/profile` |
+| `get(profileId)` | 다른 프로필. 목록을 볼 수 없으면 팔로워·팔로잉 수는 `null` | `GET /profiles/{profileId}` |
+| `search(query, cursor?)` | 사용자명 검색(차단·노출 제한 제외) | `GET /profiles?q=` |
+| `connections(profileId, direction, cursor?)` | 팔로워·팔로잉(페이지). 이름·사진만(`ProfileRef`) | `GET /profiles/{profileId}/connections` |
+| `savedPlaces(profileId)` | 그 프로필이 공개한 저장 장소. 프로필 지도가 전부 그리므로 모든 페이지를 이어 읽음 | `GET /profiles/{profileId}/saved-places` |
+| `review(profileId, placeId)` | 그 프로필의 대표 리뷰. 없으면 `REVIEW_NOT_FOUND` | `GET /places/{placeId}/representative-reviews?profileId=` |
 
 한도: 닉네임 20자(`MAX_NICKNAME`), 소개 200자(`MAX_BIO`). 바꾼 사용자명은 30일 동안 다른 사람이 쓸 수 없다.
 
 ### 관계 — `relationships`
 
-| 함수 | 하는 일 |
-|---|---|
-| `get(profileId)` | 그 프로필과의 관계(팔로우 상태, 요청 ID, 친한 친구, 차단) |
-| `follow(profileId)` / `unfollow(profileId)` | 공개 프로필은 바로 팔로우, 비공개는 요청 |
-| `requests("received" \| "sent")` | 받은·보낸 팔로우 요청 |
-| `decideRequest(requestId, decision)` | 받은 사람이 승인·거절, 보낸 사람이 취소. 한 번만 |
-| `closeFriends()` / `setCloseFriend(profileId, on)` | 친한 친구 목록·지정(팔로우 중인 사람만) |
-| `blocked()` / `block(profileId)` / `unblock(profileId)` | 차단. 차단하면 양쪽 팔로우·친한 친구·요청 정리, 해제해도 복구 안 함 |
-| `suggestions()` | 팔로우 추천 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `get(profileId)` | 그 프로필과의 관계(팔로우 상태, 요청 ID, 친한 친구, 차단) | `GET /profiles/{profileId}/relationship` |
+| `follow(profileId)` / `unfollow(profileId)` | 공개 프로필은 바로 팔로우, 비공개는 요청 | `PUT`·`DELETE /me/follows/{profileId}` |
+| `requests("received" \| "sent")` | 받은·보낸 팔로우 요청(모든 페이지) | `GET /me/follow-requests` |
+| `decideRequest(requestId, decision)` | 받은 사람이 승인·거절, 보낸 사람이 취소. 한 번만 | `POST /me/follow-requests/{requestId}/decisions` |
+| `closeFriends()` / `setCloseFriend(profileId, on)` | 친한 친구 목록(모든 페이지)·지정(팔로우 중인 사람만) | `GET /me/close-friends`, `PUT`·`DELETE /me/close-friends/{profileId}` |
+| `blocked()` / `block(profileId)` / `unblock(profileId)` | 차단. 차단하면 양쪽 팔로우·친한 친구·요청 정리, 해제해도 복구 안 함 | `GET /me/blocks`, `PUT`·`DELETE /me/blocks/{profileId}` |
+| `suggestions()` | 팔로우 추천(첫 페이지) | `GET /discovery/profiles` |
 
 ### 신고 — `safety`
 
-| 함수 | 하는 일 |
-|---|---|
-| `snapshot(target)` | 신고 화면을 열 때 대상의 내용 버전 |
-| `report({ target, version, reason, note? })` | 신고 접수. 같은 버전을 다시 신고하면 기존 접수를 돌려줌(`alreadyReported`) |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `snapshot(target)` | 신고 화면을 열 때 대상의 내용 버전. API에 따로 없어서 대상(프로필·게시글·대표 리뷰)을 다시 읽어 그 `version`을 씀 | `GET /profiles/{id}`, `/posts/{id}`, `/representative-reviews/{id}` |
+| `report({ target, version, reason, note? })` | 신고 접수. 같은 버전을 다시 신고하면 기존 접수를 돌려줌(`alreadyReported`) | `POST /reports` (새 접수 201, 기존 접수 200) |
 
 대상은 프로필·게시글·대표 리뷰다. 화면을 연 뒤 내용이 바뀌었으면 `REPORT_CONTENT_CHANGED`. 설명은 1,000자(`MAX_REPORT_NOTE`).
 
 ### 알림 — `notifications`
 
-| 함수 | 하는 일 |
-|---|---|
-| `list()` | 알림 목록과 읽지 않은 수. 목록을 읽어도 읽음이 되지 않음 |
-| `open(id)` | 알림 하나를 읽음으로 처리 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `list()` | 알림 목록(모든 페이지)과 읽지 않은 수(첫 페이지 값). 목록을 읽어도 읽음이 되지 않음 | `GET /me/notifications` |
+| `open(id)` | 알림 하나를 읽음으로 처리 | `PUT /me/notifications/{id}/read` |
 
-종류: 팔로우 요청 받음, 보낸 요청 승인됨, 새 팔로워. 처리할 수 있는 요청에만 `followRequestId`가 있다.
+종류: 팔로우 요청 받음, 보낸 요청 승인됨, 새 팔로워. 처리할 수 있는 요청에만 `followRequestId`가 있다. 알림의 상대(`actor`)를 더 보여줄 수 없으면 `null`이고, 화면은 "알 수 없는 회원"으로 표시한다.
 
 ### 사진 — `media`
 
