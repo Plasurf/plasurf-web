@@ -11,6 +11,9 @@ import layoutStyles from "./feed-layout.module.css";
 
 // Pieces shared by the post and review cards in a feed.
 
+/** Longer text is cut here with 더 보기. */
+const PREVIEW_LENGTH = 95;
+
 export function FeedAuthor({ author, date, edited = false, review = false, index, onAuthor }: {
   author: ProfileRef;
   date: string;
@@ -51,10 +54,12 @@ export function FeedPlaceLink({ place }: { place: Post["place"] }) {
 
 export function FeedText({ text }: { text: string }) {
   const [expanded, setExpanded] = useState(false);
-  const collapsed = !expanded && text.length >= 95;
+  // Counted in code points like every text limit, so an emoji isn't cut in half.
+  const characters = Array.from(text);
+  const collapsed = !expanded && characters.length >= PREVIEW_LENGTH;
   return (
     <p className="feed-card-text">
-      {collapsed ? `${text.slice(0, 95)}…` : text}
+      {collapsed ? `${characters.slice(0, PREVIEW_LENGTH).join("")}…` : text}
       {collapsed && <button type="button" className="feed-card-more" onClick={() => setExpanded(true)}>더 보기</button>}
     </p>
   );

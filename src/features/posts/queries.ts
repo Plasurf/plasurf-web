@@ -18,19 +18,8 @@ export function usePlacePosts(placeId: string) {
 }
 
 export function useCreatePost() {
-  const accountId = useAccountId();
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: posts.create,
-    onSuccess: async () => {
-      if (!isCurrentAccount(client, accountId)) return;
-      // A new post shows at its place and in the home feed.
-      await Promise.all([
-        client.invalidateQueries({ queryKey: keys.posts(accountId) }),
-        client.invalidateQueries({ queryKey: keys.reviewFeed(accountId) }),
-      ]);
-    },
-  });
+  const refresh = useRefreshPosts();
+  return useMutation({ mutationFn: posts.create, onSuccess: refresh });
 }
 
 /** One post, for its edit screen. */
@@ -43,7 +32,7 @@ export function usePost(postId: string) {
   });
 }
 
-/** After an edit or delete: the place's posts, the feed and the post itself. */
+/** After a post is written, edited or deleted: the place's posts, the feed and the post itself. */
 function useRefreshPosts() {
   const accountId = useAccountId();
   const client = useQueryClient();
