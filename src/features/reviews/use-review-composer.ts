@@ -1,6 +1,6 @@
 "use client";
 import { routes } from "@/shared/routes";
-import { MAX_REVIEW_TEXT, MAX_REVIEW_PHOTOS } from "@/lib/data/records";
+import { MAX_REVIEW_TEXT, MAX_REVIEW_PHOTOS, reviewVersion } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -89,6 +89,7 @@ export function useReviewComposer(id: string) {
           review: next.review.trim() || null,
           photoIds: next.photos.map((p) => p.id),
         },
+        expectedReview: reviewVersion(existing),
       });
       if (profile) {
         try {

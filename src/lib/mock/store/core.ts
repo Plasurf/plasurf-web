@@ -10,6 +10,9 @@ import { postSummary, samplePosts } from "../posts";
 import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type Storage, type StoredFollowRequest } from "./database";
 
 /** The error for text over its limit (see tooLongMessage). */
+/** The API's default page size (limit 1–100, default 20). */
+export const DEFAULT_PAGE = 20;
+
 export function tooLong(code: string, subject: string, max: number) {
   return new DataError(code, tooLongMessage(subject, max), "invalid");
 }

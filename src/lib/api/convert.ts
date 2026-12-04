@@ -1,0 +1,112 @@
+import type {
+  FeedReview, OwnReview, Place, PlaceDetail, PlaceRecord, ProfileRef, RecordPatch,
+} from "../data/types";
+import type { ApiSchemas } from "./client";
+import { toMediaRef, toMediaRefs } from "./media";
+
+// Member API answers as the domain types of lib/data/types.ts (decision
+// 0001). Names that differ: primaryCategory → primaryType, temporarilyClosed →
+// suspended, savedProfileCount → savedMemberCount, representativeReview →
+// representativeRecord, review text → review, createdAt → writtenAt.
+
+const BUSINESS_STATUS = { operating: "operating", temporarilyClosed: "suspended", closed: "closed" } as const;
+
+function publicPlace(place: ApiSchemas["PlacePublicFields"]) {
+  return {
+    id: place.id,
+    name: place.name,
+    address: place.roadAddress,
+    position: place.position,
+    primaryType: place.primaryCategory,
+    businessStatus: BUSINESS_STATUS[place.businessStatus],
+    // Public photos have no id; the URL identifies them.
+    photo: place.photo && { id: place.photo.url, url: place.photo.url },
+  };
+}
+
+export function toPlace(place: ApiSchemas["PlaceSummary"]): Place {
+  return {
+    ...publicPlace(place),
+    savedByMe: place.viewer?.savedByMe ?? false,
+    savedByFollowing: place.viewer?.savedByFollowing ?? false,
+    savedMemberCount: place.viewer?.savedProfileCount ?? null,
+  };
+}
+
+export async function toProfileRef(profile: ApiSchemas["ProfileRef"]): Promise<ProfileRef> {
+  return {
+    id: profile.id,
+    username: profile.username,
+    nickname: profile.nickname,
+    photo: profile.photo && await toMediaRef(profile.photo),
+  };
+}
+
+async function toOwnReview(review: ApiSchemas["OwnReview"]): Promise<OwnReview> {
+  return {
+    id: review.id,
+    rating: review.rating,
+    review: review.text,
+    photos: await toMediaRefs(review.photos),
+    updatedAt: review.updatedAt,
+    writtenAt: review.createdAt,
+    restricted: review.restricted,
+    version: review.version,
+  };
+}
+
+/** A member's place with no record yet: everything unset, no visibility. */
+export function emptyRecord(placeId: string): PlaceRecord {
+  return { placeId, saved: false, savedPlaceIconCode: null, memo: null, visitStatus: null, visibility: null, representativeRecord: null };
+}
+
+export async function toRecord(record: ApiSchemas["PlaceRecord"]): Promise<PlaceRecord> {
+  return {
+    placeId: record.placeId,
+    saved: record.saved,
+    savedPlaceIconCode: record.savedPlaceIconCode,
+    memo: record.memo,
+    visitStatus: record.visitStatus,
+    visibility: record.visibility,
+    representativeRecord: record.representativeReview && await toOwnReview(record.representativeReview),
+  };
+}
+
+export async function toPlaceDetail(detail: ApiSchemas["PlaceDetail"]): Promise<PlaceDetail> {
+  const { place, viewer, myRecord } = detail;
+  return {
+    place: {
+      ...publicPlace(place),
+      lotAddress: place.lotAddress,
+      locationDetail: place.locationDetail,
+      region: place.region,
+      photos: place.photos,
+      additionalTypes: place.categories.filter(({ code }) => code !== place.primaryCategory.code),
+      description: place.description,
+    },
+    savedMemberCount: viewer?.savedProfileCount ?? null,
+    // Guests get no record; a member without one gets an empty record.
+    myRecord: !viewer ? null : myRecord ? await toRecord(myRecord) : emptyRecord(place.id),
+  };
+}
+
+export async function toFeedReview(review: ApiSchemas["RepresentativeReview"]): Promise<FeedReview> {
+  return {
+    id: review.id,
+    placeId: review.placeId,
+    author: await toProfileRef(review.author),
+    rating: review.rating,
+    review: review.text,
+    photos: await toMediaRefs(review.photos),
+    updatedAt: review.updatedAt,
+    writtenAt: review.createdAt,
+  };
+}
+
+export function toApiRecordPatch(patch: RecordPatch): ApiSchemas["RecordPatch"] {
+  const { representativeRecord, ...rest } = patch;
+  if (representativeRecord === undefined) return rest;
+  if (representativeRecord === null) return { ...rest, representativeReview: null };
+  const { review, ...content } = representativeRecord;
+  return { ...rest, representativeReview: { ...content, ...(review !== undefined ? { text: review } : {}) } };
+}

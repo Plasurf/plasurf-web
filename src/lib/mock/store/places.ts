@@ -3,25 +3,29 @@ import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import type { AreaPlaces, AreaQuery, MapHighlight, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
-import { descriptions, placeInfo } from "../catalog";
+import { placeInfo } from "../catalog";
 import { suggestedProfiles } from "../suggestions";
 import { normalizeText, textLength } from "../../data/text";
 import { otherProfiles } from "./database";
 import { RecordsStore } from "./records";
+import { DEFAULT_PAGE } from "./core";
 import { MAX_PLACE_QUERY } from "../../data/places";
 
 /** Places (lib/data/places.ts). Guests may call these. */
 export abstract class PlacesStore extends RecordsStore {
-  searchPlaces(query: string): Place[] {
+  /** Name and/or category search; at least one is needed (API: GET /places). */
+  searchPlaces({ q = "", categoryCode }: { q?: string; categoryCode?: string }, cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
     const viewer = this.viewer();
-    const term = normalizeText(query);
-    if (!term || textLength(term) > MAX_PLACE_QUERY)
+    const term = normalizeText(q);
+    if ((!term && !categoryCode) || textLength(term) > MAX_PLACE_QUERY)
       throw new DataError("SEARCH_QUERY_REQUIRED", "장소 이름을 입력해 주세요.", "invalid");
-    return places
+    const matches = places
       // Closed places leave general search; suspended ones stay with a label.
-      .filter((place) => place.businessStatus !== "closed" && place.name.includes(term))
+      .filter((place) => place.businessStatus !== "closed" && place.name.includes(term)
+        && (!categoryCode || place.primaryType.code === categoryCode))
       .sort((a, b) => Number(b.name === term) - Number(a.name === term))
       .map((place) => this.placeFor(place, viewer));
+    return this.page(matches, cursor, limit);
   }
 
   placesInArea({ bounds, center, limit }: AreaQuery, query: string): AreaPlaces {
@@ -56,16 +60,14 @@ export abstract class PlacesStore extends RecordsStore {
   }
 
   /** Profiles I follow who saved the place (members only), a page at a time. */
-  placeSavers(id: string, cursor?: string): DataPage<ProfileRef> {
+  placeSavers(id: string, cursor?: string, limit = DEFAULT_PAGE): DataPage<ProfileRef> {
     const viewer = this.viewer();
     if (!places.some((place) => place.id === id)) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
     if (!viewer) return { items: [], nextCursor: null };
     const all = otherProfiles
       .filter((profile) => viewer.followingIds.includes(profile.id) && savedByProfile(profile.id, id))
       .map(profileSummary);
-    const offset = Number(cursor ?? 0);
-    const size = 20;
-    return { items: all.slice(offset, offset + size), nextCursor: offset + size < all.length ? String(offset + size) : null };
+    return this.page(all, cursor, limit);
   }
 
   placeOptions(): PlaceOptions {
@@ -80,8 +82,24 @@ export abstract class PlacesStore extends RecordsStore {
     };
   }
 
-  placeDescription(id: string) {
-    return descriptions[id] ?? "";
+  /**
+   * What the viewer's member records say about a place (API: PlaceDetail
+   * viewer). Null for guests.
+   */
+  placeViewer(id: string) {
+    const viewer = this.viewer();
+    const place = places.find((item) => item.id === id);
+    if (!place) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    if (!viewer) return null;
+    const summary = this.summary(place, viewer);
+    const following = otherProfiles.filter((profile) => viewer.followingIds.includes(profile.id) && savedByProfile(profile.id, id));
+    return {
+      savedByMe: summary.savedByMe,
+      savedByFollowing: summary.savedByFollowing,
+      savedProfileCount: summary.savedMemberCount ?? 0,
+      followingSavedProfileCount: following.length,
+      followingReviewCount: this.followingReviews(viewer, id).length,
+    };
   }
 
   placeHighlights(now = this.now()): MapHighlight[] {

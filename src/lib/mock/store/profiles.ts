@@ -108,7 +108,7 @@ export abstract class ProfilesStore extends AccountsStore {
   protected page<T>(items: T[], cursor: string | undefined, limit: number): DataPage<T> {
     const offset = cursor === undefined ? 0 : Number(cursor);
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
-      throw new DataError("CURSOR_INVALID", "목록을 다시 불러와 주세요.", "invalid");
+      throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
     return { items: items.slice(offset, offset + limit), nextCursor: offset + limit < items.length ? String(offset + limit) : null };
   }
 

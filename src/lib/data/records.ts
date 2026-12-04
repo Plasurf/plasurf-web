@@ -1,5 +1,7 @@
-import { mockClient } from "./mock";
-import type { FeedReview, MyPlaceEntry, Page, PlaceRecord, RecordPatch } from "./types";
+import { api, ok } from "../api/client";
+import { toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
+import { dataClient } from "./run";
+import type { FeedReview, MyPlaceEntry, OwnReview, Page, PlaceRecord, RecordPatch, ReviewVersion } from "./types";
 
 /** Limits in code points (see text.ts). */
 export const MAX_MEMO = 500;
@@ -13,21 +15,48 @@ export const MAX_REVIEW_PHOTOS = 10;
 export type RecordsClient = {
   /**
    * My places: "saved" (saved now) or "recorded" (any memo, visit status or
-   * review, saved or not). Closed places stay listed.
+   * review, saved or not). Closed places stay listed. All of them: screens
+   * look places up in this list.
    */
   mine(view: "saved" | "recorded"): Promise<Page<MyPlaceEntry>>;
   /**
    * Change some parts of my record. A new review needs a rating, text or
    * photo; emptying an existing one deletes it. Saving, memo and visit
-   * status never touch the review.
+   * status never touch the review. A review change names the review it is
+   * based on (expectedReview); REVIEW_CHANGED when it changed meanwhile.
    */
   update(placeId: string, patch: RecordPatch): Promise<PlaceRecord>;
-  /** Reviews of the place by profiles I follow that I may see, newest first. */
-  friendsReviews(placeId: string): Promise<FeedReview[]>;
+  /** Reviews of the place by profiles I follow that I may see, newest change first. */
+  friendsReviews(placeId: string, cursor?: string): Promise<Page<FeedReview>>;
 };
 
-export const records = mockClient<RecordsClient>("records", {
-  mine: (store, view) => store.myPlaceRecords(view),
-  update: (store, placeId, patch) => store.updatePlaceRecord(placeId, patch),
-  friendsReviews: (store, placeId) => store.friendReviews(placeId),
+/** The review a change is based on, as `expectedReview` wants it. */
+export function reviewVersion(review: OwnReview | null | undefined): ReviewVersion | null {
+  return review ? { id: review.id, version: review.version } : null;
+}
+
+/** The largest page the API serves; `mine` reads every page. */
+const ALL_PAGE = 100;
+
+export const records = dataClient<RecordsClient>("records", {
+  async mine(view) {
+    const items: MyPlaceEntry[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await ok(api.GET("/me/place-records", { params: { query: { view, cursor, limit: ALL_PAGE } } }));
+      items.push(...await Promise.all(page.items.map(async ({ place, record }) => ({ place: toPlace(place), record: await toRecord(record) }))));
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor);
+    return { items, nextCursor: null };
+  },
+  update: async (placeId, patch) => toRecord(await ok(api.PATCH("/me/place-records/{placeId}", {
+    params: { path: { placeId } },
+    body: toApiRecordPatch(patch),
+  }))),
+  async friendsReviews(placeId, cursor) {
+    const page = await ok(api.GET("/places/{placeId}/representative-reviews", {
+      params: { path: { placeId }, query: { scope: "following", cursor } },
+    }));
+    return { items: await Promise.all(page.items.map(toFeedReview)), nextCursor: page.nextCursor };
+  },
 });

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
-import { usePlaceDescription, usePlaceSavers } from "@/features/places/queries";
+import { usePlace, usePlaceSavers } from "@/features/places/queries";
 import type { Place, ProfileRef } from "@/lib/data/types";
 import { Avatar, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
@@ -154,7 +154,8 @@ function ReasonBody({ reason, place, now }: { reason: MapReason; place: Place; n
 }
 
 function OpenedBody({ place }: { place: Place }) {
-  const description = usePlaceDescription(place.id).data;
+  // The introduction comes with the place's page.
+  const description = usePlace(place.id).data?.place.description;
   return (
     <div className={styles.body}>
       {description && <p className={styles.quote}>{description}</p>}

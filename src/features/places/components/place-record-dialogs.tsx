@@ -1,6 +1,6 @@
 "use client";
 import { routes } from "@/shared/routes";
-import { MAX_MEMO } from "@/lib/data/records";
+import { MAX_MEMO, reviewVersion } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import layoutStyles from "./place-detail.module.css";
 import { Check, LockKeyhole } from "lucide-react";
@@ -224,7 +224,7 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
         error={editError}
         onClose={() => setDeleting(false)}
         onConfirm={async () => {
-          if (await patch({ representativeRecord: null }, "리뷰를 삭제했어요.")) {
+          if (await patch({ representativeRecord: null, expectedReview: reviewVersion(review) }, "리뷰를 삭제했어요.")) {
             setDeleting(false);
             setViewingReview(false);
           }

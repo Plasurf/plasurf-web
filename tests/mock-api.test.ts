@@ -23,9 +23,14 @@ function setup() {
 }
 // The records store methods (lib/data/records.ts), promise-returning so the
 // tests can await and reject them like before.
-const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) => store.updatePlaceRecord(id, patch);
+// Like a screen, a review change names the review it saw (expectedReview).
+const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) => {
+  const seen = store.placeDetail(id).myRecord?.representativeRecord;
+  return store.updatePlaceRecord(id, "representativeRecord" in patch && !("expectedReview" in patch)
+    ? { ...patch, expectedReview: seen ? { id: seen.id, version: seen.version } : null } : patch);
+};
 const myRecords = async (store: MockEngine, view: "saved" | "recorded") => store.myPlaceRecords(view);
-const friendReviewsPage = async (store: MockEngine, id: string) => ({ items: store.friendReviews(id), nextCursor: null });
+const friendReviewsPage = async (store: MockEngine, id: string) => store.friendReviews(id);
 // Feed and post store methods (lib/data/feed.ts, posts.ts), promise-returning.
 const createPost = async (store: MockEngine, post: Partial<NewPost>) => store.createPost(post as NewPost);
 const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
@@ -139,8 +144,8 @@ test("connection pages match profile counts, follow changes and list visibility"
   assert.equal(reloaded.profileConnections(mine.id, "following").items.length, mine.followingCount + 1);
   await unfollow(engine, "suggested-hana");
   assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
-  assert.throws(() => engine.profileConnections(mine.id, "following", "bad"), { code: "CURSOR_INVALID" });
-  assert.throws(() => engine.profileConnections(mine.id, "followers", undefined, 0), { code: "CURSOR_INVALID" });
+  assert.throws(() => engine.profileConnections(mine.id, "following", "bad"), { code: "INVALID_CURSOR" });
+  assert.throws(() => engine.profileConnections(mine.id, "followers", undefined, 0), { code: "INVALID_CURSOR" });
   assert.throws(() => engine.profileConnections("missing", "followers"), { code: "NOT_FOUND" });
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
   snapshot.accounts.hidden = {
@@ -888,23 +893,23 @@ test("sign-up codes: 10 tries each, a new send replaces the code, 5 sends per 10
 test("name search returns matching locations, empty search results and consistent saved flags", async () => {
   const { engine } = setup();
   await patchRecord(engine, "p1", { saved: true });
-  const page = engine.searchPlaces("오후");
+  const page = engine.searchPlaces({ q: "오후" }).items;
   assert.equal(page.length, 1);
   assert.equal(page[0].savedByMe, true);
   assert.ok(page[0].position.latitude);
-  assert.deepEqual(engine.searchPlaces("없는장소"), []);
-  assert.throws(() => engine.searchPlaces("  "), { code: "SEARCH_QUERY_REQUIRED" });
+  assert.deepEqual(engine.searchPlaces({ q: "없는장소" }).items, []);
+  assert.throws(() => engine.searchPlaces({ q: "  " }).items, { code: "SEARCH_QUERY_REQUIRED" });
 });
 
 test("closed places leave search but stay reachable; suspended ones stay in search; guests see public data only", async () => {
   const { engine } = setup();
   assert.equal(engine.placeDetail("p8").place.businessStatus, "closed");
-  assert.deepEqual(engine.searchPlaces("테이블"), [], "closed: out of general search");
+  assert.deepEqual(engine.searchPlaces({ q: "테이블" }).items, [], "closed: out of general search");
   assert.ok(engine.placeDetail("p8"), "closed: still reachable by link");
-  assert.deepEqual(engine.searchPlaces("뚝섬 피크닉").map((place) => place.businessStatus), ["suspended"]);
+  assert.deepEqual(engine.searchPlaces({ q: "뚝섬 피크닉" }).items.map((place) => place.businessStatus), ["suspended"]);
 
   engine.logout();
-  const [guest] = engine.searchPlaces("오후");
+  const [guest] = engine.searchPlaces({ q: "오후" }).items;
   assert.deepEqual([guest.savedByMe, guest.savedByFollowing, guest.savedMemberCount], [false, false, null]);
   assert.deepEqual(engine.followingPlacesInArea({
     bounds: { south: -90, north: 90, west: -180, east: 180 }, center: { latitude: 0, longitude: 0 }, limit: 10,

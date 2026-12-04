@@ -630,7 +630,7 @@ test("authors see their own restricted review and profile with the restriction s
   await page.waitForFunction(() => !!window.__plasurfStore);
   await page.evaluate(() => {
     const store = window.__plasurfStore!;
-    store.updatePlaceRecord("p1", { representativeRecord: { rating: 4, review: "제한될 리뷰" } });
+    store.updatePlaceRecord("p1", { representativeRecord: { rating: 4, review: "제한될 리뷰" }, expectedReview: null });
     store.setRestriction({ kind: "review", placeId: "p1" }, true);
     store.setRestriction({ kind: "profile" }, true);
   });

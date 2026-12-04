@@ -57,7 +57,6 @@ export const keys = {
   discoveryPlaces: (a: string | null) => scoped(a, SCOPE.discoveryPlaces),
   mapHighlights: (a: string | null) => scoped(a, SCOPE.mapHighlights),
   /** Public and the same for everyone: not under an account. */
-  placeDescription: (id: string) => ["place-description", id] as const,
 
   // Feed and posts
   reviewFeed: (a: string | null) => scoped(a, SCOPE.reviewFeed),

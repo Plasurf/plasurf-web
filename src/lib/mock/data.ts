@@ -192,6 +192,7 @@ export function seedRecords(): Record<string, PlaceRecord> {
         updatedAt: "2026-11-28T07:00:00Z",
         writtenAt: "2026-11-28T07:00:00Z",
         restricted: false,
+        version: "1",
       },
     },
     p5: {

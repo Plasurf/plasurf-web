@@ -6,7 +6,7 @@ import { ArrowLeft, PenLine } from "lucide-react";
 import { LoginPrompt } from "@/features/auth/components/login-prompt";
 import { SaveButton } from "@/features/places/components/save-button";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
-import { usePlace, usePlaceDescription } from "../queries";
+import { usePlace } from "../queries";
 import { BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { AddressCopyButton } from "./address-copy-button";
@@ -21,7 +21,6 @@ import { PlaceLocation } from "./place-location";
  */
 export function GuestPlaceDetail({ id }: { id: string }) {
   const detailQuery = usePlace(id);
-  const description = usePlaceDescription(id).data;
   const [asking, setAsking] = useState(false);
 
   if (detailQuery.error)
@@ -64,7 +63,7 @@ export function GuestPlaceDetail({ id }: { id: string }) {
             <h1>{place.name}</h1>
             <SaveButton id={id} className="place-save-icon" />
           </div>
-          {description && <p className="place-overview-description">{description}</p>}
+          {place.description && <p className="place-overview-description">{place.description}</p>}
           <AddressCopyButton place={place} />
           <button type="button" className="place-write-link" aria-haspopup="dialog" onClick={() => setAsking(true)}>
             <PenLine size={16} />

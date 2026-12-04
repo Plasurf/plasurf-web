@@ -18,7 +18,6 @@ import { visibilityOptions, visitOptions } from "../options";
 import { PlaceMemoNote } from "./place-memo-note";
 import { PlaceRecordDialogs } from "./place-record-dialogs";
 import { usePlaceRecordEditor } from "../use-place-record-editor";
-import { usePlaceDescription } from "../queries";
 import { Avatar, EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 
 import { AddressCopyButton } from "./address-copy-button";
@@ -43,7 +42,6 @@ function MemberPlaceDetail({
 }) {
   const { data: profile } = useMyProfile();
   const detailQuery = usePlace(id);
-  const description = usePlaceDescription(id).data;
   const followingQuery = useFollowingRecords(id);
   const saversQuery = usePlaceSavers(id);
 
@@ -142,7 +140,7 @@ function MemberPlaceDetail({
             <h1>{place.name}</h1>
             <SaveButton id={id} className="place-save-icon" />
           </div>
-          {description && <p className="place-overview-description">{description}</p>}
+          {detail.place.description && <p className="place-overview-description">{detail.place.description}</p>}
           <AddressCopyButton place={place} />
           {record.memo ? (
             <PlaceMemoNote

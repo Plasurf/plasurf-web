@@ -167,7 +167,7 @@ test("close-friend records: only profiles the author named close friends (policy
   const reader = store.myProfile().id;
   store.loginAsDemo();
   const demo = store.myProfile().id;
-  store.updatePlaceRecord("p13", { saved: true, visibility: "closeFriends", representativeRecord: { review: "친한 친구에게만" } });
+  store.updatePlaceRecord("p13", { saved: true, visibility: "closeFriends", representativeRecord: { review: "친한 친구에게만" }, expectedReview: null });
   store.follow(reader);
   const readerSeesIt = () => {
     store.loginAs(reader);

@@ -100,6 +100,8 @@ export type PlaceInfo = Omit<Place, "savedByMe" | "savedByFollowing" | "savedMem
   /** Public photos in the order an operator set; the first is the card photo. */
   photos: { url: string }[];
   additionalTypes: Category[];
+  /** The operators' introduction; null when there is none. */
+  description: string | null;
 };
 
 /** Administrative area names; a level that wasn't confirmed is null. */
@@ -161,6 +163,8 @@ export type OwnReview = {
   writtenAt?: string;
   /** Under a visibility restriction; editing does not lift it. */
   restricted: boolean;
+  /** Changes with every content edit; send it back to edit or delete (expectedReview). */
+  version: string;
 };
 
 /**
@@ -190,7 +194,15 @@ export type RecordPatch = {
   visibility?: RecordVisibility;
   /** null deletes the review; empty fields on an existing review delete it too. */
   representativeRecord?: ReviewPatch | null;
+  /**
+   * Required with `representativeRecord`: null for a new review, or the
+   * review as the screen saw it. A review changed meanwhile is REVIEW_CHANGED.
+   */
+  expectedReview?: ReviewVersion | null;
 };
+
+/** The review a change is based on. */
+export type ReviewVersion = { id: string; version: string };
 
 export type MyPlaceEntry = { place: Place; record: PlaceRecord };
 

@@ -1,7 +1,8 @@
 "use client";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { RecordPatch } from "../../lib/data/types";
-import { keys } from "../../shared/query/keys";
+import { AFFECTED_BY, keys, refreshScopes } from "../../shared/query/keys";
+import { DataError } from "../../lib/data/errors";
 import { useAccountId, usePublicDataReady } from "../auth/queries";
 import { places } from "@/lib/data/places";
 import { records } from "@/lib/data/records";
@@ -17,6 +18,8 @@ export function usePlaceSearch(query: string, { enabled = true } = {}) {
     queryKey: keys.placeSearch(accountId, query),
     enabled: ready && !!query && enabled,
     queryFn: () => places.search(query),
+    // The first page: screens list the best matches.
+    select: (page) => page.items,
   });
 }
 
@@ -75,7 +78,7 @@ export function useFollowingRecords(id: string) {
   const accountId = useAccountId();
   return useQuery({
     queryKey: keys.friendReviews(accountId, id),
-    queryFn: async () => ({ items: await records.friendsReviews(id), nextCursor: null }),
+    queryFn: () => records.friendsReviews(id),
     enabled: !!accountId && !!id,
   });
 }
@@ -111,9 +114,15 @@ export function usePatchRecord() {
       records.update(id, patch),
     onSuccess: (record, { id }) =>
       updateRecordCache(client, accountId, id, record),
+    // The review changed elsewhere: read the latest record; the screen keeps
+    // what the member was writing (policy: 대표 리뷰 — 버전 확인).
+    onError: (error, { id }) => {
+      if (error instanceof DataError && error.code === "REVIEW_CHANGED")
+        void Promise.all([
+          client.invalidateQueries({ queryKey: keys.place(accountId, id) }),
+          refreshScopes(client, accountId, AFFECTED_BY.myRecord),
+        ]);
+    },
   });
 }
 
-export function usePlaceDescription(id: string) {
-  return useQuery({ queryKey: keys.placeDescription(id), queryFn: () => places.description(id) });
-}

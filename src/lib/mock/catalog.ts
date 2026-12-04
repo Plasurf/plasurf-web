@@ -184,5 +184,6 @@ export function placeInfo(place: Place): Omit<PlaceInfo, "additionalTypes"> {
     locationDetail: more.locationDetail ?? null,
     region: regionOf(place.position),
     photos,
+    description: descriptions[place.id] || null,
   };
 }
