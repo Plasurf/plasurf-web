@@ -1,0 +1,55 @@
+/* Text and actions shared by the screens inside AuthFrame. */
+.title {
+  margin: 0;
+  color: var(--ink);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.045em;
+}
+.lead {
+  margin: 14px 0 36px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+.actions {
+  display: grid;
+  gap: 10px;
+}
+.actions :global(.kakao-button),
+.actions :global(.button) {
+  width: 100%;
+  min-height: 50px;
+  margin: 0;
+  font-size: 0.9375rem;
+}
+.foot {
+  margin: 28px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.foot a {
+  color: var(--gray-700, var(--ink));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+  .title {
+    font-size: 1.75rem;
+  }
+  .lead {
+    margin-bottom: 28px;
+  }
+}
+
+.form {
+  display: grid;
+  gap: 14px;
+}
+.form :global(.button) {
+  width: 100%;
+  min-height: 50px;
+  font-size: 0.9375rem;
+}

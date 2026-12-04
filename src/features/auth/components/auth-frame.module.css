@@ -1,0 +1,102 @@
+/*
+ * The sign-in, sign-up and account screens: a full-height place photo on the
+ * left (a band on top on narrow screens) and the form centred beside it.
+ */
+.frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--white, #fff);
+}
+.visual {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--gray-900);
+}
+.visual img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.visual::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #0000 45%, #0009 100%);
+}
+.tagline {
+  position: absolute;
+  left: clamp(28px, 5vw, 64px);
+  right: 28px;
+  bottom: clamp(32px, 6vh, 64px);
+  z-index: 1;
+  margin: 0;
+  color: white;
+}
+.tagline strong {
+  display: block;
+  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.04em;
+}
+.tagline span {
+  display: block;
+  margin-top: 14px;
+  color: #ffffffcc;
+  font-size: 0.9375rem;
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 56px 32px;
+}
+.content {
+  width: 100%;
+  max-width: 380px;
+}
+.brand {
+  display: inline-block;
+  margin-bottom: 40px;
+}
+.brand img {
+  display: block;
+  width: 132px;
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  .frame {
+    display: flex;
+    flex-direction: column;
+  }
+  .visual {
+    position: relative;
+    height: 32dvh;
+    min-height: 210px;
+  }
+  .tagline {
+    bottom: 22px;
+  }
+  .tagline strong {
+    font-size: 1.625rem;
+  }
+  .tagline span {
+    display: none;
+  }
+  .side {
+    flex: 1;
+    justify-content: flex-start;
+    padding: 32px 24px 48px;
+  }
+  .brand {
+    margin-bottom: 28px;
+  }
+}
