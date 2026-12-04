@@ -6,6 +6,11 @@ import { SafetyStore } from "./safety";
 
 /** Media uploads (lib/data/media.ts). */
 export class MediaStore extends SafetyStore {
+  /** The display URL of an uploaded image (the fake API's image downloads). */
+  storedMediaUrl(id: string): string | undefined {
+    return this.db.media[id]?.url;
+  }
+
   async uploadMedia(file: Blob & { name?: string }): Promise<MediaRef> {
     const account = this.account();
     if (!file?.size) throw new DataError("IMAGE_INVALID", "사진 파일을 확인해 주세요.", "invalid");

@@ -1,0 +1,62 @@
+import type { MockEngine } from "../../mock/engine";
+import type { paths } from "../schema";
+
+// The fake server's route table. A route names an OpenAPI path and method;
+// its handler's input and answer are typed from that operation, so a handler
+// that drifts from the contract fails the type check.
+
+type Method = "get" | "post" | "put" | "patch" | "delete";
+type Operation<P extends keyof paths, M extends Method> = NonNullable<paths[P][M]>;
+type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
+type Responses<O> = O extends { responses: infer R } ? R : never;
+
+/** What a handler returns: the 200/201 JSON body, or nothing for 204. */
+export type SuccessBody<O> =
+  200 extends keyof Responses<O> ? Json<Responses<O>[200]>
+  : 201 extends keyof Responses<O> ? Json<Responses<O>[201]>
+  : void;
+
+type PathParams<O> = O extends { parameters: { path: infer X } } ? NonNullable<X> : Record<string, never>;
+type RequestBody<O> = O extends { requestBody?: infer B } ? Json<NonNullable<B>> : never;
+
+export type Context<O> = {
+  engine: MockEngine;
+  params: PathParams<O>;
+  query: URLSearchParams;
+  body: RequestBody<O>;
+};
+
+/** A handler can also answer with a redirect (image downloads). */
+export type Redirect = { redirect: string };
+
+type Handler<O> = (context: Context<O>) => SuccessBody<O> | Redirect | Promise<SuccessBody<O> | Redirect>;
+
+export type Route = {
+  method: string;
+  pattern: RegExp;
+  keys: string[];
+  status: number;
+  handler: (context: Context<unknown>) => unknown;
+};
+
+export const routes: Route[] = [];
+
+export function route<P extends keyof paths & string, M extends Method>(
+  method: M,
+  path: P,
+  handler: Handler<Operation<P, M>>,
+  options: { status?: 200 | 201 } = {},
+) {
+  const keys: string[] = [];
+  const source = path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, (_match, key: string) => {
+    keys.push(key);
+    return "([^/]+)";
+  });
+  routes.push({
+    method: method.toUpperCase(),
+    pattern: new RegExp(`^${source}$`),
+    keys,
+    status: options.status ?? 200,
+    handler: handler as Route["handler"],
+  });
+}

@@ -1,0 +1,62 @@
+import { DataError } from "../../data/errors";
+import { mockEngine } from "../../mock/instance";
+import { routes, type Redirect } from "./router";
+import "./routes";
+
+// The fake member API: answers requests in the OpenAPI shape from the mock
+// store, in the same JS context as the app (decision 0009). Data clients
+// reach it through lib/api/client.ts while NEXT_PUBLIC_API_BASE_URL is unset.
+
+const STATUS_BY_KIND: Record<DataError["kind"], number> = {
+  invalid: 400,
+  unauthenticated: 401,
+  forbidden: 403,
+  notFound: 404,
+  conflict: 409,
+  unavailable: 503,
+};
+
+let requestCount = 0;
+
+function json(status: number, body: unknown, requestId: string) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "X-Request-Id": requestId },
+  });
+}
+
+function isRedirect(value: unknown): value is Redirect {
+  return typeof value === "object" && value !== null && "redirect" in value;
+}
+
+export async function fakeFetch(request: Request): Promise<Response> {
+  const requestId = `req_fake_${++requestCount}`;
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^\/api\/v1/, "");
+  const engine = mockEngine();
+  await new Promise((resolve) => setTimeout(resolve, engine.settings().latency));
+
+  for (const candidate of routes) {
+    if (candidate.method !== request.method) continue;
+    const match = candidate.pattern.exec(path);
+    if (!match) continue;
+    const params = Object.fromEntries(candidate.keys.map((key, index) => [key, decodeURIComponent(match[index + 1])]));
+    try {
+      const text = request.method === "GET" || request.method === "DELETE" ? "" : await request.text();
+      const body = text ? JSON.parse(text) : undefined;
+      const answer = await candidate.handler({ engine, params, query: url.searchParams, body } as never);
+      if (isRedirect(answer))
+        return new Response(null, { status: 302, headers: { Location: answer.redirect, "X-Request-Id": requestId } });
+      if (answer === undefined) return new Response(null, { status: 204, headers: { "X-Request-Id": requestId } });
+      return json(candidate.status, answer, requestId);
+    } catch (error) {
+      if (error instanceof SyntaxError)
+        return json(400, { code: "VALIDATION_FAILED", message: "요청 형식을 확인해 주세요.", requestId }, requestId);
+      if (error instanceof DataError)
+        return json(STATUS_BY_KIND[error.kind], { code: error.code, message: error.message, requestId }, requestId);
+      console.error("[fake api]", request.method, path, error);
+      return json(500, { code: "UNEXPECTED_ERROR", message: "요청을 처리하지 못했어요.", requestId }, requestId);
+    }
+  }
+  return json(404, { code: "FAKE_ROUTE_MISSING", message: `가짜 서버에 ${request.method} ${path} 처리가 없어요.`, requestId }, requestId);
+}

@@ -9,7 +9,7 @@ declare global {
 
 let engine: MockEngine | undefined;
 
-/** The one mock store, shared by the MSW routes and the data clients. */
+/** The one mock store, shared by the fake member API and the data clients. */
 export function mockEngine() {
   if (!engine) {
     engine = new MockEngine(window.localStorage);
