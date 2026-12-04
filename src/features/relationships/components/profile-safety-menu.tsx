@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import type { ProfileRef } from "@/lib/data/types";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Modal } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
 import { useSetBlocked } from "../queries";
@@ -60,18 +61,18 @@ export function BlockConfirm({
   const setBlocked = useSetBlocked();
   const name = `@${profile.username}`;
 
-  async function confirm() {
-    try {
-      await setBlocked.mutateAsync({ profileId: profile.id, blocked: !blocked });
-      notify(blocked ? "차단을 해제했어요. 이전 팔로우는 복구되지 않아요." : `${name}님을 차단했어요.`);
-      onClose();
-    } catch {
-      /* Shown in the dialog. */
-    }
-  }
-
   return (
-    <Modal title={blocked ? "차단 해제" : "차단하기"} onClose={() => { if (!setBlocked.isPending) onClose(); }}>
+    <ConfirmDialog
+      title={blocked ? "차단 해제" : "차단하기"}
+      confirmLabel={blocked ? "차단 해제" : "차단"}
+      busyLabel="처리 중…"
+      onClose={onClose}
+      onConfirm={async () => {
+        await setBlocked.mutateAsync({ profileId: profile.id, blocked: !blocked });
+        notify(blocked ? "차단을 해제했어요. 이전 팔로우는 복구되지 않아요." : `${name}님을 차단했어요.`);
+        onClose();
+      }}
+    >
       <h3>{blocked ? `${name}님의 차단을 해제할까요?` : `${name}님을 차단할까요?`}</h3>
       <ul className={styles.effects}>
         {blocked ? (
@@ -87,15 +88,6 @@ export function BlockConfirm({
           </>
         )}
       </ul>
-      {setBlocked.error && <p className="field-error" role="alert">{setBlocked.error.message}</p>}
-      <div className="modal-actions">
-        <button type="button" className="button secondary" disabled={setBlocked.isPending} onClick={onClose}>
-          취소
-        </button>
-        <button type="button" className="button" disabled={setBlocked.isPending} onClick={() => void confirm()}>
-          {setBlocked.isPending ? "처리 중…" : blocked ? "차단 해제" : "차단"}
-        </button>
-      </div>
-    </Modal>
+    </ConfirmDialog>
   );
 }

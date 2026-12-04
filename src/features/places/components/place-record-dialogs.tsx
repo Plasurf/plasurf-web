@@ -5,6 +5,7 @@ import { textLength } from "@/lib/data/text";
 import layoutStyles from "./place-detail.module.css";
 import { Check, LockKeyhole } from "lucide-react";
 import type { MyProfile, PlaceDetail, PlaceRecord } from "@/lib/data/types";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Modal, TypeIcon, Loading } from "@/shared/ui/components";
 import { ReviewViewer } from "@/features/reviews/components/review-viewer";
 import { visibilityOptions, visitOptions } from "../options";
@@ -216,43 +217,24 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
       />
     )}
     {deleting && (
-      <Modal title="리뷰를 삭제할까요?" onClose={() => setDeleting(false)}>
+      <ConfirmDialog
+        title="리뷰를 삭제할까요?"
+        confirmLabel="리뷰 삭제"
+        busyLabel="삭제 중…"
+        error={editError}
+        onClose={() => setDeleting(false)}
+        onConfirm={async () => {
+          if (await patch({ representativeRecord: null }, "리뷰를 삭제했어요.")) {
+            setDeleting(false);
+            setViewingReview(false);
+          }
+        }}
+      >
         <p className="muted">
           리뷰의 별점과 글, 사진이 삭제돼요. 저장·메모·방문 표시는 그대로
           남아요.
         </p>
-        {editError && (
-          <p className="field-error" role="alert">
-            {editError}
-          </p>
-        )}
-        <div className="modal-actions">
-          <button
-            className="button secondary"
-            disabled={busy}
-            onClick={() => setDeleting(false)}
-          >
-            취소
-          </button>
-          <button
-            className="button"
-            disabled={busy}
-            onClick={async () => {
-              if (
-                await patch(
-                  { representativeRecord: null },
-                  "리뷰를 삭제했어요.",
-                )
-              ) {
-                setDeleting(false);
-                setViewingReview(false);
-              }
-            }}
-          >
-            {busy ? "삭제 중…" : "리뷰 삭제"}
-          </button>
-        </div>
-      </Modal>
+      </ConfirmDialog>
     )}
   </div>;
 }

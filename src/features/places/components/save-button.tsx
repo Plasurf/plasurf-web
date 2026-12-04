@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { Bookmark, Check } from "lucide-react";
 
-import { Modal } from "@/shared/ui/components";
+import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 
 import { useUIStore } from "@/shared/ui/provider";
 import { useMyPlaceRecord, useRecordActions } from "../my-records";
@@ -80,26 +80,18 @@ function MemberSaveButton({ id, label = false, className = "" }: SaveButtonProps
         {label && (busy ? "저장 중…" : saved ? "저장됨" : "내 장소에 저장")}
       </button>
       {confirm && (
-        <Modal
+        <ConfirmDialog
           title="장소 저장을 해제할까요?"
+          confirmLabel="저장 해제"
+          busyLabel="해제하는 중…"
           onClose={() => setConfirm(false)}
+          onConfirm={save}
         >
           <p className="muted">
             저장 목록에서 장소가 사라져요. 메모와 방문 상태, 남긴 기록은 그대로
             보관됩니다.
           </p>
-          <div className="modal-actions">
-            <button
-              className="button secondary"
-              onClick={() => setConfirm(false)}
-            >
-              취소
-            </button>
-            <button className="button" onClick={save} disabled={busy}>
-              저장 해제
-            </button>
-          </div>
-        </Modal>
+        </ConfirmDialog>
       )}
     </>
   );
