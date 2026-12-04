@@ -40,8 +40,8 @@
 | `get(placeId)` | 장소 상세와 소개, 내 기록(비회원은 `myRecord: null`, 기록이 없는 회원은 빈 기록). 폐업 장소도 열림. 순서가 있는 사진 목록, 도로명·지번주소, 행정구역, 방문 안내 포함 | `GET /places/{placeId}` |
 | `savers(placeId, cursor?)` | 이 장소를 저장한 지인(페이지) | `GET /places/{placeId}/savers?scope=following` |
 | `options()` | 카테고리와 저장 아이콘 목록 | `GET /place-options` |
-| `highlights()` | 홈 지도의 NEW·OPEN·HOT. 비회원에게는 OPEN만 | 아직 모의 저장소(2단계) |
-| `recommended()` | 피드 옆 장소 추천(폐업·내가 저장한 곳 제외) | 아직 모의 저장소(2단계) |
+| `highlights(bounds)` | 지도 영역 안의 NEW·OPEN·HOT(종류마다 최대 20곳). NEW는 리뷰 ID와 최초 작성 시각만, HOT은 이번 주 저장 수만 준다. 비회원에게는 OPEN만 | `GET /discovery/map-highlights` |
+| `recommended(cursor?)` | 장소 추천(폐업·내가 저장한 곳 제외). 피드 옆 추천과 탐색 화면의 묶음이 첫 페이지(100곳)를 씀 | `GET /discovery/places` |
 
 위치: 장소 요약의 `address`는 도로명주소이며 없으면 `null`이다. 상세 화면은 도로명 → 지번 → 확인된 행정구역 순으로 위치를 보여주고, 주소가 있을 때만 복사할 수 있다(`features/places/location.ts`).
 
@@ -61,16 +61,18 @@
 
 ### 피드와 게시글 — `feed`, `posts`
 
-| 함수 | 하는 일 |
-|---|---|
-| `feed.home()` | 팔로우하는 사람의 게시글·대표 리뷰를 정책 순서로 섞은 목록(내 글은 넣지 않음) |
-| `posts.atPlace(placeId)` | 이 장소의 게시글(팔로우한 사람과 공개 프로필) |
-| `posts.create(post)` | 게시글 작성 |
-| `posts.get(postId)` | 게시글 하나(수정 화면용) |
-| `posts.update(postId, change)` | 내 게시글의 본문·사진 수정. 장소는 바꿀 수 없음. 내용이 바뀌면 `updatedAt`·`version`이 오름 |
-| `posts.delete(postId)` | 내 게시글 삭제 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `feed.home(cursor?)` | 팔로우하는 사람의 게시글·대표 리뷰를 정책 순서로 섞은 목록(페이지, 내 글은 넣지 않음). 화면은 **더 보기**로 다음 페이지를 읽음 | `GET /feed/home` |
+| `posts.atPlace(placeId, cursor?)` | 이 장소의 게시글(페이지, 팔로우한 사람과 공개 프로필) | `GET /places/{placeId}/posts` |
+| `posts.create(post)` | 게시글 작성. `attemptKey`가 같은 시도를 재전송해도 글은 하나 | `POST /places/{placeId}/posts` (`Idempotency-Key`) |
+| `posts.get(postId)` | 게시글 하나(수정 화면용) | `GET /posts/{postId}` |
+| `posts.update(postId, change)` | 내 게시글의 본문·사진 수정. 장소는 바꿀 수 없음. 내용이 바뀌면 `updatedAt`·`version`이 바뀜 | `PATCH /posts/{postId}` |
+| `posts.delete(postId)` | 내 게시글 삭제 | `DELETE /posts/{postId}` |
 
-순서: 시각 내림차순, 같으면 게시글 먼저, 같은 종류면 ID 내림차순([feed-order.ts](../src/lib/data/feed-order.ts)). 게시글은 작성자 프로필의 공개 설정을 따른다. 한도: 2,000자(`MAX_POST_TEXT`), 사진 10장(`MAX_POST_PHOTOS`). 수정은 작성 프로필만 할 수 있고, 비우고 저장하면 `POST_EMPTY`로 거절하고 마지막 저장본을 유지한다. 수정해도 목록 위치는 작성 시각 기준이다. 화면은 `version > 1`이면 `수정됨`을 표시한다.
+순서: 시각 내림차순, 같으면 게시글 먼저, 같은 종류면 ID 내림차순([feed-order.ts](../src/lib/data/feed-order.ts)). 게시글은 작성자 프로필의 공개 설정을 따른다. 한도: 2,000자(`MAX_POST_TEXT`), 사진 10장(`MAX_POST_PHOTOS`). 수정은 작성 프로필만 할 수 있고, 비우고 저장하면 `POST_EMPTY`로 거절하고 마지막 저장본을 유지한다. 수정해도 목록 위치는 작성 시각 기준이다. `version`은 그대로 비교만 하는 문자열이라, 화면은 `updatedAt`이 `createdAt`과 다르면 `수정됨`을 표시한다.
+
+작성 재시도: 작성기는 같은 내용으로 다시 올릴 때 같은 `attemptKey`를 쓰고, 내용을 바꾸면 새 키를 만든다. 같은 키에 다른 내용이면 `IDEMPOTENCY_KEY_CONFLICT`, 그 키로 만든 글이 삭제됐으면 `IDEMPOTENCY_RESULT_GONE`, 서버가 아직 처리 중이면(`IDEMPOTENCY_IN_PROGRESS`) 클라이언트가 같은 키로 잠시 뒤 다시 보낸다. 키는 글을 쓴 뒤 24시간(`POST_KEY_HOURS`) 유효하다.
 
 ### 프로필 — `profiles`
 
@@ -131,7 +133,7 @@
 | `unauthenticated` | `AUTHENTICATION_REQUIRED` |
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
 | `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
-| `conflict` | `REVIEW_CHANGED` `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
+| `conflict` | `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
 | `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
