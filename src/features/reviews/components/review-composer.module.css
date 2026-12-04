@@ -1,6 +1,6 @@
 :global(.post-page):where(.root, .root *) {
   min-height: 100dvh;
-  background: #fafafa;
+  background: var(--surface-soft);
   padding-bottom: 40px;
 }
 :global(.post-loading):where(.root, .root *) {
@@ -36,8 +36,8 @@
 :global(.post-publish):where(.root, .root *) {
   justify-self: end;
   color: #fff;
-  background: #101010;
-  border-radius: 8px;
+  background: var(--ink);
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
   font-weight: 650;
   min-width: 88px;
@@ -53,7 +53,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(400px, 1fr);
   border: 1px solid #dedede;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   background: #fff;
 }
@@ -61,7 +61,7 @@
   position: relative;
   min-width: 0;
   min-height: 600px;
-  background: #f5f5f5;
+  background: var(--surface);
   border-right: 1px solid var(--line);
   display: flex;
   align-items: center;
@@ -71,7 +71,7 @@
   content: "";
   position: absolute;
   inset: 12px;
-  border: 2px dashed #101010;
+  border: 2px dashed var(--ink);
   border-radius: 9px;
   background: #ffffff66;
   pointer-events: none;
@@ -85,7 +85,7 @@
   align-items: center;
 }
 :global(.post-media-empty > svg):where(.root, .root *) {
-  color: #262626;
+  color: var(--gray-800);
   margin-bottom: 24px;
 }
 :global(.post-media-empty h2):where(.root, .root *) {
@@ -96,7 +96,7 @@
 :global(.post-media-empty p):where(.root, .root *) {
   margin-top: 12px;
   font-size: 0.9375rem;
-  color: #737373;
+  color: var(--muted);
 }
 :global(.post-media-empty .button):where(.root, .root *) {
   margin-top: 28px;
@@ -104,7 +104,7 @@
 :global(.post-write-only):where(.root, .root *) {
   margin-top: 18px;
   font-size: 0.875rem;
-  color: #737373;
+  color: var(--muted);
   padding: 4px;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -212,7 +212,7 @@
 }
 :global(.post-photo-tray > button[aria-pressed="true"]):where(.root, .root *) {
   border-color: #fff;
-  outline: 1px solid #101010;
+  outline: 1px solid var(--ink);
 }
 :global(.post-photo-tray img):where(.root, .root *) {
   width: 100%;
@@ -259,7 +259,7 @@
 }
 :global(.post-author > div > span):where(.root, .root *) {
   font-size: 0.8125rem;
-  color: #737373;
+  color: var(--muted);
 }
 :global(.post-author-visibility):where(.root, .root *) {
   display: flex;
@@ -267,7 +267,7 @@
   gap: 5px;
   margin-left: auto;
   font-size: 0.75rem;
-  color: #737373;
+  color: var(--muted);
   white-space: nowrap;
 }
 :global(.post-caption):where(.root, .root *) {
@@ -279,7 +279,7 @@
   resize: vertical;
   padding: 4px 30px 20px;
   font-size: 1rem;
-  color: #262626;
+  color: var(--gray-800);
   line-height: 1.9;
   background: #fff;
   border-radius: 0;
@@ -291,7 +291,7 @@
   background: #fdfdfd;
 }
 :global(.post-caption):where(.root, .root *)::placeholder {
-  color: #737373;
+  color: var(--muted);
 }
 :global(.post-caption-tools):where(.root, .root *) {
   display: flex;
@@ -302,7 +302,7 @@
 }
 :global(.post-caption-tools > span):where(.root, .root *) {
   font-size: 0.75rem;
-  color: #737373;
+  color: var(--muted);
   white-space: nowrap;
 }
 :global(.post-add-media):where(.root, .root *) {
@@ -313,7 +313,7 @@
 }
 :global(.post-add-media > span):where(.root, .root *) {
   font-size: 0.8125rem;
-  color: #737373;
+  color: var(--muted);
 }
 :global(.post-location):where(.root, .root *) {
   border-top: 1px solid var(--line);
@@ -335,18 +335,18 @@
   display: block;
   margin-top: 5px;
   font-size: 0.75rem;
-  color: #737373;
+  color: var(--muted);
   line-height: 1.7;
 }
 :global(.post-location > svg:last-child):where(.root, .root *) {
-  color: #737373;
+  color: var(--muted);
 }
 :global(.post-draft-footer):where(.root, .root *) {
   border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #737373;
+  color: var(--muted);
   padding: 18px 30px;
   min-height: 56px;
   font-size: 0.75rem;
@@ -360,7 +360,7 @@
   margin: 0 30px 16px;
   padding: 10px 12px;
   font-size: 0.75rem;
-  background: #f5f5f5;
+  background: var(--surface);
   border-radius: 6px;
 }
 :global(.post-draft-restored > span):where(.root, .root *) {
@@ -505,7 +505,7 @@
 @media (max-width: 600px) {
   :global(.post-publish):where(.root, .root *) {
     background: none;
-    color: #101010;
+    color: var(--ink);
     min-width: 0;
     padding: 8px 0 8px 12px;
   }

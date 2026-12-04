@@ -73,7 +73,7 @@
   padding: 14px;
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: white;
   box-shadow: 0 4px 20px #0002;
 }
@@ -194,7 +194,7 @@
   gap: 14px;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
 }
 
 .placeFeed .placeSummary {
@@ -320,9 +320,9 @@
   min-height: 34px;
   padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: white;
-  color: #404040;
+  color: var(--gray-700);
   font-size: 0.8125rem;
   font-weight: 500;
 }
@@ -372,7 +372,7 @@
 
 .chipBadge {
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: white;
   font-size: 0.5625rem;
@@ -387,7 +387,7 @@
 .legend b {
   margin-right: 4px;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: white;
   font-size: 0.625rem;

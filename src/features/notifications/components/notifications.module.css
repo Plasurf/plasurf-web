@@ -55,7 +55,7 @@
   height: 17px;
   padding: 0 4px;
   border: 2px solid var(--background);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--accent);
   color: #fff;
   font-size: 0.625rem;

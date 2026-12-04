@@ -167,7 +167,7 @@
   display: -webkit-box;
   overflow: hidden;
   margin: 0;
-  color: #404040;
+  color: var(--gray-700);
   font-size: 0.875rem;
   line-height: 1.5;
   -webkit-line-clamp: 2;
@@ -179,7 +179,7 @@
   align-items: flex-start;
   gap: 5px;
   margin: 0;
-  color: #404040;
+  color: var(--gray-700);
   font-size: 0.8125rem;
   line-height: 1.5;
 }
@@ -225,7 +225,7 @@
   .card {
     gap: 9px;
     padding: 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
   }
 
   .place {
@@ -236,7 +236,7 @@
   .photo {
     width: 44px;
     height: 44px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   .name {

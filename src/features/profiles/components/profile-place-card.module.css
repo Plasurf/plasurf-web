@@ -177,7 +177,7 @@
 
 @media (max-width: 600px) {
   .card {
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 
   .card:global(.place-card) .photoWrap {

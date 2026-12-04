@@ -12,7 +12,7 @@
   aspect-ratio: 4 / 5;
   overflow: hidden;
   isolation: isolate;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: #303030;
   color: #fff;
 }
@@ -152,7 +152,7 @@
 .card .save[aria-pressed="true"] {
   background: #fff;
   border-color: #fff;
-  color: #101010;
+  color: var(--ink);
 }
 
 .card .save > svg {

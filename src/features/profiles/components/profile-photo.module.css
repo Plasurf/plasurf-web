@@ -23,8 +23,8 @@
   max-height: calc(100dvh - 32px);
   padding: 0;
   border: 0;
-  border-radius: 12px;
-  background: #101010;
+  border-radius: var(--radius-lg);
+  background: var(--ink);
   box-shadow: none;
   overflow: hidden;
 }

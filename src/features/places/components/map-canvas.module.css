@@ -48,7 +48,7 @@
   height: 44px;
 }
 .canvas :global(.marker-icon) {
-  border: 1px solid #101010;
+  border: 1px solid var(--ink);
 }
 .marker:global(.map-marker) {
   position: relative;
@@ -102,5 +102,5 @@
   width: 13px;
   height: 13px;
   border-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }

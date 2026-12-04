@@ -5,7 +5,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 0.875rem;
   flex-shrink: 0;
 }
 :global(.avatar-1):where(.root, .root *) {
@@ -23,7 +23,7 @@
 :global(.avatar-large):where(.root, .root *) {
   width: 82px;
   height: 82px;
-  font-size: 30px;
+  font-size: 1.875rem;
   border: 5px solid white;
 }
 :global(.stacked-avatars .avatar):where(.root, .root *) {
@@ -31,7 +31,7 @@
   margin-left: -8px;
   width: 37px;
   height: 37px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 :global(.empty-state):where(.root, .root *) {
   display: flex;
@@ -55,10 +55,10 @@
   margin-bottom: 5px;
 }
 :global(.empty-state h3):where(.root, .root *) {
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 :global(.empty-state p):where(.root, .root *) {
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
   max-width: 420px;
 }
@@ -73,7 +73,7 @@
   min-height: 250px;
   gap: 17px;
   color: #8090a6;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 :global(.spinner):where(.root, .root *) {
   display: inline-block;
@@ -91,13 +91,13 @@
 :global(.savers .avatar):where(.root, .root *) {
   width: 28px;
   height: 28px;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 :global(.friend-profile-preview > .avatar):where(.root, .root *) {
   margin-bottom: 8px;
 }
 :global(.modal > h3):where(.root, .root *) {
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 :global(.modal):where(.root, .root *) {
   width: min(490px, calc(100% - 36px));
@@ -116,7 +116,7 @@
   gap: 20px;
 }
 :global(.modal > p):where(.root, .root *) {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.8;
   margin-top: 10px;
 }
@@ -129,10 +129,10 @@
 }
 :global(.modal-actions > .text-link:first-child):where(.root, .root *) {
   margin-right: auto;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 :global(.modal .button):where(.root, .root *) {
-  font-size: 14px;
+  font-size: 0.875rem;
   min-height: 42px;
   padding: 9px 17px;
 }
@@ -158,22 +158,22 @@
 }
 @media (max-width: 650px) {
   :global(.modal-heading h2):where(.root, .root *) {
-    font-size: 19px;
+    font-size: 1.1875rem;
   }
 }
 @media (max-width: 650px) {
   :global(.modal > .muted):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
   :global(.modal > p):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
   :global(.modal .button):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
     padding: 9px 14px;
   }
 }
@@ -185,17 +185,17 @@
 }
 @media (max-width: 650px) {
   :global(.empty-state h3):where(.root, .root *) {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
 }
 @media (max-width: 650px) {
   :global(.empty-state p):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
   :global(.empty-state .button):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
@@ -207,7 +207,7 @@
 @media (max-width: 650px) {
   :global(.loading):where(.root, .root *) {
     min-height: 200px;
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 :global(.feed-author-ring .avatar):where(.root, .root *) {
@@ -232,7 +232,7 @@
   max-width: calc(100vw - var(--sidebar));
   max-height: 100dvh;
   height: 100dvh;
-  border-right: 1px solid #dbdbdb;
+  border-right: 1px solid var(--line-strong);
   box-shadow: 5px 0 24px #0001;
 }
 :global(.modal-side .modal-heading):where(.root, .root *) {
@@ -246,7 +246,7 @@
 }
 @media (max-width: 767px) {
   :global(.modal):where(.root, .root *) {
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
   }
 }
 @media (max-width: 767px) {
@@ -281,7 +281,7 @@
 }
 :global(.modal):where(.root, .root *) {
   border: 1px solid #e7e7e7;
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   padding: 27px;
   box-shadow: 0 18px 70px #2a2a2a24;
 }

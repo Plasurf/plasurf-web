@@ -203,7 +203,7 @@
   width: 83px;
   height: 83px;
   padding: 4px;
-  border: 1px solid #dbdbdb;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
   display: flex;
 }
@@ -218,7 +218,7 @@
   font-weight: 500;
 }
 :global(.profile-view-tabs):where(.root, .root *) {
-  border-top: 1px solid #dbdbdb;
+  border-top: 1px solid var(--line-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -231,7 +231,7 @@
   gap: 7px;
   padding: 0;
   height: 100%;
-  color: #737373;
+  color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -242,7 +242,7 @@
   gap: 7px;
   padding: 0;
   height: 100%;
-  color: #737373;
+  color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -364,8 +364,8 @@
     gap: 12px;
     padding: 16px 0;
     margin: 5px -16px -6px;
-    border-top: 1px solid #efefef;
-    border-bottom: 1px solid #efefef;
+    border-top: 1px solid var(--line-soft);
+    border-bottom: 1px solid var(--line-soft);
     font-size: 0.875rem;
   }
 
@@ -470,7 +470,7 @@
 }
 @media (max-width: 767px) {
   :global(.place-gallery .place-photo-wrap):where(.root, .root *) {
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
   }
 }
 :global(.other-profile .profile-statline):where(.root, .root *) {
@@ -506,11 +506,11 @@
   width: 100%;
   max-height: 280px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 :global(.public-place-empty > p):where(.root, .root *) {
   margin-top: 16px;
-  color: #737373;
+  color: var(--muted);
   font-size: 0.875rem;
 }
 @media (max-width: 767px) {
@@ -538,7 +538,7 @@
 :global(.profile-result-count):where(.root, .root *) {
   margin-right: auto;
   font-size: 0.8125rem;
-  color: #737373;
+  color: var(--muted);
 }
 :global(.profile-place-search):where(.root, .root *) {
   display: flex;
@@ -547,8 +547,8 @@
   padding: 8px 11px;
   width: 180px;
   border: 1px solid var(--line);
-  border-radius: 8px;
-  color: #737373;
+  border-radius: var(--radius-md);
+  color: var(--muted);
 }
 :global(.profile-place-search input):where(.root, .root *) {
   border: 0;
@@ -558,10 +558,10 @@
   min-width: 0;
   width: 100%;
   font-size: 0.875rem;
-  color: #262626;
+  color: var(--gray-800);
 }
 :global(.profile-place-search:focus-within):where(.root, .root *) {
-  border-color: #737373;
+  border-color: var(--gray-500);
 }
 :global(.profile-view-switch):where(.root, .root *) {
   display: flex;
@@ -574,7 +574,7 @@
   width: 35px;
   height: 35px;
   padding: 0;
-  color: #737373;
+  color: var(--muted);
   border-radius: 6px;
 }
 :global(.profile-view-switch > button[aria-pressed="true"]):where(.root, .root *) {

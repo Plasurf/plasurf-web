@@ -24,7 +24,7 @@
   margin-bottom: 27px;
 }
 :global(.login-form > .eyebrow):where(.root, .root *) {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #91a3bd;
 }
 :global(.login-form h2):where(.root, .root *) {
@@ -44,7 +44,7 @@
 }
 :global(.login-note):where(.root, .root *) {
   text-align: center;
-  font-size: 13px !important;
+  font-size: 0.8125rem !important;
   color: #aab2be !important;
   line-height: 1.8 !important;
   margin-top: 26px !important;
@@ -70,7 +70,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 500;
   width: 19px;
   height: 19px;
@@ -91,7 +91,7 @@
   color: var(--accent);
 }
 :global(.signup-form > .eyebrow):where(.root, .root *) {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: #95a5bc;
   margin-bottom: 8px;
 }
@@ -104,22 +104,22 @@
   color: #9ea7b4;
 }
 :global(.signup-form .form-field > input):where(.root, .root *) {
-  font-size: 14px;
+  font-size: 0.875rem;
   padding: 12px;
   min-height: 47px;
 }
 :global(.signup-form .form-field input):where(.root, .root *) {
-  font-size: 14px;
+  font-size: 0.875rem;
   padding: 12px;
   min-height: 47px;
 }
 :global(.signup-form form > .text-link):where(.root, .root *) {
-  font-size: 12px;
+  font-size: 0.75rem;
   margin-top: 12px;
 }
 :global(.auth-next):where(.root, .root *) {
   margin-top: 27px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 :global(.auth-step-buttons):where(.root, .root *) {
   display: flex;
@@ -128,7 +128,7 @@
 }
 :global(.auth-step-buttons .button):where(.root, .root *) {
   flex: 1;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 :global(.auth-step-buttons .button.secondary):where(.root, .root *) {
   flex: 0 0 90px;
@@ -137,7 +137,7 @@
   position: absolute;
   top: 0;
   left: 53px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 400;
   color: #8cadd9;
 }
@@ -145,7 +145,7 @@
   position: absolute;
   top: 0;
   left: 53px;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 400;
   color: #8cadd9;
 }
@@ -156,7 +156,7 @@
 :global(.preview-badge):where(.root, .root *) {
   margin-left: auto;
   color: #a8b4c4;
-  font-size: 11px;
+  font-size: 0.6875rem;
   white-space: nowrap;
 }
 :global(.consent-all):where(.root, .root *) {
@@ -200,16 +200,16 @@
   gap: 10px;
 }
 :global(.consent-list em):where(.root, .root *) {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #82a1c9;
   font-style: normal;
 }
 :global(.consent-list .text-link):where(.root, .root *) {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #b4bdc9;
 }
 :global(.signup-form .form-note):where(.root, .root *) {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #b3bbc7;
 }
 :global(.login-note):where(.root, .root *) {
@@ -231,7 +231,7 @@
 }
 @media (max-width: 1080px) {
   :global(.signup-progress > span):where(.root, .root *) {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 }
 @media (max-width: 1080px) {
@@ -265,12 +265,12 @@
 }
 @media (max-width: 650px) {
   :global(.login-form h2):where(.root, .root *) {
-    font-size: 33px;
+    font-size: 2.0625rem;
   }
 }
 @media (max-width: 650px) {
   :global(.login-form > p):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
@@ -283,7 +283,7 @@
 }
 @media (max-width: 650px) {
   :global(.auth-preview-label):where(.root, .root *) {
-    font-size: 11px;
+    font-size: 0.6875rem;
     bottom: 22px;
   }
 }
@@ -294,12 +294,12 @@
 }
 @media (max-width: 650px) {
   :global(.signup-form > h2):where(.root, .root *) {
-    font-size: 25px;
+    font-size: 1.5625rem;
   }
 }
 @media (max-width: 650px) {
   :global(.signup-form > .muted):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
@@ -315,7 +315,7 @@
 }
 @media (max-width: 650px) {
   :global(.signup-progress > span):where(.root, .root *) {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 }
 @media (max-width: 650px) {
@@ -325,17 +325,17 @@
 }
 @media (max-width: 650px) {
   :global(.signup-form .form-field input):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
   :global(.signup-form .form-field small):where(.root, .root *) {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
 }
 @media (max-width: 650px) {
   :global(.consent-list label):where(.root, .root *) {
-    font-size: 14px;
+    font-size: 0.875rem;
   }
 }
 @media (max-width: 650px) {
@@ -353,7 +353,7 @@
 :global(.auth-form-side):where(.root, .root *) {
   width: 370px;
   flex-shrink: 0;
-  border: 1px solid #dbdbdb;
+  border: 1px solid var(--line-strong);
   position: relative;
   justify-content: flex-start;
 }
@@ -372,7 +372,7 @@
 }
 :global(.login-form h2):where(.root, .root *) {
   font-size: 1.25rem;
-  color: #737373;
+  color: var(--muted);
   line-height: 1.5;
   font-weight: 600;
   margin-top: 0;
@@ -380,12 +380,12 @@
 :global(.login-form > p):where(.root, .root *) {
   font-size: 0.875rem;
   line-height: 1.7;
-  color: #737373;
+  color: var(--muted);
   margin-top: 15px;
 }
 :global(.login-divider):where(.root, .root *) {
   font-size: 0.75rem;
-  color: #737373;
+  color: var(--muted);
 }
 :global(.login-form .button.secondary):where(.root, .root *) {
   font-size: 0.875rem;
@@ -429,13 +429,13 @@
   font-size: 0.75rem;
 }
 :global(.consent-all):where(.root, .root *) {
-  background: #fafafa;
-  border-color: #dbdbdb;
-  color: #262626;
+  background: var(--surface-soft);
+  border-color: var(--line-strong);
+  color: var(--gray-800);
   font-size: 0.875rem;
 }
 :global(.consent-list label):where(.root, .root *) {
-  color: #262626;
+  color: var(--gray-800);
   font-size: 0.875rem;
 }
 @media (max-width: 1150px) {
@@ -514,7 +514,7 @@
 :global(.auth-place-photo):where(.root, .root *) {
   position: relative;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: var(--radius-xl);
   min-height: 460px;
   flex: 1;
 }

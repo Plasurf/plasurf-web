@@ -26,7 +26,7 @@
   gap: 10px;
   min-height: 42px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   font-size: 0.9375rem;
   cursor: pointer;
 }
@@ -147,7 +147,7 @@
   min-height: 34px;
   padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   color: #4a4a4a;
   font-size: 0.8125rem;
   font-weight: 550;
