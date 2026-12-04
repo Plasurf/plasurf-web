@@ -50,14 +50,8 @@ export abstract class FeedStore extends ProfilesStore {
       photos,
       createdAt: new Date(this.now()).toISOString(),
     };
-    const previous = this.db.posts;
-    this.db.posts = [post, ...previous];
-    try {
-      this.persist();
-    } catch (error) {
-      this.db.posts = previous;
-      throw error;
-    }
+    this.db.posts = [post, ...this.db.posts];
+    this.persist();
     return postSummary(post, account.profile, place);
   }
 
@@ -95,27 +89,15 @@ export abstract class FeedStore extends ProfilesStore {
     const next: StoredPost = {
       ...current, text, photos, updatedAt: new Date(this.now()).toISOString(), version: (current.version ?? 1) + 1,
     };
-    const previous = this.db.posts;
-    this.db.posts = previous.map((post, at) => at === index ? next : post);
-    try {
-      this.persist();
-    } catch (error) {
-      this.db.posts = previous;
-      throw error;
-    }
+    this.db.posts = this.db.posts.map((post, at) => at === index ? next : post);
+    this.persist();
     return postSummary(next, account.profile, place);
   }
 
   deletePost(postId: string) {
     const index = this.myPostIndex(postId);
-    const previous = this.db.posts;
-    this.db.posts = previous.filter((_, at) => at !== index);
-    try {
-      this.persist();
-    } catch (error) {
-      this.db.posts = previous;
-      throw error;
-    }
+    this.db.posts = this.db.posts.filter((_, at) => at !== index);
+    this.persist();
   }
 
   /** Where my post is in db.posts; a post I can't see is missing, someone else's is not mine. */

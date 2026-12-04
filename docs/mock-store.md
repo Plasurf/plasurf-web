@@ -46,7 +46,7 @@ src/dev/mock-panel.tsx  Mock 패널 화면
 | `plasurf.review-draft.v1:{프로필}:{장소}` | `localStorage` | 리뷰 임시 글 |
 | `plasurf.returnTo` | `sessionStorage` | 비회원이 로그인하러 떠난 화면 |
 
-저장된 형태를 읽을 수 없으면 초기 데이터로 다시 시작한다. 저장 공간이 가득 차면 `STORAGE_UNAVAILABLE`을 내고 바꾸기 전 상태로 되돌린다.
+저장된 형태를 읽을 수 없으면 초기 데이터로 다시 시작한다. 저장 공간이 가득 차면 `STORAGE_UNAVAILABLE`을 내고 마지막으로 저장된 상태로 되돌린다. 되돌리기는 `persist()`가 맡으므로 각 메서드는 바꾸고 `persist()`만 부르면 된다. 불러올 때의 정리 저장은 Mock 패널의 "저장 공간 가득 참"과 관계없이 저장한다.
 
 ## 데모 데이터
 

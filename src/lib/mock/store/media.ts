@@ -24,12 +24,7 @@ export class MediaStore extends SafetyStore {
       throw new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다른 사진을 선택해 주세요.", "unavailable");
     const id = `media-${crypto.randomUUID()}`;
     this.db.media[id] = { profileId: account.profile.id, url };
-    try {
-      this.persist();
-    } catch (error) {
-      delete this.db.media[id];
-      throw error;
-    }
+    this.persist();
     return { id, url };
   }
 }

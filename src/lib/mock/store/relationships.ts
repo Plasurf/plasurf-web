@@ -51,18 +51,10 @@ export abstract class RelationshipsStore extends NotificationsStore {
   }
 
   protected updateFollowing(account: Account, following: string[], closeFriends: string[]) {
-    const previous = { following: account.followingIds, closeFriends: account.closeFriendIds };
     account.followingIds = [...new Set(following)];
     account.closeFriendIds = closeFriends;
     account.profile.followingCount = account.followingIds.length;
-    try {
-      this.persist();
-    } catch (error) {
-      account.followingIds = previous.following;
-      account.closeFriendIds = previous.closeFriends;
-      account.profile.followingCount = previous.following.length;
-      throw error;
-    }
+    this.persist();
   }
 
   followRequests(direction: "received" | "sent"): FollowRequest[] {

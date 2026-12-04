@@ -38,7 +38,9 @@ export abstract class StoreCore {
       account.removedFollowerIds ??= [];
       account.profile.followingCount = account.followingIds.length;
     }
-    this.persist();
+    // Tidying saved data on load isn't a member's change: the simulated full
+    // storage must not stop the store from opening.
+    this.write();
   }
 
   private listeners = new Set<() => void>();
@@ -51,21 +53,39 @@ export abstract class StoreCore {
     return () => void this.listeners.delete(listener);
   };
 
+  /** The last state that reached storage, to return to when a save fails. */
+  private saved?: string;
+
+  /**
+   * Save the current state. If it can't be saved, the store goes back to the
+   * last saved state, so memory never keeps a change that wasn't stored and
+   * a method doesn't need to undo its own changes.
+   */
   protected persist() {
     // The Mock panel can make the browser storage look full.
-    if (this.db.dev?.storageFull) throw this.storageError();
+    if (this.db.dev?.storageFull) {
+      this.revert();
+      throw this.storageError();
+    }
     this.write();
   }
 
   /** Save without the simulated full storage (development settings). */
   protected write() {
+    const json = JSON.stringify(this.db);
     try {
-      this.storage.setItem(STORAGE_KEY, JSON.stringify(this.db));
+      this.storage.setItem(STORAGE_KEY, json);
     } catch {
+      this.revert();
       throw this.storageError();
     }
+    this.saved = json;
     this.version++;
     for (const listener of this.listeners) listener();
+  }
+
+  private revert() {
+    if (this.saved) this.db = JSON.parse(this.saved);
   }
 
   private storageError() {

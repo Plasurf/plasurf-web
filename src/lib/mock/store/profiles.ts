@@ -57,8 +57,6 @@ export abstract class ProfilesStore extends AccountsStore {
     }
     if (patch.visibility) next.visibility = patch.visibility;
     const previous = account.profile;
-    const previousHolds = { ...this.db.usernameHolds };
-    const previousRequests = structuredClone(this.db.followRequests);
     account.profile = next;
     // The released name stays unavailable to others for 30 days.
     if (released) this.db.usernameHolds[released] = this.now() + USERNAME_HOLD_DAYS * 86_400_000;
@@ -66,14 +64,7 @@ export abstract class ProfilesStore extends AccountsStore {
     if (previous.visibility === "private" && next.visibility === "public")
       for (const request of this.db.followRequests)
         if (request.recipientId === next.id && request.state === "pending") request.state = "approved";
-    try {
-      this.persist();
-    } catch (error) {
-      account.profile = previous;
-      this.db.usernameHolds = previousHolds;
-      this.db.followRequests = previousRequests;
-      throw error;
-    }
+    this.persist();
     return this.myProfile();
   }
 

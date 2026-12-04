@@ -117,3 +117,34 @@ test("operators can restrict my profile and reviews", () => {
   store.setRestriction({ kind: "review", placeId: review.placeId }, true);
   assert.equal(store.devSnapshot().myReviews.find((item) => item.placeId === review.placeId)?.restricted, true);
 });
+
+test("the store still opens after a reload with full storage on", () => {
+  const data = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  };
+  new MockEngine(storage).setStorageFull(true);
+  const reloaded = new MockEngine(storage);
+  assert.equal(reloaded.devSnapshot().settings.storageFull, true);
+  assert.throws(() => reloaded.updatePlaceRecord("p1", { memo: "저장 실패" }), { code: "STORAGE_UNAVAILABLE" });
+});
+
+test("a change that can't be saved is not kept in memory either", () => {
+  const store = setup();
+  const following = store.myProfile().followingCount;
+  const unread = store.notifications().unreadCount;
+  store.setStorageFull(true);
+  assert.throws(() => store.setBlocked("suggested-taeo", true), { code: "STORAGE_UNAVAILABLE" });
+  assert.throws(() => store.updatePlaceRecord("p1", { memo: "저장 실패" }), { code: "STORAGE_UNAVAILABLE" });
+  assert.throws(() => store.createPost({ placeId: "p1", text: "저장 실패", photoIds: [] }), { code: "STORAGE_UNAVAILABLE" });
+  const [notice] = store.notifications().items;
+  if (notice) assert.throws(() => store.openNotification(notice.id), { code: "STORAGE_UNAVAILABLE" });
+  store.setStorageFull(false);
+  assert.equal(store.blockedProfiles().length, 0);
+  assert.equal(store.myProfile().followingCount, following);
+  assert.notEqual(store.placeDetail("p1").myRecord?.memo, "저장 실패");
+  assert.ok(!store.placePosts("p1").some((post) => post.text === "저장 실패"));
+  assert.equal(store.notifications().unreadCount, unread);
+});
