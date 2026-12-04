@@ -90,7 +90,7 @@ export type Database = {
   identity: string;
   verifiedEmail: string | null;
   /** The active sign-up code; a new send replaces it, success uses it up. */
-  challenge: { email: string; expiresAt: number; attempts?: number } | null;
+  challenge: { id?: string; email: string; expiresAt: number; attempts?: number } | null;
   /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
   signupSends?: Record<string, number[]>;
   followRequests: StoredFollowRequest[];

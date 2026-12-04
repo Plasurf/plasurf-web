@@ -166,8 +166,7 @@ test("close-friend records: only profiles the author named close friends (policy
   const store = setup();
   // A second member signs up; then the demo account writes a close-friends record.
   store.startNewSignup();
-  store.sendSignupCode("reader@example.com");
-  store.verifySignupCode("reader@example.com", DEMO_CODE);
+  store.verifySignupCode(store.sendSignupCode("reader@example.com").challengeId, DEMO_CODE);
   store.completeSignup({ email: "reader@example.com", username: "reader", nickname: null,
     acceptedConsents: consents.map(({ key, version }) => ({ key, version })) });
   const reader = store.myProfile().id;

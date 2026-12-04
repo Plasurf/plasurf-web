@@ -1,3 +1,4 @@
+import { usesFakeServer } from "../api/transport";
 import { DataError } from "./errors";
 
 // What every data function goes through, whatever answers it (the mock
@@ -27,11 +28,11 @@ const FAILURE_MESSAGE: Record<DataError["kind"], string> = {
   unavailable: "잠시 후 다시 시도해 주세요. (Mock 장애)",
 };
 
-/** The Mock panel's failures, read only while the mock store answers. */
-type PanelFailures = () => Promise<{ failAll: boolean; failures: Record<string, DataError["kind"] | undefined> } | null>;
-let panelFailures: PanelFailures = async () => null;
-export function readPanelFailuresFrom(read: PanelFailures) {
-  panelFailures = read;
+/** The Mock panel's failures: only while the fake server (mock store) answers. */
+async function panelFailures() {
+  if (!usesFakeServer) return null;
+  const { mockEngine } = await import("../mock/instance");
+  return mockEngine().settings();
 }
 
 export async function runData<T>(name: string, run: () => Promise<T>): Promise<T> {

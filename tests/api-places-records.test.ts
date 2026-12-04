@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
+import { forgetAccess } from "../src/lib/api/session";
 import { api, ok } from "../src/lib/api/client";
 import { places } from "../src/lib/data/places";
 import { records, reviewVersion } from "../src/lib/data/records";
@@ -19,6 +20,7 @@ function useEngine() {
   });
   engine.setLatency(0);
   setMockEngine(engine);
+  forgetAccess();
   return engine;
 }
 

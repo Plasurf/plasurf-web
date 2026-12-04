@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
+import { forgetAccess, sendWithToken } from "../src/lib/api/session";
 import { API_BASE_URL } from "../src/lib/api/client";
-import { fakeFetch } from "../src/lib/api/fake/server";
 import { feed } from "../src/lib/data/feed";
 import { places } from "../src/lib/data/places";
 import { posts } from "../src/lib/data/posts";
@@ -22,13 +22,14 @@ function useEngine() {
   });
   engine.setLatency(0);
   setMockEngine(engine);
+  forgetAccess();
   return engine;
 }
 
 const fails = (code: string) => (error: unknown) => error instanceof DataError && error.code === code;
 
 function sendPost(key: string, body: object) {
-  return fakeFetch(new Request(`${API_BASE_URL}/places/p1/posts`, {
+  return sendWithToken(new Request(`${API_BASE_URL}/places/p1/posts`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "Idempotency-Key": key },
     body: JSON.stringify(body),
@@ -45,7 +46,7 @@ test("the same writing attempt makes one post", async () => {
   assert.equal((await posts.atPlace("p1")).items.filter(({ text }) => text === "한 번만 올라가야 해요").length, 1);
 
   await assert.rejects(posts.create({ placeId: "p1", text: "다른 내용", photoIds: [], attemptKey: "attempt-1" }), fails("IDEMPOTENCY_KEY_CONFLICT"));
-  const missingKey = await fakeFetch(new Request(`${API_BASE_URL}/places/p1/posts`, { method: "POST", body: JSON.stringify({ text: "키 없음" }) }));
+  const missingKey = await sendWithToken(new Request(`${API_BASE_URL}/places/p1/posts`, { method: "POST", body: JSON.stringify({ text: "키 없음" }) }));
   assert.equal(missingKey.status, 400);
   setMockEngine(undefined);
 });

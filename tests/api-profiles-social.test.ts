@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
+import { forgetAccess, sendWithToken } from "../src/lib/api/session";
 import { API_BASE_URL } from "../src/lib/api/client";
-import { fakeFetch } from "../src/lib/api/fake/server";
 import { notifications } from "../src/lib/data/notifications";
 import { profiles } from "../src/lib/data/profiles";
 import { records } from "../src/lib/data/records";
@@ -23,6 +23,7 @@ function useEngine() {
   });
   engine.setLatency(0);
   setMockEngine(engine);
+  forgetAccess();
   return engine;
 }
 
@@ -39,7 +40,7 @@ test("reports use the version that comes with the content", async () => {
   assert.deepEqual(again, { ...first, alreadyReported: true });
   await assert.rejects(safety.report({ target, version: "old", reason: "spam" }), fails("REPORT_CONTENT_CHANGED"));
 
-  const response = await fakeFetch(new Request(`${API_BASE_URL}/reports`, {
+  const response = await sendWithToken(new Request(`${API_BASE_URL}/reports`, {
     method: "POST",
     body: JSON.stringify({ targetType: "review", targetId: review.id, version, reason: "spam" }),
   }));

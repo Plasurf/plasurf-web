@@ -76,9 +76,9 @@ export function SignupEmailStep({ signup }: { signup: Signup }) {
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  const { remainingSends } = await accounts.sendSignupCode(email.trim());
+                  await accounts.sendSignupCode(email.trim());
                   form.setValue("code", "");
-                  notify(`새 인증 코드를 보냈어요. 이전 코드는 쓸 수 없어요. (10분 안에 ${remainingSends}번 더 받을 수 있어요)`);
+                  notify("새 인증 코드를 보냈어요. 이전 코드는 쓸 수 없어요.");
                 })
               }
             >

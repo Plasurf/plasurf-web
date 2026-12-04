@@ -3,6 +3,7 @@ import { mockEngine } from "../../mock/instance";
 import { routes, type Redirect, type WithStatus } from "./router";
 import "./routes";
 import { FAKE_STORAGE, receiveUpload } from "./media";
+import { checkToken } from "./tokens";
 
 // The fake member API: answers requests in the OpenAPI shape from the mock
 // store, in the same JS context as the app (decision 0009). Data clients
@@ -15,6 +16,11 @@ const STATUS_BY_KIND: Record<DataError["kind"], number> = {
   notFound: 404,
   conflict: 409,
   unavailable: 503,
+};
+
+/** Errors whose API status the kind alone doesn't say. */
+const STATUS_BY_CODE: Record<string, number> = {
+  EMAIL_CHALLENGE_RATE_LIMITED: 429,
 };
 
 let requestCount = 0;
@@ -50,7 +56,12 @@ export async function fakeFetch(request: Request): Promise<Response> {
     try {
       const text = request.method === "GET" || request.method === "DELETE" ? "" : await request.text();
       const body = text ? JSON.parse(text) : undefined;
-      const answer = await candidate.handler({ engine, params, query: url.searchParams, headers: request.headers, body } as never);
+      const context = { engine, params, query: url.searchParams, headers: request.headers, body } as never;
+      // Bearer routes: no token is a guest; a token for another or ended session is expired.
+      const token = candidate.auth === "bearer" ? checkToken(engine, request.headers.get("Authorization")) : "valid";
+      if (token === "expired")
+        return json(401, { code: "ACCESS_TOKEN_EXPIRED", message: "로그인 정보를 새로 받아야 해요.", requestId }, requestId);
+      const answer = await (token === "none" ? engine.asGuest(() => candidate.handler(context)) : candidate.handler(context));
       if (isWithStatus(answer)) return json(answer.status, answer.body, requestId);
       if (isRedirect(answer))
         return new Response(null, { status: 302, headers: { Location: answer.redirect, "X-Request-Id": requestId } });
@@ -60,7 +71,7 @@ export async function fakeFetch(request: Request): Promise<Response> {
       if (error instanceof SyntaxError)
         return json(400, { code: "VALIDATION_FAILED", message: "요청 형식을 확인해 주세요.", requestId }, requestId);
       if (error instanceof DataError)
-        return json(STATUS_BY_KIND[error.kind], { code: error.code, message: error.message, requestId }, requestId);
+        return json(STATUS_BY_CODE[error.code] ?? STATUS_BY_KIND[error.kind], { code: error.code, message: error.message, requestId }, requestId);
       console.error("[fake api]", request.method, path, error);
       return json(500, { code: "UNEXPECTED_ERROR", message: "요청을 처리하지 못했어요.", requestId }, requestId);
     }

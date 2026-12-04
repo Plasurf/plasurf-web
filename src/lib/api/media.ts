@@ -1,5 +1,7 @@
 import type { MediaRef } from "../data/types";
-import { API_BASE_URL, usesFakeServer, type ApiSchemas } from "./client";
+import type { ApiSchemas } from "./client";
+import { sendWithToken } from "./session";
+import { API_BASE_URL, usesFakeServer } from "./transport";
 
 // Member images come as { id, accessPath }: an API path that answers with a
 // redirect to a short-lived signed URL. An <img> can't send the member's
@@ -17,8 +19,7 @@ async function download(accessPath: string): Promise<string> {
     if (!location) throw new Error(`No image at ${accessPath}`);
     return location;
   }
-  // TODO(api 4단계): attach the member's Bearer token once sessions move to the API.
-  const response = await fetch(new Request(request, { redirect: "follow" }));
+  const response = await sendWithToken(new Request(request, { redirect: "follow" }));
   if (!response.ok) throw new Error(`No image at ${accessPath}`);
   return URL.createObjectURL(await response.blob());
 }

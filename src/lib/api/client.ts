@@ -1,35 +1,23 @@
 import createClient from "openapi-fetch";
 import { DataError } from "../data/errors";
 import type { components, paths } from "./schema";
+import { sendWithToken } from "./session";
+import { API_BASE_URL } from "./transport";
 
 // The member API client (contract: plasurf-docs design/api/openapi/member.yaml,
 // types generated into schema.d.ts by `pnpm api:types`). Data clients call it
 // and turn its answers into the domain types of lib/data/types.ts.
 //
-// Without NEXT_PUBLIC_API_BASE_URL the requests go to the fake server
-// (lib/api/fake), which answers in the API's shape from the mock store, in
-// the same JS context — no service worker (decision 0009).
+// Requests carry the member's access token (session.ts). Without
+// NEXT_PUBLIC_API_BASE_URL they go to the fake server (lib/api/fake), which
+// answers in the API's shape from the mock store, in the same JS context —
+// no service worker (decision 0009).
 
 export type ApiSchemas = components["schemas"];
 
-const configuredBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
-/** True while the fake server answers instead of a real member API. */
-export const usesFakeServer = !configuredBase;
-export const API_BASE_URL = configuredBase ?? "https://fake.plasurf.test/api/v1";
+export { API_BASE_URL, transport, usesFakeServer } from "./transport";
 
-/**
- * Sends a request: to the fake server while it answers (API paths and its
- * stand-in object storage), otherwise over the network.
- */
-export async function transport(request: Request): Promise<Response> {
-  if (usesFakeServer) {
-    const { fakeFetch } = await import("./fake/server");
-    return fakeFetch(request);
-  }
-  return fetch(request);
-}
-
-export const api = createClient<paths>({ baseUrl: API_BASE_URL, fetch: transport });
+export const api = createClient<paths>({ baseUrl: API_BASE_URL, fetch: sendWithToken });
 
 const KIND_BY_STATUS: Record<number, DataError["kind"]> = {
   400: "invalid",

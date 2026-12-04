@@ -106,6 +106,25 @@ export abstract class StoreCore {
     return Date.now() + (this.db.dev?.clockOffset ?? 0);
   }
 
+  /** The store's clock (the Mock panel can move it), for the fake API's tokens. */
+  currentTime() {
+    return this.now();
+  }
+
+  /**
+   * Runs a request without the signed-in session, as the API treats a
+   * request that carries no access token. Nothing is saved meanwhile.
+   */
+  asGuest<T>(run: () => T): T {
+    const session = this.db.session;
+    this.db.session = { state: "anonymous" };
+    try {
+      return run();
+    } finally {
+      this.db.session = session;
+    }
+  }
+
   protected account() {
     this.expireSession();
     if (this.db.session.state !== "authenticated")

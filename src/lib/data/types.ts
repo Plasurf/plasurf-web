@@ -347,7 +347,7 @@ export type SignupContext = {
 };
 
 /** A sign-up code was sent: valid 10 minutes, up to 10 tries. */
-export type SignupCode = { expiresAt: string; /** Sends left in the last 10 minutes (5 at most). */ remainingSends: number };
+export type SignupCode = { challengeId: string; expiresAt: string };
 
 export type NewAccount = {
   email: string;

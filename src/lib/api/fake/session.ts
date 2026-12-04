@@ -1,0 +1,92 @@
+import { DataError } from "../../data/errors";
+import type { MockEngine } from "../../mock/engine";
+import { invalid, requireMember } from "./params";
+import { route } from "./router";
+import { issueToken } from "./tokens";
+
+// Sessions, OAuth start and sign-up (member/authentication.yaml, member/signup.yaml).
+// These routes read the session cookie, which in the fake is the mock store's session.
+
+function sessionUnavailable() {
+  return new DataError("SESSION_UNAVAILABLE", "다시 로그인해 주세요.", "unauthenticated");
+}
+
+/** Sign-up routes answer 401 SIGNUP_SESSION_UNAVAILABLE without a sign-up in progress. */
+function inSignup<T>(run: () => T): T {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof DataError && error.code === "AUTHENTICATION_REQUIRED")
+      throw new DataError("SIGNUP_SESSION_UNAVAILABLE", "가입을 다시 시작해 주세요.", "unauthenticated");
+    throw error;
+  }
+}
+
+function accessSession(engine: MockEngine) {
+  const issued = issueToken(engine);
+  if (!issued) throw sessionUnavailable();
+  return issued;
+}
+
+route("post", "/auth/session/refresh", ({ engine, body }) => {
+  const { accessToken, expiresAt, profileId } = accessSession(engine);
+  // One profile per account for now: asking for another one finds nothing.
+  if (body?.profileId && body.profileId !== profileId) throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+  return { accessToken, expiresAt, profileId };
+}, { auth: "cookie" });
+
+route("delete", "/auth/session", ({ engine }) => {
+  engine.logout();
+}, { auth: "cookie" });
+
+route("get", "/me/account", ({ engine }) => {
+  requireMember(engine);
+  const info = engine.accountInfo()!;
+  return {
+    id: info.accountId,
+    email: info.email,
+    defaultProfileId: info.profileId,
+    profileId: info.profileId,
+    // The mock signs members in with Kakao only.
+    linkedProviders: ["kakao" as const],
+    hasPassword: false,
+  };
+});
+
+// The provider round trip is simulated: the session changes at once and the
+// result page reads it (the real API redirects through the provider and its callback).
+route("post", "/auth/oauth/{provider}/login", ({ engine }) => engine.startSocialLogin(), { auth: "cookie" });
+
+route("get", "/signup-sessions/current", ({ engine }) => inSignup(() => {
+  const status = engine.signupStatus();
+  return {
+    expiresAt: status.expiresAt,
+    signupMethod: "social" as const,
+    email: status.email,
+    emailVerified: status.emailVerified,
+    challenge: status.challenge,
+    requiredConsents: status.requiredConsents.map(({ key, version, url }) => ({ code: key, version, documentUrl: url })),
+  };
+}), { auth: "cookie" });
+
+route("post", "/signup-sessions/current/email-challenges", ({ engine, body }) => inSignup(() => {
+  if (typeof body?.email !== "string") throw invalid("이메일 주소를 확인해 주세요.");
+  return engine.sendSignupCode(body.email);
+}), { status: 201, auth: "cookie" });
+
+route("post", "/signup-sessions/current/email-verifications", ({ engine, body }) => inSignup(() => {
+  if (typeof body?.challengeId !== "string" || typeof body.code !== "string") throw invalid();
+  return { email: engine.verifySignupCode(body.challengeId, body.code).verifiedEmail, emailVerified: true as const };
+}), { auth: "cookie" });
+
+route("post", "/signup-sessions/current/complete", ({ engine, body }) => inSignup(() => {
+  if (!body || typeof body.username !== "string" || !Array.isArray(body.consents)) throw invalid();
+  engine.completeSignup({
+    // The verified address comes from the sign-up session.
+    email: "",
+    username: body.username,
+    nickname: body.nickname ?? null,
+    acceptedConsents: body.consents.map(({ code, version }) => ({ key: code as never, version })),
+  });
+  return accessSession(engine);
+}), { status: 201, auth: "cookie" });

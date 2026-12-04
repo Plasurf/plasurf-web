@@ -64,13 +64,13 @@ test("the mailbox shows sent codes, and a code can be expired", () => {
   const store = setup();
   store.startNewSignup();
   assert.equal(store.devSnapshot().session.state, "signupRequired");
-  store.sendSignupCode("new@example.com");
+  const sent = store.sendSignupCode("new@example.com");
   const [mail] = store.devSnapshot().outbox;
   assert.equal(mail.code, DEMO_CODE);
   assert.equal(mail.status, "유효");
   store.expireSignupCode();
   assert.equal(store.devSnapshot().outbox[0].status, "만료");
-  assert.throws(() => store.verifySignupCode("new@example.com", DEMO_CODE), { code: "CODE_EXPIRED" });
+  assert.throws(() => store.verifySignupCode(sent.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" });
 });
 
 test("moving the clock ages codes and NEW but keeps me signed in", () => {

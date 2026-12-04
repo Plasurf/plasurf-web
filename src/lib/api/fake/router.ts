@@ -38,11 +38,19 @@ export function withStatus<B>(status: number, body: B): WithStatus<B> {
 type Answer<O> = SuccessBody<O> | Redirect | WithStatus<SuccessBody<O>>;
 type Handler<O> = (context: Context<O>) => Answer<O> | Promise<Answer<O>>;
 
+/**
+ * How a route knows who is asking: the access token (`bearer`, the default;
+ * no token means a guest) or the browser's session cookie (`cookie`: refresh,
+ * sign-out, sign-up, OAuth start).
+ */
+export type RouteAuth = "bearer" | "cookie";
+
 export type Route = {
   method: string;
   pattern: RegExp;
   keys: string[];
   status: number;
+  auth: RouteAuth;
   handler: (context: Context<unknown>) => unknown;
 };
 
@@ -52,7 +60,7 @@ export function route<P extends keyof paths & string, M extends Method>(
   method: M,
   path: P,
   handler: Handler<Operation<P, M>>,
-  options: { status?: 200 | 201 } = {},
+  options: { status?: 200 | 201; auth?: RouteAuth } = {},
 ) {
   const keys: string[] = [];
   const source = path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, (_match, key: string) => {
@@ -64,6 +72,7 @@ export function route<P extends keyof paths & string, M extends Method>(
     pattern: new RegExp(`^${source}$`),
     keys,
     status: options.status ?? 200,
+    auth: options.auth ?? "bearer",
     handler: handler as Route["handler"],
   });
 }

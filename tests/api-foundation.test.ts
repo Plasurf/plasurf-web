@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
+import { forgetAccess } from "../src/lib/api/session";
 import { API_BASE_URL, ok, toDataError, usesFakeServer } from "../src/lib/api/client";
 import { fakeFetch } from "../src/lib/api/fake/server";
 import { apiMedia, accessPaths } from "../src/lib/api/fake/media";
@@ -21,6 +22,7 @@ function useEngine() {
     removeItem: (key) => void data.delete(key),
   });
   setMockEngine(engine);
+  forgetAccess();
   return engine;
 }
 

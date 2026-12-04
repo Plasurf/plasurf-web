@@ -849,16 +849,15 @@ test("signup enforces verification and current consent versions, creates an isol
     nickname: null,
     acceptedConsents: consents.map((c) => ({ key: c.key, version: c.version })),
   };
-  assert.throws(() => engine.completeSignup(body), { code: "EMAIL_NOT_VERIFIED" });
+  assert.throws(() => engine.completeSignup(body), { code: "SIGNUP_EMAIL_VERIFICATION_REQUIRED" });
   const sent = engine.sendSignupCode(body.email);
-  assert.equal(sent.remainingSends, 4);
-  assert.throws(() => engine.verifySignupCode(body.email, "000000"), { code: "CODE_INVALID" });
-  // Emails compare without case; the code verifies the same address.
-  engine.verifySignupCode("NEW@example.com", DEMO_CODE);
-  assert.throws(() => engine.verifySignupCode(body.email, DEMO_CODE), { code: "CODE_EXPIRED" }, "a code works once");
+  assert.ok(sent.challengeId);
+  assert.throws(() => engine.verifySignupCode(sent.challengeId, "000000"), { code: "EMAIL_CODE_INVALID" });
+  engine.verifySignupCode(sent.challengeId, DEMO_CODE);
+  assert.throws(() => engine.verifySignupCode(sent.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" }, "a code works once");
   assert.throws(
     () => engine.completeSignup({ ...body, acceptedConsents: [{ key: "privacy", version: "old" }] }),
-    { code: "CONSENTS_CHANGED" },
+    { code: "SIGNUP_CONSENTS_CHANGED" },
   );
   assert.throws(() => engine.completeSignup({ ...body, username: "admin" }), { code: "USERNAME_INVALID" });
   assert.throws(() => engine.completeSignup({ ...body, username: "slow.surfer" }), { code: "USERNAME_UNAVAILABLE" });
@@ -878,18 +877,23 @@ test("sign-up codes: 10 tries each, a new send replaces the code, 5 sends per 10
   const { engine } = setup();
   engine.selectIdentity("new");
   engine.simulateOAuthRedirect();
-  assert.throws(() => engine.sendSignupCode("Surfer@Example.com"), { code: "EMAIL_UNAVAILABLE" });
-  engine.sendSignupCode("try@example.com");
+  // Sending never says whether an address is taken; signing up checks it.
+  const taken = engine.sendSignupCode("Surfer@Example.com");
+  engine.verifySignupCode(taken.challengeId, DEMO_CODE);
+  assert.throws(() => engine.completeSignup({ email: "", username: "taken.address", nickname: null,
+    acceptedConsents: consents.map(({ key, version }) => ({ key, version })) }), { code: "SIGNUP_EMAIL_IN_USE" });
+  const first = engine.sendSignupCode("try@example.com");
   for (let i = 0; i < 9; i++)
-    assert.throws(() => engine.verifySignupCode("try@example.com", "000000"), { code: "CODE_INVALID" });
-  assert.throws(() => engine.verifySignupCode("try@example.com", "000000"), { code: "CODE_ATTEMPTS_EXCEEDED" });
-  assert.throws(() => engine.verifySignupCode("try@example.com", DEMO_CODE), { code: "CODE_ATTEMPTS_EXCEEDED" });
-  // A new code starts over.
-  engine.sendSignupCode("try@example.com");
-  assert.deepEqual(engine.verifySignupCode("try@example.com", DEMO_CODE), { verifiedEmail: "try@example.com" });
+    assert.throws(() => engine.verifySignupCode(first.challengeId, "000000"), { code: "EMAIL_CODE_INVALID" });
+  assert.throws(() => engine.verifySignupCode(first.challengeId, "000000"), { code: "EMAIL_CHALLENGE_UNAVAILABLE" });
+  assert.throws(() => engine.verifySignupCode(first.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" });
+  // A new code starts over; the old challenge no longer works.
+  const second = engine.sendSignupCode("try@example.com");
+  assert.throws(() => engine.verifySignupCode(first.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" });
+  assert.deepEqual(engine.verifySignupCode(second.challengeId, DEMO_CODE), { verifiedEmail: "try@example.com" });
   for (let i = 0; i < 3; i++) engine.sendSignupCode("TRY@example.com");
-  assert.throws(() => engine.sendSignupCode("try@example.com"), { code: "EMAIL_SEND_LIMIT_REACHED" });
-  assert.equal(engine.sendSignupCode("other@example.com").remainingSends, 4, "counted per address");
+  assert.throws(() => engine.sendSignupCode("try@example.com"), { code: "EMAIL_CHALLENGE_RATE_LIMITED" });
+  assert.ok(engine.sendSignupCode("other@example.com").challengeId, "counted per address");
 });
 
 test("name search returns matching locations, empty search results and consistent saved flags", async () => {

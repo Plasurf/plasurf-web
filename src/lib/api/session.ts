@@ -1,0 +1,98 @@
+import { DataError } from "../data/errors";
+import type { components } from "./schema";
+import { API_BASE_URL, transport } from "./transport";
+
+// The member's access token (policy: 인증 설계). It lives in memory only; the
+// refresh cookie (HttpOnly, the API's) gets a new one when the page opens, when
+// it runs out, or when the API says it expired. Requests without a token are
+// a guest's.
+
+type AccessSession = components["schemas"]["AccessSession"];
+
+/** Renew a little before the token runs out. */
+const EXPIRY_MARGIN_MS = 30_000;
+
+let access: { token: string; expiresAt: number; profileId: string } | null = null;
+/** Whether the refresh cookie was tried since the token was dropped (guests try once). */
+let tried = false;
+let refreshing: Promise<AccessSession | null> | null = null;
+
+export function setAccess(session: AccessSession | null) {
+  access = session && { token: session.accessToken, expiresAt: Date.parse(session.expiresAt), profileId: session.profileId };
+  tried = true;
+}
+
+/** Forget everything known: the next request asks the refresh cookie (a new store in tests). */
+export function forgetAccess() {
+  access = null;
+  tried = false;
+}
+
+/** Forget the token (sign-out); the next session check asks the cookie again. */
+export function clearAccess() {
+  access = null;
+  tried = true;
+}
+
+async function requestRefresh(): Promise<AccessSession | null> {
+  const response = await transport(new Request(`${API_BASE_URL}/auth/session/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  }));
+  if (response.status === 401 || response.status === 409) return null;
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new DataError(body?.code ?? "UNEXPECTED_ERROR", body?.message ?? "요청을 처리하지 못했어요.", "unavailable");
+  }
+  return response.json();
+}
+
+/**
+ * A new access token from the refresh cookie, or null without a usable
+ * session. One refresh at a time, also across tabs (the cookie rotates).
+ */
+export function refreshAccess(): Promise<AccessSession | null> {
+  refreshing ??= (async () => {
+    try {
+      const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+      const session = locks ? await locks.request("plasurf-refresh", requestRefresh) : await requestRefresh();
+      setAccess(session);
+      return session;
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+/** The token to send, renewing it first when needed. */
+export async function accessToken(): Promise<string | null> {
+  if (access && access.expiresAt - EXPIRY_MARGIN_MS > Date.now()) return access.token;
+  if (access || !tried) return (await refreshAccess())?.accessToken ?? null;
+  return null;
+}
+
+function withToken(request: Request, token: string | null) {
+  if (!token) return request;
+  const headers = new Headers(request.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return new Request(request, { headers });
+}
+
+/**
+ * Sends an API request with the member's token. When the API says the token
+ * expired (ACCESS_TOKEN_EXPIRED), renews it once and sends the request again;
+ * without a session the retry goes as a guest.
+ */
+export async function sendWithToken(request: Request): Promise<Response> {
+  if (!request.url.startsWith(API_BASE_URL)) return transport(request);
+  const retry = request.clone();
+  const token = await accessToken();
+  const response = await transport(withToken(request, token));
+  if (response.status !== 401 || !token) return response;
+  const code = (await response.clone().json().catch(() => null))?.code;
+  if (code !== "ACCESS_TOKEN_EXPIRED") return response;
+  const renewed = await refreshAccess();
+  return transport(withToken(retry, renewed?.accessToken ?? null));
+}

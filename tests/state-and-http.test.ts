@@ -5,6 +5,7 @@ import { profiles } from "../src/lib/data/profiles";
 import { records } from "../src/lib/data/records";
 import { relationships } from "../src/lib/data/relationships";
 import { setMockEngine } from "../src/lib/mock/instance";
+import { forgetAccess } from "../src/lib/api/session";
 import assert from "node:assert/strict";
 import { QueryObserver } from "@tanstack/react-query";
 import { MockEngine } from "../src/lib/mock/engine";
@@ -31,6 +32,7 @@ function transport() {
     },
   });
   setMockEngine(engine);
+  forgetAccess();
   return {
     engine,
     close() {
