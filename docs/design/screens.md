@@ -121,6 +121,8 @@
 
 **계정 설정** 탭에는 현재 계정과 로그아웃 도구를 둔다. 로그아웃은 같은 팝업 안에서 확인한 후 세션을 종료하고 로그인 화면으로 이동하며, 실패하면 오류를 표시해 다시 시도할 수 있다. 프로필 페이지 본문에는 로그아웃 버튼을 두지 않는다. 설정 탭은 키보드 좌우 방향키·Home·End로 전환할 수 있다.
 
+**계정 설정** 탭의 계정 이름 아래에 **로그인 수단**을 둔다. 등록 이메일, 비밀번호(설정됨/아직 없어요 + **설정하기**·**바꾸기**: 등록 이메일로 링크를 보냄), 카카오·네이버·구글(연결됨 또는 **연결하기**)을 한 줄씩 보여주고, 연결 해제는 아직 지원하지 않는다고 적는다. `/profile?settings=account`로 이 탭을 바로 열 수 있다.
+
 **계정 설정** 탭의 로그아웃 아래에 빨간 **계정 탈퇴**를 둔다. 누르면 **계정을 탈퇴할까요?** 창이 열린다.
 
 1. 안내: 바로 로그아웃되고 모든 프로필·저장·리뷰·게시글이 다른 사람에게 보이지 않는다. 30일 안에는 등록 이메일로 취소할 수 있고, 30일이 지나면 계정과 사진이 지워진다. 등록 이메일을 보여주고 **인증 코드 받기**로 코드를 보낸다.
@@ -131,7 +133,20 @@
 
 로그인·가입·로그인 결과·탈퇴 취소 화면은 `AuthFrame`을 쓴다. 데스크톱은 왼쪽(화면의 약 절반)을 장소 사진으로 꽉 채우고, 아래쪽 그라데이션 위에 "장소를 모으다. 취향을 찾다."와 한 줄 소개를 흰 글자로 둔다. 사진은 스크롤해도 고정이다. 오른쪽은 테두리 없이 최대 380px 너비로 세로 가운데에 로고 → 제목 → 본문 → 버튼을 왼쪽 정렬로 쌓는다. 900px 이하에서는 사진이 위쪽 띠(화면 높이의 약 1/3)가 되고 그 아래에 같은 내용을 둔다.
 
-로그인 화면은 제목 "나의 다음 장소를 만날 시간.", 소개 두 줄, 꽉 찬 너비의 **카카오로 계속하기**(노랑)와 **로그인 없이 둘러보기**(보조 버튼)로 구성한다. 제목·본문·버튼 묶음 스타일은 [auth-content.module.css](../../src/features/auth/components/auth-content.module.css)를 함께 쓴다.
+로그인 화면은 제목 "나의 다음 장소를 만날 시간."과 소개 두 줄 아래에 이메일·비밀번호 칸과 **로그인** 버튼, 그 아래 **비밀번호를 잊으셨나요?** · **이메일로 가입하기**를 둔다. "또는 소셜 계정으로" 구분선 아래에 꽉 찬 너비의 **카카오로 계속하기**(노랑)·**네이버로 계속하기**(초록)·**구글로 계속하기**(흰 바탕, 테두리)를, 맨 아래 작은 **로그인 없이 둘러보기** 링크를 둔다. 틀린 이메일·비밀번호는 이유를 구분하지 않고 폼 아래에 안내한다. 탈퇴 예약 중인 계정이 맞는 비밀번호로 로그인하면 탈퇴 취소 화면으로 간다.
+
+**소셜 인증 결과**(`/auth/oauth/result?provider=…&result=…`, 예전 `/auth/result`는 이리로 보낸다): 로그인·가입·탈퇴 취소·연결 완료는 바로 다음 화면으로 넘어간다(연결 완료는 "○○ 계정을 연결했어요" 알림과 함께 계정 설정 탭으로). 그 밖의 결과는 제목과 안내 문장, 버튼 하나를 보여준다.
+
+| 결과 | 안내 | 버튼 |
+|---|---|---|
+| `linkRequired` | 이 ○○ 계정은 Plasurf 계정에 연결되어 있지 않다. 원래 방법으로 로그인한 뒤 설정에서 연결 | 로그인으로 |
+| `linkConflict` | 다른 Plasurf 계정에 연결됐거나 이미 같은 공급자의 다른 계정이 연결됨 | 계정 설정으로 |
+| `accountUnavailable` | 탈퇴했거나 이용이 제한된 계정 | 로그인으로 |
+| `cancelled`·`restartRequired`·`providerUnavailable`·`failed` | 취소됨 / 처음부터 다시 / 잠시 뒤 또는 다른 방법 / 다시 시도 | 로그인으로 |
+
+**이메일 가입**: 로그인 화면의 **이메일로 가입하기**로 시작하고, 소셜 가입과 같은 3단계를 쓴다. 2단계(프로필)에서 닉네임 아래에 **비밀번호**와 **비밀번호 확인**을 받는다(10~128자, 다르면 안내). 사용자명은 입력이 멈추고 0.4초 뒤 사용 가능 여부를 확인해 칸 아래에 "쓸 수 있는 이름이에요."(초록) 또는 "이미 쓰이고 있거나 잠시 쓸 수 없는 이름이에요."(빨강)를 보여준다. 프로필 편집의 사용자명도 같은 확인을 한다.
+
+**비밀번호 찾기**(`/password/forgot`): 이메일을 넣고 **링크 받기**를 누르면 "가입된 이메일이라면 ○○로 비밀번호 설정 링크를 보냈어요. 링크는 30분 동안 쓸 수 있어요."를 보여준다. **재설정**(`/password/reset?token=…`)은 링크를 먼저 확인해, 쓸 수 없으면 **새 링크 받기**를, 쓸 수 있으면 새 비밀번호·확인 칸을 보여준다. 바꾸면 "모든 기기에서 로그아웃됐어요. 새 비밀번호로 다시 로그인해 주세요."와 **로그인하기**를 보여준다. 제목·본문·버튼 묶음 스타일은 [auth-content.module.css](../../src/features/auth/components/auth-content.module.css)를 함께 쓴다.
 
 ## 탈퇴 취소
 
@@ -161,6 +176,8 @@
 프로필과 통합 목록은 [profile.tsx](../../src/features/profiles/components/profile.tsx), [profile-places.tsx](../../src/features/profiles/components/profile-places.tsx)에 있다.
 
 프로필 편집과 사진 선택은 [profile-editor.tsx](../../src/features/profiles/components/profile-editor.tsx)에 있다.
+
+로그인 화면은 [login-screen.tsx](../../src/features/auth/components/login-screen.tsx), 소셜 인증 결과는 [auth-result-screen.tsx](../../src/features/auth/components/auth-result-screen.tsx), 비밀번호 찾기·재설정은 [password-screens.tsx](../../src/features/account/components/password-screens.tsx), 로그인 수단은 [sign-in-methods.tsx](../../src/features/account/components/sign-in-methods.tsx)에 있다.
 
 계정 탈퇴 창은 [withdrawal-dialog.tsx](../../src/features/account/components/withdrawal-dialog.tsx), 탈퇴 예약 안내와 탈퇴 취소 화면은 [recovery-screen.tsx](../../src/features/account/components/recovery-screen.tsx)에 있다.
 

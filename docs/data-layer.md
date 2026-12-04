@@ -21,13 +21,20 @@
 | 함수 | 하는 일 | 회원 API |
 |---|---|---|
 | `session()` | 현재 세션: 비회원 / 가입 필요 / 회원. 갱신 쿠키로 Access 토큰을 받으면 회원, 아니면 가입 세션이 있는지 확인 | `POST /auth/session/refresh`, `GET /me/account`, `GET /signup-sessions/current` |
+| `login(email, password)` | 이메일·비밀번호 로그인. 틀리면 `INVALID_CREDENTIALS`(이유 구분 없음), 탈퇴 예약 중이면 409 `WITHDRAWAL_PENDING`(탈퇴 취소 화면으로) | `POST /auth/session` |
 | `logout()` | 이 로그인 세션 종료, 토큰을 버림 | `DELETE /auth/session` |
-| `startSocialLogin("kakao")` | 소셜 로그인 시작, 이어서 갈 주소 반환 | `POST /auth/oauth/{provider}/login` |
+| `startSocialLogin(provider)` | 카카오·네이버·구글 로그인 시작, 결과 화면 주소 반환 | `POST /auth/oauth/{provider}/login` |
+| `startEmailSignup()` | 이메일 가입 시작(가입 세션) | `POST /signup-sessions` |
+| `checkUsername(username)` | 사용자명을 지금 쓸 수 있는지(회원·가입 중). 선점하지 않음. 내 현재 이름은 쓸 수 있음 | `POST /profile-username-checks` |
+| `account()` | 내 계정의 등록 이메일·연결한 소셜 공급자·비밀번호 설정 여부 | `GET /me/account` |
+| `linkProvider(provider)` | 소셜 로그인 수단 연결 시작(공급자마다 하나, 해제는 아직 없음) | `POST /auth/oauth/{provider}/link` |
+| `requestPasswordReset(email)` | 비밀번호 설정 링크 요청. 계정이 있는지와 관계없이 같은 응답. 주소당 1시간 3회, 링크는 30분 | `POST /auth/password-reset-requests` |
+| `validateResetLink(token)` | 링크를 아직 쓸 수 있는지(만료 시각). 아니면 `LINK_INVALID` | `POST /auth/link-validations` |
+| `resetPassword(token, password)` | 새 비밀번호 설정. 계정의 모든 세션이 끝나고 다시 로그인 | `POST /auth/password-resets` |
 | `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 버전, 인증된 이메일. 동의 문서 제목은 코드로 웹이 붙임(`CONSENT_TITLES`) | `GET /signup-sessions/current` |
 | `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음. 가입된 주소인지는 알려주지 않음 | `POST /signup-sessions/current/email-challenges` |
 | `verifySignupCode(email, code)` | 지금 가입 세션의 인증 요청(`challengeId`)에 코드를 확인. 성공한 코드는 다시 쓸 수 없음 | `POST /signup-sessions/current/email-verifications` |
-| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀 | `POST /signup-sessions/current/complete` |
-| `email()` | 로그인한 계정의 등록 이메일(계정 인증 코드가 가는 곳) | `GET /me/account` |
+| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀. 이메일 가입은 비밀번호를 함께 보냄 | `POST /signup-sessions/current/complete` |
 | `sendWithdrawalCode()` | 탈퇴 인증 코드를 등록 이메일로 발송. 계정당 10분에 5회 | `POST /me/account/withdrawal/email-challenges` |
 | `scheduleWithdrawal(challengeId, code)` | 탈퇴 예약. 모든 프로필과 콘텐츠가 숨겨지고 세션이 끝남. 복구 마감(`recoveryDeadline`, 30일 뒤) 반환 | `POST /me/account/withdrawal` |
 | `withdrawalRecovery()` | 탈퇴 예약 중인 계정이 다시 로그인한 뒤(복구 전용 쿠키) 취소할 수 있는 마감 시각. 쿠키가 없거나 만료되면 `WITHDRAWAL_RECOVERY_UNAVAILABLE` | `GET /auth/withdrawal-recovery` |
@@ -36,6 +43,10 @@
 한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`, 넘으면 429 `EMAIL_CHALLENGE_RATE_LIMITED`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 이미 가입된 주소는 가입을 마칠 때 `SIGNUP_EMAIL_IN_USE`로 알린다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
 
 탈퇴: 탈퇴 예약 중인 계정이 마감(`RECOVERY_DAYS`) 안에 다시 로그인하면 회원 세션 대신 복구 전용 쿠키를 받는다(OAuth 결과 `withdrawalPending`, 비밀번호 로그인은 409 `WITHDRAWAL_PENDING`). 이 쿠키로 `RECOVERY_SESSION_MINUTES`(30분) 안에 취소할 수 있다. 마감이 지나면 로그인 결과는 `accountUnavailable`이다. 예약 중에는 다른 회원에게 프로필·기록·게시글이 보이지 않는다.
+
+비밀번호: NFC 정규화 후 코드 포인트 10~128자(`MIN_PASSWORD`, `MAX_PASSWORD`), 앞뒤 공백도 비밀번호의 일부다. 문자 조합은 강제하지 않고 흔한 비밀번호는 거절한다(`PASSWORD_INVALID`, [password.ts](../src/lib/data/password.ts)).
+
+로그인 수단: 소셜 로그인은 그 공급자가 연결된 계정이면 로그인되고, 계정은 있지만 연결되지 않은 공급자면 `linkRequired`(원래 방법으로 로그인한 뒤 설정에서 연결)다. 처음 보는 사람이면 그 공급자로 가입을 시작한다.
 
 인증 코드 오류: 틀린 코드는 `EMAIL_CODE_INVALID`(같은 코드로 다시 입력), 만료·소진·이미 쓴 코드는 `EMAIL_CHALLENGE_UNAVAILABLE`(새 코드를 받아야 함).
 
@@ -142,11 +153,11 @@
 
 | kind | code |
 |---|---|
-| `invalid` | `EMAIL_CHALLENGE_RATE_LIMITED` `EMAIL_CODE_INVALID` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `INVALID_CURSOR` `VALIDATION_FAILED` |
-| `unauthenticated` | `AUTHENTICATION_REQUIRED` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` `WITHDRAWAL_RECOVERY_UNAVAILABLE` |
+| `invalid` | `PASSWORD_INVALID` `EMAIL_CHALLENGE_RATE_LIMITED` `EMAIL_CODE_INVALID` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `INVALID_CURSOR` `VALIDATION_FAILED` |
+| `unauthenticated` | `AUTHENTICATION_REQUIRED` `INVALID_CREDENTIALS` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` `WITHDRAWAL_RECOVERY_UNAVAILABLE` |
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
-| `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
-| `conflict` | `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
+| `notFound` | `NOT_FOUND` `LINK_INVALID` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
+| `conflict` | `WITHDRAWAL_PENDING` `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
 | `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
