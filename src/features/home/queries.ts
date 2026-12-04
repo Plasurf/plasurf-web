@@ -9,7 +9,7 @@ export function useMapHighlights() {
   const accountId = useAccountId();
   const ready = usePublicDataReady();
   return useQuery({
-    queryKey: [...keys.account(accountId), "map-highlights"],
+    queryKey: keys.mapHighlights(accountId),
     queryFn: places.highlights,
     enabled: ready,
   });

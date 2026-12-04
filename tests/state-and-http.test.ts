@@ -11,7 +11,7 @@ import { MockEngine } from "../src/lib/mock/engine";
 import { accounts } from "../src/lib/data/accounts";
 import { media } from "../src/lib/data/media";
 import { createQueryClient } from "../src/shared/query/client";
-import { keys } from "../src/shared/query/keys";
+import { AFFECTED_BY, keys, refreshScopes } from "../src/shared/query/keys";
 import { updateRecordCache } from "../src/features/places/cache";
 import { refreshRelationships } from "../src/features/relationships/queries";
 import { synchronizeSession } from "../src/features/auth/session";
@@ -131,10 +131,10 @@ test("follow updates invalidate the current account's feed while preserving unre
   const client = createQueryClient();
   try {
     client.setQueryData(keys.session, await accounts.session());
-    const feedKey = keys.followingReviewFeed("demo");
+    const feedKey = keys.reviewFeed("demo");
     await client.fetchQuery({ queryKey: feedKey, queryFn: feed.reviews });
     client.setQueryData(["account", "demo", "place-options"], { stable: true });
-    client.setQueryData(keys.followingReviewFeed("other"), { items: [] });
+    client.setQueryData(keys.reviewFeed("other"), { items: [] });
     const cards = keys.profileCards("demo", "suggested-hana");
     const record = [...keys.profileRecords("demo", "suggested-hana"), "p6"];
     const unrelatedRecord = [...keys.profileRecords("demo", "friend-1"), "p1"];
@@ -161,7 +161,7 @@ test("follow updates invalidate the current account's feed while preserving unre
       false,
     );
     assert.equal(
-      client.getQueryState(keys.followingReviewFeed("other"))?.isInvalidated,
+      client.getQueryState(keys.reviewFeed("other"))?.isInvalidated,
       false,
     );
   } finally {
@@ -180,7 +180,7 @@ test("a session transition removes private caches, including late in-flight resp
     let resolve!: (value: object) => void;
     const oldRequest = client
       .fetchQuery({
-        queryKey: keys.profile("demo"),
+        queryKey: keys.myProfile("demo"),
         queryFn: () =>
           new Promise<object>((done) => {
             resolve = done;
@@ -239,4 +239,16 @@ test("late mutations cannot recreate private caches after logout", async () => {
     client.clear();
     fixture.close();
   }
+});
+
+test("refreshScopes invalidates only the listed scopes of one account", async () => {
+  const client = createQueryClient();
+  client.setQueryData(keys.records("demo", "saved"), { items: [] });
+  client.setQueryData(keys.placeOptions("demo"), { categories: [] });
+  client.setQueryData(keys.records("other", "saved"), { items: [] });
+  await refreshScopes(client, "demo", AFFECTED_BY.myRecord);
+  assert.equal(client.getQueryState(keys.records("demo", "saved"))?.isInvalidated, true);
+  assert.equal(client.getQueryState(keys.placeOptions("demo"))?.isInvalidated, false);
+  assert.equal(client.getQueryState(keys.records("other", "saved"))?.isInvalidated, false);
+  client.clear();
 });

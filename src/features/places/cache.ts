@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { PlaceDetail, PlaceRecord } from "../../lib/data/types";
-import { keys } from "../../shared/query/keys";
+import { AFFECTED_BY, keys, refreshScopes } from "../../shared/query/keys";
 import { isCurrentAccount } from "../../shared/query/account";
 
 export async function updateRecordCache(
@@ -20,13 +20,8 @@ export async function updateRecordCache(
           : detail.savedMemberCount + Number(record.saved) - Number(!!detail.myRecord?.saved),
       },
   );
-  await client.invalidateQueries({
-    predicate: (query) =>
-      query.queryKey[0] === "account" &&
-      query.queryKey[1] === accountId &&
-      (["records", "explore", "profile-cards", "review-feed"].includes(
-        String(query.queryKey[2]),
-      ) ||
-        (query.queryKey[2] === "place" && query.queryKey[3] === id)),
-  });
+  await Promise.all([
+    refreshScopes(client, accountId, AFFECTED_BY.myRecord),
+    client.invalidateQueries({ queryKey: keys.place(accountId, id) }),
+  ]);
 }

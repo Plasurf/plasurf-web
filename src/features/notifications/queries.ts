@@ -5,13 +5,12 @@ import type { NotificationList } from "@/lib/data/types";
 import { keys } from "@/shared/query/keys";
 import { useAccountId } from "../auth/queries";
 
-const notificationsKey = (accountId: string | null) => [...keys.account(accountId), "notifications"];
 
 /** My notifications and how many are unread (the bell's badge). */
 export function useNotifications() {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: notificationsKey(accountId),
+    queryKey: keys.notifications(accountId),
     queryFn: notifications.list,
     enabled: !!accountId,
   });
@@ -24,12 +23,12 @@ export function useOpenNotification() {
   return useMutation({
     mutationFn: notifications.open,
     onMutate: (id) => {
-      client.setQueryData<NotificationList>(notificationsKey(accountId), (list) => {
+      client.setQueryData<NotificationList>(keys.notifications(accountId), (list) => {
         if (!list) return list;
         const items = list.items.map((item) => (item.id === id ? { ...item, read: true } : item));
         return { items, unreadCount: items.filter((item) => !item.read).length };
       });
     },
-    onSettled: () => client.invalidateQueries({ queryKey: notificationsKey(accountId) }),
+    onSettled: () => client.invalidateQueries({ queryKey: keys.notifications(accountId) }),
   });
 }

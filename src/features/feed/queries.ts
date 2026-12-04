@@ -9,7 +9,7 @@ import { useAccountId, usePublicDataReady } from "../auth/queries";
 export function useFollowingReviewFeed() {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: keys.followingReviewFeed(accountId),
+    queryKey: keys.reviewFeed(accountId),
     queryFn: async () => ({ items: await feed.reviews(), nextCursor: null }),
     enabled: !!accountId,
   });
@@ -19,7 +19,7 @@ export function useFollowingReviewFeed() {
 export function useHomeTimeline() {
   const accountId = useAccountId();
   const query = useQuery({
-    queryKey: [...keys.followingReviewFeed(accountId), "home"],
+    queryKey: keys.homeFeed(accountId),
     queryFn: feed.home,
     enabled: !!accountId,
   });
@@ -32,5 +32,5 @@ export function useHomeTimeline() {
 export function useDiscoveryPlaces() {
   const accountId = useAccountId();
   const ready = usePublicDataReady();
-  return useQuery({ queryKey: [...keys.account(accountId), "discovery-places"], queryFn: places.recommended, enabled: ready });
+  return useQuery({ queryKey: keys.discoveryPlaces(accountId), queryFn: places.recommended, enabled: ready });
 }

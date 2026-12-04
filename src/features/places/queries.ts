@@ -8,13 +8,13 @@ import { records } from "@/lib/data/records";
 import { updateRecordCache } from "./cache";
 import { MAP_PAGE_LIMIT, snapArea, type MapArea } from "./map-area";
 
-// Explore queries share the "explore" key so saves and follows refresh them
-// (see the invalidation in places/cache.ts and profiles/cache.ts).
+// Explore queries share the "explore" scope so saves and follows refresh them
+// (AFFECTED_BY in shared/query/keys.ts).
 export function usePlaceSearch(query: string, { enabled = true } = {}) {
   const accountId = useAccountId();
   const ready = usePublicDataReady();
   return useQuery({
-    queryKey: [...keys.account(accountId), "explore", "search", query],
+    queryKey: keys.placeSearch(accountId, query),
     enabled: ready && !!query && enabled,
     queryFn: () => places.search(query),
   });
@@ -36,7 +36,7 @@ export function useAreaPlaces(area: MapArea | undefined, query: string) {
   // centre would only split the cache for the same bounds.
   const keyArea = snapped && (query ? snapped : snapped.bounds);
   return useQuery({
-    queryKey: [...keys.account(accountId), "explore", "area", query, keyArea],
+    queryKey: keys.placeArea(accountId, query, keyArea),
     // Friends' places need a member; a keyword search works for guests too.
     enabled: (query ? ready : !!accountId) && !!snapped,
     placeholderData: keepPreviousData,
@@ -74,7 +74,7 @@ export function useMyRecords(view: "saved" | "recorded") {
 export function useFollowingRecords(id: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.account(accountId), "following-records", id],
+    queryKey: keys.friendReviews(accountId, id),
     queryFn: async () => ({ items: await records.friendsReviews(id), nextCursor: null }),
     enabled: !!accountId && !!id,
   });
@@ -82,7 +82,7 @@ export function useFollowingRecords(id: string) {
 export function usePlaceSavers(id: string) {
   const accountId = useAccountId();
   return useInfiniteQuery({
-    queryKey: [...keys.account(accountId), "savers", id, "pages"],
+    queryKey: keys.savers(accountId, id),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => places.savers(id, pageParam ?? undefined),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
@@ -97,7 +97,7 @@ export function usePlaceOptions(enabled = true) {
   const accountId = useAccountId();
   const ready = usePublicDataReady();
   return useQuery({
-    queryKey: [...keys.account(accountId), "place-options"],
+    queryKey: keys.placeOptions(accountId),
     queryFn: places.options,
     enabled: ready && enabled,
     staleTime: Infinity,
@@ -115,5 +115,5 @@ export function usePatchRecord() {
 }
 
 export function usePlaceDescription(id: string) {
-  return useQuery({ queryKey: ["place-description", id], queryFn: () => places.description(id) });
+  return useQuery({ queryKey: keys.placeDescription(id), queryFn: () => places.description(id) });
 }

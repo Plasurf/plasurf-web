@@ -27,11 +27,7 @@ export function usePublicDataReady() {
 export function useSignupContext(enabled: boolean) {
   const { data: session } = useSession();
   return useQuery({
-    queryKey: [
-      ...keys.account(null),
-      "signup-context",
-      session?.state === "signupRequired" ? session.expiresAt : null,
-    ],
+    queryKey: keys.signupContext(session?.state === "signupRequired" ? session.expiresAt : null),
     queryFn: accounts.signupContext,
     enabled: enabled && session?.state === "signupRequired",
   });
@@ -42,8 +38,6 @@ export function useVerifyEmail() {
     mutationFn: ({ email, code }: { email: string; code: string }) =>
       accounts.verifySignupCode(email, code),
     onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: [...keys.account(null), "signup-context"],
-      }),
+      client.invalidateQueries({ queryKey: keys.signupContexts() }),
   });
 }

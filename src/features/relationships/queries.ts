@@ -4,28 +4,14 @@ import { relationships } from "@/lib/data/relationships";
 import { safety } from "@/lib/data/safety";
 import type { ReportTarget } from "@/lib/data/types";
 import { isCurrentAccount } from "@/shared/query/account";
-import { keys } from "@/shared/query/keys";
+import { AFFECTED_BY, keys, refreshScopes } from "@/shared/query/keys";
 import { useAccountId } from "../auth/queries";
 
 // Screens reach follows, requests, close friends, blocks and reports only
 // through lib/data. Every change can alter what the current profile may see,
 // so the affected account queries are refreshed together.
 
-const relationshipKeys = {
-  relationship: (accountId: string | null, profileId: string) =>
-    [...keys.account(accountId), "relationship", profileId] as const,
-  requests: (accountId: string | null, direction: "received" | "sent") =>
-    [...keys.account(accountId), "follow-requests", direction] as const,
-  closeFriends: (accountId: string | null) => [...keys.account(accountId), "close-friends"] as const,
-  blocked: (accountId: string | null) => [...keys.account(accountId), "blocked"] as const,
-};
 
-// Queries whose contents depend on who follows or blocks whom.
-const AFFECTED = new Set([
-  "me-profile", "person", "relationship", "connections", "notifications", "follow-requests",
-  "close-friends", "blocked", "review-feed", "posts", "following-records", "savers", "explore",
-  "profile-search", "suggested-profiles", "profile-cards", "profile-record",
-]);
 
 /**
  * Refresh what a relationship change can affect. The changed profile's places
@@ -37,10 +23,7 @@ export async function refreshRelationships(client: QueryClient, accountId: strin
     profileId && client.resetQueries({ queryKey: keys.profileCards(accountId, profileId) }),
     profileId && client.resetQueries({ queryKey: keys.profileRecords(accountId, profileId) }),
   ]);
-  await client.invalidateQueries({
-    predicate: ({ queryKey }) =>
-      queryKey[0] === "account" && queryKey[1] === accountId && AFFECTED.has(String(queryKey[2])),
-  });
+  await refreshScopes(client, accountId, AFFECTED_BY.relationship);
 }
 
 function useRelationshipMutation<T extends { profileId?: string }>(run: (input: T) => Promise<unknown>) {
@@ -56,7 +39,7 @@ function useRelationshipMutation<T extends { profileId?: string }>(run: (input: 
 export function useRelationship(profileId: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: relationshipKeys.relationship(accountId, profileId),
+    queryKey: keys.relationship(accountId, profileId),
     queryFn: () => relationships.get(profileId),
     enabled: !!accountId && !!profileId,
   });
@@ -67,7 +50,7 @@ export function useRelationships(profileIds: string[]) {
   const accountId = useAccountId();
   const queries = useQueries({
     queries: profileIds.map((profileId) => ({
-      queryKey: relationshipKeys.relationship(accountId, profileId),
+      queryKey: keys.relationship(accountId, profileId),
       queryFn: () => relationships.get(profileId),
       enabled: !!accountId,
     })),
@@ -95,7 +78,7 @@ export function useDecideFollowRequest() {
 export function useCloseFriends(enabled = true) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: relationshipKeys.closeFriends(accountId),
+    queryKey: keys.closeFriends(accountId),
     queryFn: relationships.closeFriends,
     enabled: !!accountId && enabled,
   });
@@ -109,7 +92,7 @@ export function useSetCloseFriend() {
 export function useBlockedProfiles(enabled = true) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: relationshipKeys.blocked(accountId),
+    queryKey: keys.blocked(accountId),
     queryFn: relationships.blocked,
     enabled: !!accountId && enabled,
   });
@@ -124,7 +107,7 @@ export function useSetBlocked() {
 export function useReportSnapshot(target: ReportTarget) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.account(accountId), "report-snapshot", target],
+    queryKey: keys.reportSnapshot(accountId, target),
     queryFn: () => safety.snapshot(target),
     enabled: !!accountId,
     gcTime: 0,
@@ -140,8 +123,5 @@ export function useReport() {
 export function useRefreshReportableContent() {
   const accountId = useAccountId();
   const client = useQueryClient();
-  return () => client.invalidateQueries({
-    predicate: ({ queryKey }) => queryKey[0] === "account" && queryKey[1] === accountId &&
-      ["review-feed", "posts", "person", "profile-cards", "profile-record", "following-records"].includes(String(queryKey[2])),
-  });
+  return () => refreshScopes(client, accountId, AFFECTED_BY.reportableContent);
 }

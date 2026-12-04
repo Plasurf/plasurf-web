@@ -28,7 +28,7 @@ export function useProfileCollection() {
 export function useMyProfile() {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: keys.profile(accountId),
+    queryKey: keys.myProfile(accountId),
     queryFn: profiles.me,
     enabled: !!accountId,
   });
@@ -44,7 +44,7 @@ export function useOtherProfile(id: string) {
 export function useProfileSearch(query: string) {
   const accountId = useAccountId();
   return useInfiniteQuery({
-    queryKey: [...keys.account(accountId), "profile-search", query],
+    queryKey: keys.profileSearch(accountId, query),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => profiles.search(query, pageParam ?? undefined),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -54,7 +54,7 @@ export function useProfileSearch(query: string) {
 export function useProfileConnections(id: string, direction: ConnectionDirection) {
   const accountId = useAccountId();
   return useInfiniteQuery({
-    queryKey: [...keys.account(accountId), "connections", id, direction],
+    queryKey: keys.connections(accountId, id, direction),
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) => profiles.connections(id, direction, pageParam ?? undefined),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
@@ -63,7 +63,7 @@ export function useProfileConnections(id: string, direction: ConnectionDirection
 }
 export function useSuggestedProfiles() {
   const accountId = useAccountId();
-  const candidates = useQuery({ queryKey: [...keys.account(accountId), "suggested-profiles"], queryFn: relationships.suggestions, enabled: !!accountId });
+  const candidates = useQuery({ queryKey: keys.suggestedProfiles(accountId), queryFn: relationships.suggestions, enabled: !!accountId });
   const profiles = useQueries({ queries: (candidates.data ?? []).map(({ profile }) => personOptions(accountId, profile.id)) });
   return { candidates, profiles };
 }
@@ -78,7 +78,7 @@ export function useProfileCards(id: string) {
 export function useProfileRecord(profileId: string, placeId: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.profileRecords(accountId, profileId), placeId],
+    queryKey: keys.profileRecord(accountId, profileId, placeId),
     queryFn: () => profiles.review(profileId, placeId),
     enabled: !!accountId && !!profileId && !!placeId,
   });
@@ -90,7 +90,7 @@ export function useUpdateProfile() {
     mutationFn: (patch: ProfilePatch) => profiles.updateMe(patch),
     onSuccess: (profile) => {
       if (isCurrentAccount(client, accountId))
-        client.setQueryData(keys.profile(accountId), profile);
+        client.setQueryData(keys.myProfile(accountId), profile);
     },
   });
 }

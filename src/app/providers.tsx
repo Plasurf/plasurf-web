@@ -6,7 +6,7 @@ import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { synchronizeSession } from "@/features/auth/session";
 import { runMock } from "@/lib/data/mock";
 import { createQueryClient } from "@/shared/query/client";
-import { keys } from "@/shared/query/keys";
+import { isAccountQuery, isOtherAccountQuery, keys } from "@/shared/query/keys";
 import { UIStoreProvider, useUIStore } from "@/shared/ui/provider";
 
 export function PlasurfProvider({ children }: { children: ReactNode }) {
@@ -70,17 +70,14 @@ function SessionLifecycle({ children }: { children: ReactNode }) {
     session.state === "authenticated" ? session.accountId : null;
   const resetUI = useUIStore((state) => state.reset);
   useEffect(() => {
-    client.removeQueries({
-      predicate: (query) =>
-        query.queryKey[0] === "account" && query.queryKey[1] !== accountId,
-    });
+    client.removeQueries({ predicate: isOtherAccountQuery(accountId) });
   }, [client, accountId]);
   useEffect(() => {
     const expired = () => {
       resetUI();
       void synchronizeSession(client).catch(() => {
         client.removeQueries({
-          predicate: (query) => query.queryKey[0] === "account",
+          predicate: isAccountQuery,
         });
         client.setQueryData(keys.session, { state: "anonymous" });
       });

@@ -10,7 +10,7 @@ import { keys } from "@/shared/query/keys";
 export function usePlacePosts(placeId: string) {
   const accountId = useAccountId();
   return useQuery({
-    queryKey: [...keys.posts(accountId), placeId],
+    queryKey: keys.placePosts(accountId, placeId),
     queryFn: async () => ({ items: await posts.atPlace(placeId), nextCursor: null }),
     enabled: !!accountId && !!placeId,
   });
@@ -26,7 +26,7 @@ export function useCreatePost() {
       // A new post shows at its place and in the home feed.
       await Promise.all([
         client.invalidateQueries({ queryKey: keys.posts(accountId) }),
-        client.invalidateQueries({ queryKey: keys.followingReviewFeed(accountId) }),
+        client.invalidateQueries({ queryKey: keys.reviewFeed(accountId) }),
       ]);
     },
   });

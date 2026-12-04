@@ -1,18 +1,118 @@
+import type { QueryClient } from "@tanstack/react-query";
+import type { ReportTarget } from "@/lib/data/types";
+
+/**
+ * Every query key, in one place. Private data lives under
+ * ["account", accountId, scope, ...]: logging out or switching accounts drops
+ * the whole account, and a change refreshes the scopes it can affect.
+ */
+const SCOPE = {
+  myProfile: "me-profile",
+  records: "records",
+  notifications: "notifications",
+  explore: "explore",
+  place: "place",
+  placeOptions: "place-options",
+  friendReviews: "following-records",
+  savers: "savers",
+  discoveryPlaces: "discovery-places",
+  mapHighlights: "map-highlights",
+  reviewFeed: "review-feed",
+  posts: "posts",
+  person: "person",
+  profileSearch: "profile-search",
+  connections: "connections",
+  suggestedProfiles: "suggested-profiles",
+  profileCards: "profile-cards",
+  profileRecord: "profile-record",
+  relationship: "relationship",
+  closeFriends: "close-friends",
+  blocked: "blocked",
+  reportSnapshot: "report-snapshot",
+  signupContext: "signup-context",
+} as const;
+
+export type Scope = (typeof SCOPE)[keyof typeof SCOPE];
+
+const account = (accountId: string | null) => ["account", accountId] as const;
+const scoped = <T extends unknown[]>(accountId: string | null, scope: Scope, ...rest: T) =>
+  [...account(accountId), scope, ...rest] as const;
+
 export const keys = {
   session: ["session"] as const,
-  account: (accountId: string | null) => ["account", accountId] as const,
-  profile: (accountId: string | null) =>
-    ["account", accountId, "me-profile"] as const,
-  posts: (accountId: string | null) => ["account", accountId, "posts"] as const,
-  followingReviewFeed: (accountId: string | null) => ["account", accountId, "review-feed"] as const,
-  records: (accountId: string | null, view: "saved" | "recorded") =>
-    ["account", accountId, "records", view] as const,
-  place: (accountId: string | null, id: string) =>
-    ["account", accountId, "place", id] as const,
-  person: (accountId: string | null, id: string) =>
-    ["account", accountId, "person", id] as const,
-  profileCards: (accountId: string | null, id: string) =>
-    ["account", accountId, "profile-cards", id] as const,
-  profileRecords: (accountId: string | null, id: string) =>
-    ["account", accountId, "profile-record", id] as const,
+  account,
+
+  // Mine
+  myProfile: (a: string | null) => scoped(a, SCOPE.myProfile),
+  records: (a: string | null, view: "saved" | "recorded") => scoped(a, SCOPE.records, view),
+  notifications: (a: string | null) => scoped(a, SCOPE.notifications),
+
+  // Places
+  placeSearch: (a: string | null, query: string) => scoped(a, SCOPE.explore, "search", query),
+  placeArea: (a: string | null, query: string, area: unknown) => scoped(a, SCOPE.explore, "area", query, area),
+  place: (a: string | null, id: string) => scoped(a, SCOPE.place, id),
+  placeOptions: (a: string | null) => scoped(a, SCOPE.placeOptions),
+  friendReviews: (a: string | null, placeId: string) => scoped(a, SCOPE.friendReviews, placeId),
+  savers: (a: string | null, placeId: string) => scoped(a, SCOPE.savers, placeId),
+  discoveryPlaces: (a: string | null) => scoped(a, SCOPE.discoveryPlaces),
+  mapHighlights: (a: string | null) => scoped(a, SCOPE.mapHighlights),
+  /** Public and the same for everyone: not under an account. */
+  placeDescription: (id: string) => ["place-description", id] as const,
+
+  // Feed and posts
+  reviewFeed: (a: string | null) => scoped(a, SCOPE.reviewFeed),
+  homeFeed: (a: string | null) => scoped(a, SCOPE.reviewFeed, "home"),
+  posts: (a: string | null) => scoped(a, SCOPE.posts),
+  placePosts: (a: string | null, placeId: string) => scoped(a, SCOPE.posts, placeId),
+
+  // People
+  person: (a: string | null, id: string) => scoped(a, SCOPE.person, id),
+  profileSearch: (a: string | null, query: string) => scoped(a, SCOPE.profileSearch, query),
+  connections: (a: string | null, id: string, direction: "followers" | "following") =>
+    scoped(a, SCOPE.connections, id, direction),
+  suggestedProfiles: (a: string | null) => scoped(a, SCOPE.suggestedProfiles),
+  profileCards: (a: string | null, id: string) => scoped(a, SCOPE.profileCards, id),
+  profileRecords: (a: string | null, id: string) => scoped(a, SCOPE.profileRecord, id),
+  profileRecord: (a: string | null, id: string, placeId: string) => scoped(a, SCOPE.profileRecord, id, placeId),
+  relationship: (a: string | null, profileId: string) => scoped(a, SCOPE.relationship, profileId),
+  closeFriends: (a: string | null) => scoped(a, SCOPE.closeFriends),
+  blocked: (a: string | null) => scoped(a, SCOPE.blocked),
+  reportSnapshot: (a: string | null, target: ReportTarget) => scoped(a, SCOPE.reportSnapshot, target),
+
+  // Signing up (no account yet)
+  signupContext: (expiresAt: string | null) => scoped(null, SCOPE.signupContext, expiresAt),
+  signupContexts: () => scoped(null, SCOPE.signupContext),
 };
+
+/** Scopes to refresh after each kind of change. */
+export const AFFECTED_BY = {
+  /** Saving, a memo, a visit status, visibility or my review. */
+  myRecord: [
+    SCOPE.records, SCOPE.explore, SCOPE.profileCards, SCOPE.reviewFeed, SCOPE.discoveryPlaces, SCOPE.mapHighlights,
+  ],
+  /** Follows, requests, close friends and blocks change what I may see. */
+  relationship: [
+    SCOPE.myProfile, SCOPE.person, SCOPE.relationship, SCOPE.connections, SCOPE.notifications, SCOPE.closeFriends,
+    SCOPE.blocked, SCOPE.reviewFeed, SCOPE.posts, SCOPE.friendReviews, SCOPE.savers, SCOPE.explore,
+    SCOPE.profileSearch, SCOPE.suggestedProfiles, SCOPE.profileCards, SCOPE.profileRecord,
+  ],
+  /** Content that can be reported, reloaded to show its latest version. */
+  reportableContent: [
+    SCOPE.reviewFeed, SCOPE.posts, SCOPE.person, SCOPE.profileCards, SCOPE.profileRecord, SCOPE.friendReviews,
+  ],
+} satisfies Record<string, readonly Scope[]>;
+
+/** Refresh the given scopes of one account. */
+export function refreshScopes(client: QueryClient, accountId: string | null, scopes: readonly Scope[]) {
+  return client.invalidateQueries({
+    predicate: ({ queryKey }) =>
+      queryKey[0] === "account" && queryKey[1] === accountId && (scopes as readonly unknown[]).includes(queryKey[2]),
+  });
+}
+
+/** Every account's private data (logout, session change). */
+export const isAccountQuery = ({ queryKey }: { queryKey: readonly unknown[] }) => queryKey[0] === "account";
+
+/** Private data of any account other than this one. */
+export const isOtherAccountQuery = (accountId: string | null) => ({ queryKey }: { queryKey: readonly unknown[] }) =>
+  queryKey[0] === "account" && queryKey[1] !== accountId;
