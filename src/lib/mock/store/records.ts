@@ -3,7 +3,8 @@ import { emptyRecord, places } from "../data";
 import { DataError } from "../../data/errors";
 import type { MyPlaceEntry, OwnReview, FeedReview, Page as DataPage, ReviewPatch } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
-import { MAX_REVIEW_PHOTOS } from "../../data/records";
+import { MAX_MEMO, MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "../../data/records";
+import { tooLong } from "./core";
 import type { Account } from "./database";
 import { FeedStore } from "./feed";
 
@@ -30,8 +31,7 @@ export abstract class RecordsStore extends FeedStore {
     if ("saved" in patch) next.saved = !!patch.saved;
     if ("memo" in patch) {
       const memo = normalizeText(patch.memo ?? "");
-      if (textLength(memo) > 500)
-        throw new DataError("MEMO_TOO_LONG", "메모는 500자 이하로 입력해 주세요.", "invalid");
+      if (textLength(memo) > MAX_MEMO) throw tooLong("MEMO_TOO_LONG", "메모는", MAX_MEMO);
       next.memo = memo || null;
     }
     if ("visitStatus" in patch) {
@@ -65,8 +65,7 @@ export abstract class RecordsStore extends FeedStore {
       throw new DataError("RATING_INVALID", "별점은 1~5점 사이 0.5점 단위로 입력해 주세요.", "invalid");
     // Whitespace-only text counts as no text.
     const text = patch.review === undefined ? old?.review ?? null : normalizeText(patch.review ?? "") || null;
-    if (text && textLength(text) > 2000)
-      throw new DataError("REVIEW_TOO_LONG", "리뷰는 2,000자 이하로 입력해 주세요.", "invalid");
+    if (text && textLength(text) > MAX_REVIEW_TEXT) throw tooLong("REVIEW_TOO_LONG", "리뷰는", MAX_REVIEW_TEXT);
     const photos = patch.photoIds === undefined ? old?.photos ?? [] : this.attachedPhotos(account, patch.photoIds, MAX_REVIEW_PHOTOS);
     if (rating === null && !text && !photos.length) {
       // A new review needs content; emptying an existing one deletes it.

@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { textLength } from "@/lib/data/text";
+import { MAX_NICKNAME } from "@/lib/data/profiles";
+import { textLength, tooLongMessage } from "@/lib/data/text";
 import { normalizeUsername, usernameProblem } from "@/lib/data/username";
 
 // Same username and length rules as the profile editor and the store.
@@ -10,6 +11,6 @@ export const signupFormSchema = z.object({
     const problem = usernameProblem(normalizeUsername(value));
     if (problem) context.addIssue({ code: "custom", message: problem });
   }),
-  nickname: z.string().refine((value) => textLength(value) <= 20, "닉네임은 20자 이하로 입력해 주세요."),
+  nickname: z.string().refine((value) => textLength(value) <= MAX_NICKNAME, tooLongMessage("닉네임은", MAX_NICKNAME)),
 });
 export type SignupFormValues = z.infer<typeof signupFormSchema>;

@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_PLACE_QUERY } from "@/lib/data/places";
 import type { MyPlaceEntry } from "@/lib/data/types";
 import { useState } from "react";
 import Link from "next/link";
@@ -41,7 +42,7 @@ export function ProfilePlaces({
             aria-label="프로필의 장소 이름 검색"
             placeholder="장소 찾기"
             value={query}
-            maxLength={200}
+            maxLength={MAX_PLACE_QUERY}
             onChange={(e) => onQueryChange(e.target.value)}
           />
         </label>

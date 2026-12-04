@@ -6,6 +6,7 @@ import { MAX_POST_PHOTOS, MAX_POST_TEXT } from "../../data/posts";
 import { compareFeedItems } from "../../data/feed-order";
 import { postSummary, type StoredPost } from "../posts";
 import { ProfilesStore } from "./profiles";
+import { tooLong } from "./core";
 
 /** Feed and posts (lib/data/feed.ts, posts.ts). */
 export abstract class FeedStore extends ProfilesStore {
@@ -37,8 +38,7 @@ export abstract class FeedStore extends ProfilesStore {
     const place = places.find(({ id }) => id === placeId);
     if (!place) throw new DataError("NOT_FOUND", "게시글을 남길 장소를 찾을 수 없어요.", "notFound");
     const body = normalizeText(text ?? "");
-    if (textLength(body) > 2000)
-      throw new DataError("POST_TOO_LONG", "게시글은 2,000자 이하로 입력해 주세요.", "invalid");
+    if (textLength(body) > MAX_POST_TEXT) throw tooLong("POST_TOO_LONG", "게시글은", MAX_POST_TEXT);
     const photos = this.attachedPhotos(account, photoIds ?? [], MAX_POST_PHOTOS);
     if (!body && !photos.length)
       throw new DataError("POST_EMPTY", "글이나 사진을 추가해 주세요.", "invalid");
@@ -68,8 +68,7 @@ export abstract class FeedStore extends ProfilesStore {
     if ("placeId" in change)
       throw new DataError("VALIDATION_FAILED", "게시글의 장소는 바꿀 수 없어요.", "invalid");
     const text = change.text === undefined ? current.text : normalizeText(change.text);
-    if (textLength(text) > MAX_POST_TEXT)
-      throw new DataError("POST_TOO_LONG", "게시글은 2,000자 이하로 입력해 주세요.", "invalid");
+    if (textLength(text) > MAX_POST_TEXT) throw tooLong("POST_TOO_LONG", "게시글은", MAX_POST_TEXT);
     let photos: MediaRef[] = current.photos;
     if (change.photoIds !== undefined) {
       const ids = change.photoIds;

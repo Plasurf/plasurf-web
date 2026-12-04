@@ -3,10 +3,16 @@ import type { PlaceRecord } from "../../data/types";
 import { friends, places, profileSummary } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
+import { tooLongMessage } from "../../data/text";
 import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
 import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type Storage, type StoredFollowRequest } from "./database";
+
+/** The error for text over its limit (see tooLongMessage). */
+export function tooLong(code: string, subject: string, max: number) {
+  return new DataError(code, tooLongMessage(subject, max), "invalid");
+}
 
 /** The mock store's state, persistence and helpers shared by every area. */
 export abstract class StoreCore {

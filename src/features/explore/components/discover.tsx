@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_PLACE_QUERY } from "@/lib/data/places";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
@@ -56,7 +57,7 @@ export function ExploreScreen() {
           aria-label="검색할 장소 이름"
           placeholder="장소 이름으로 검색"
           value={draft}
-          maxLength={200}
+          maxLength={MAX_PLACE_QUERY}
           onChange={(e) => setDraft(e.target.value)}
         />
         {draft && (

@@ -7,7 +7,8 @@ import { normalizeUsername, usernameProblem } from "../../data/username";
 import { SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 import { DEMO_CODE } from "../demo-code";
 import { consents, expires, memberSession, otherProfiles } from "./database";
-import { StoreCore } from "./core";
+import { StoreCore, tooLong } from "./core";
+import { MAX_NICKNAME } from "../../data/profiles";
 
 /** Accounts (lib/data/accounts.ts): session, sign-in and sign-up. */
 export abstract class AccountsStore extends StoreCore {
@@ -108,8 +109,7 @@ export abstract class AccountsStore extends StoreCore {
     if (taken || (this.db.usernameHolds[username] ?? 0) > this.now())
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
     const nickname = normalizeText(form.nickname ?? "");
-    if (textLength(nickname) > 20)
-      throw new DataError("NICKNAME_TOO_LONG", "닉네임은 20자 이하로 입력해 주세요.", "invalid");
+    if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
     const accepted = form.acceptedConsents;
     if (!consents.every((c) => accepted.some((a) => a.key === c.key && a.version === c.version)))
       throw new DataError("CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");

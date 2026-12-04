@@ -4,6 +4,8 @@ import type { MyProfile, Page, ProfilePatch, ProfileRef, ProfileView, Review, Sa
 /** Limits in code points (see text.ts). */
 export const MAX_NICKNAME = 20;
 export const MAX_BIO = 200;
+/** A username search, without the leading "@". */
+export const MAX_USERNAME_QUERY = 30;
 
 /** Profiles (product policy: 프로필 정보, 공개 범위, 프로필 기본 정보와 관계 목록). Members only. */
 export type ProfilesClient = {

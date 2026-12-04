@@ -8,13 +8,14 @@ import { suggestedProfiles } from "../suggestions";
 import { normalizeText, textLength } from "../../data/text";
 import { otherProfiles } from "./database";
 import { RecordsStore } from "./records";
+import { MAX_PLACE_QUERY } from "../../data/places";
 
 /** Places (lib/data/places.ts). Guests may call these. */
 export abstract class PlacesStore extends RecordsStore {
   searchPlaces(query: string): Place[] {
     const viewer = this.viewer();
     const term = normalizeText(query);
-    if (!term || textLength(term) > 200)
+    if (!term || textLength(term) > MAX_PLACE_QUERY)
       throw new DataError("SEARCH_QUERY_REQUIRED", "장소 이름을 입력해 주세요.", "invalid");
     return places
       // Closed places leave general search; suspended ones stay with a label.

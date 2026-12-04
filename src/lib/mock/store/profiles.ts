@@ -7,6 +7,8 @@ import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../../data/username";
 import { otherProfiles } from "./database";
 import { AccountsStore } from "./accounts";
+import { tooLong } from "./core";
+import { MAX_BIO, MAX_NICKNAME, MAX_USERNAME_QUERY } from "../../data/profiles";
 
 /** Profiles (lib/data/profiles.ts). */
 export abstract class ProfilesStore extends AccountsStore {
@@ -35,15 +37,13 @@ export abstract class ProfilesStore extends AccountsStore {
     }
     if (patch.nickname !== undefined) {
       const nickname = normalizeText(patch.nickname ?? "");
-      if (textLength(nickname) > 20)
-        throw new DataError("NICKNAME_TOO_LONG", "닉네임은 20자 이하로 입력해 주세요.", "invalid");
+      if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
       next.nickname = nickname || null;
     }
     if (patch.bio !== undefined) {
       // Trim the ends, keep inner line breaks and spaces.
       const bio = normalizeText(patch.bio ?? "");
-      if (textLength(bio) > 200)
-        throw new DataError("BIO_TOO_LONG", "소개는 200자 이하로 입력해 주세요.", "invalid");
+      if (textLength(bio) > MAX_BIO) throw tooLong("BIO_TOO_LONG", "소개는", MAX_BIO);
       next.bio = bio || null;
     }
     if (patch.photoId !== undefined) {
@@ -76,7 +76,7 @@ export abstract class ProfilesStore extends AccountsStore {
   searchProfiles(query: string, cursor?: string): DataPage<ProfileRef> {
     const viewer = this.account();
     const term = normalizeText(query).toLowerCase();
-    if (!term || textLength(term) > 30)
+    if (!term || textLength(term) > MAX_USERNAME_QUERY)
       throw new DataError("SEARCH_QUERY_REQUIRED", "사용자명 검색어를 확인해 주세요.", "invalid");
     const candidates = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
     for (const { profile } of Object.values(this.db.accounts)) {

@@ -1,5 +1,7 @@
 "use client";
 
+import { MAX_PLACE_QUERY } from "@/lib/data/places";
+import { MAX_USERNAME_QUERY } from "@/lib/data/profiles";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
@@ -74,7 +76,8 @@ export function SearchDrawer({
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="search"
-          maxLength={searchingPeople ? 31 : 200}
+          // A username may be typed with its "@".
+          maxLength={searchingPeople ? MAX_USERNAME_QUERY + 1 : MAX_PLACE_QUERY}
           value={value}
           onChange={(event) => changeSearch(event.target.value)}
         />

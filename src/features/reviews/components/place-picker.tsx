@@ -1,5 +1,6 @@
 "use client";
 
+import { MAX_PLACE_QUERY } from "@/lib/data/places";
 import { PlaceImage } from "@/shared/ui/place-image";
 
 import { useState } from "react";
@@ -41,7 +42,7 @@ export function PlacePicker({ onClose, onSelect, forPost = false }: {
           aria-label="장소 이름 검색"
           placeholder="장소 이름으로 검색"
           value={query}
-          maxLength={200}
+          maxLength={MAX_PLACE_QUERY}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button className="text-link" type="submit">

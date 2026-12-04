@@ -1,4 +1,5 @@
 "use client";
+import { MAX_PLACE_QUERY } from "@/lib/data/places";
 import { isDataError } from "@/lib/data/errors";
 import type { ProfileView, SavedPlace } from "@/lib/data/types";
 import layoutStyles from "./profile-layout.module.css";
@@ -139,7 +140,7 @@ export function OtherProfileScreen({ id }: { id: string }) {
             aria-label={`${person.username}의 장소 이름 검색`}
             placeholder="장소 찾기"
             value={query}
-            maxLength={200}
+            maxLength={MAX_PLACE_QUERY}
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>

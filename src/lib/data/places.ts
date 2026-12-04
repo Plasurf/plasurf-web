@@ -1,4 +1,7 @@
 import { mockClient } from "./mock";
+
+/** A place name search, in code points (see text.ts). */
+export const MAX_PLACE_QUERY = 200;
 import type {
   AreaPlaces, AreaQuery, MapHighlight, Page, Place, PlaceDetail, PlaceOptions, ProfileRef,
 } from "./types";

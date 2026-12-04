@@ -12,3 +12,8 @@ export function normalizeText(value: string, { trim = true }: { trim?: boolean }
 export function textLength(value: string, options?: { trim?: boolean }) {
   return [...normalizeText(value, options)].length;
 }
+
+/** The message for text over its limit: "{subject} {max}자 이하로 입력해 주세요." */
+export function tooLongMessage(subject: string, max: number) {
+  return `${subject} ${max.toLocaleString("ko-KR")}자 이하로 입력해 주세요.`;
+}

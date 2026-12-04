@@ -4,6 +4,8 @@ import { normalizeText, textLength } from "../../data/text";
 import { samplePosts } from "../posts";
 import { REPORT_REASONS, contentVersion, sampleReviews, type Account, type StoredReport } from "./database";
 import { RelationshipsStore } from "./relationships";
+import { tooLong } from "./core";
+import { MAX_REPORT_NOTE } from "../../data/safety";
 
 /** Reports (lib/data/safety.ts). */
 export abstract class SafetyStore extends RelationshipsStore {
@@ -17,8 +19,7 @@ export abstract class SafetyStore extends RelationshipsStore {
     const text = normalizeText(note ?? "");
     if (!REPORT_REASONS.includes(reason))
       throw new DataError("REPORT_REASON_REQUIRED", "신고 사유를 골라 주세요.", "invalid");
-    if (textLength(text) > 1000)
-      throw new DataError("REPORT_NOTE_TOO_LONG", "추가 설명은 1,000자 이하로 입력해 주세요.", "invalid");
+    if (textLength(text) > MAX_REPORT_NOTE) throw tooLong("REPORT_NOTE_TOO_LONG", "추가 설명은", MAX_REPORT_NOTE);
     const current = this.reportable(account, target);
     if (current.authorId === account.profile.id)
       throw new DataError("REPORT_OWN_CONTENT", "내 프로필이나 내가 쓴 글은 신고할 수 없어요.", "invalid");
