@@ -18,7 +18,7 @@ import "@/lib/data/profiles";
 import "@/lib/data/records";
 import "@/lib/data/relationships";
 import "@/lib/data/safety";
-import { mockFunctionNames } from "@/lib/data/mock";
+import { dataFunctionNames } from "@/lib/data/run";
 import type { FailureKind } from "@/lib/mock/engine";
 import { mockEngine } from "@/lib/mock/instance";
 import { DEMO_CODE } from "@/lib/mock/demo-code";
@@ -49,7 +49,7 @@ export function MockPanel() {
   const [open, setOpen] = useState(false);
   const [failName, setFailName] = useState("");
   const [failKind, setFailKind] = useState<FailureKind>("unavailable");
-  const names = [...new Set(mockFunctionNames)].sort();
+  const names = [...new Set(dataFunctionNames)].sort();
   const session = state.session;
   const signedIn = session.state === "authenticated";
   const offsetDays = Math.round(state.settings.clockOffset / 86_400_000);
