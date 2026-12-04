@@ -9,3 +9,6 @@ test-results/
 .env*
 !.env.example
 .DS_Store
+
+# Local working notes (not shared)
+.context/
