@@ -1,6 +1,6 @@
 # 모의 저장소와 데모 데이터
 
-운영 API가 정해지기 전까지 데이터 계층의 모든 함수는 브라우저 안의 모의 저장소(`MockEngine`)가 처리한다. 서버·실제 메일·실제 OAuth는 없다. 배경은 [결정 0002](decisions/0002-no-http-mock.md).
+실제 서버가 붙기 전까지 데이터 계층의 모든 함수는 브라우저 안의 모의 저장소(`MockEngine`)가 처리한다. 회원 API로 옮긴 영역은 앱 안의 가짜 서버(`lib/api/fake`)를 거쳐, 아직 옮기지 않은 영역은 직접 저장소를 부른다. 서버·실제 메일·실제 OAuth는 없다. 배경은 [결정 0009](decisions/0009-member-api-and-fake-server.md).
 
 ## 구조
 
@@ -29,7 +29,9 @@ src/lib/mock/
   posts.ts           예시 게시글
   highlights.ts      NEW·OPEN·HOT 계산과 예시
   convert.ts         사진 형식 판별과 표시용 변환
-src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소 연결
+src/lib/data/run.ts  runData, dataClient: 모든 데이터 함수의 장애 주입·오류 처리
+src/lib/data/mock.ts runMock, mockClient: 아직 API로 옮기지 않은 클라이언트와 저장소 연결
+src/lib/api/fake/    가짜 회원 API: OpenAPI 경로별 처리 함수가 저장소를 부름
 src/dev/mock-panel.tsx  Mock 패널 화면
 ```
 

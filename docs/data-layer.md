@@ -4,7 +4,7 @@
 
 - 타입: [lib/data/types.ts](../src/lib/data/types.ts)
 - 영역별 클라이언트: `lib/data/<영역>.ts`. 각 파일에 `<영역>Client` 타입(함수 목록)과 현재 구현이 함께 있다.
-- 지금 구현은 `mockClient`로 [모의 저장소](mock-store.md)를 직접 부른다. 배경은 [결정 0001](decisions/0001-data-layer.md), [결정 0002](decisions/0002-no-http-mock.md).
+- 구현은 영역별로 회원 API 호출(`dataClient` + `lib/api`)로 옮기는 중이다. 아직 옮기지 않은 영역은 `mockClient`로 [모의 저장소](mock-store.md)를 직접 부른다. 배경은 [결정 0001](decisions/0001-data-layer.md), [결정 0009](decisions/0009-member-api-and-fake-server.md).
 
 ## 공통 규칙
 
@@ -135,11 +135,13 @@
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
 
-## 운영 API를 붙일 때
+## 회원 API로 옮기기
 
-1. 영역 하나를 골라 `mockClient(...)` 자리에 실제 구현을 둔다. 함수 이름·인자·결과 타입은 바꾸지 않는다.
-2. 서버 응답을 `types.ts`의 타입으로 옮기고, 서버 오류를 위 표의 `kind`·`code`로 바꾼다. 화면은 HTTP 상태를 보지 않는다.
-3. 페이지가 있는 함수(`savers`, `search`, `connections`)는 이미 커서를 받는다. 나머지 목록 함수도 서버가 페이지를 나누면 같은 방식으로 늘린다.
-4. 영역별로 바꿀 수 있다. 바꾼 영역의 단위 테스트는 서버 계약 테스트로 옮기고, e2e는 그대로 쓴다.
+계약은 `plasurf-docs`의 `design/api/openapi/member.yaml`이다. `pnpm api:types`가 `lib/api/schema.d.ts`를 만든다(다른 위치의 명세는 `PLASURF_OPENAPI`로 지정).
 
-`plasurf-docs`에서 작성 중인 API 명세 초안과의 대응표는 API가 확정되면 이 문서에 추가한다.
+1. 영역 하나를 골라 `mockClient(...)`를 `dataClient(...)`로 바꾸고, 각 함수가 `api.GET/POST/...`로 요청하게 한다. 응답은 `ok()`로 받고 `types.ts`의 타입으로 옮긴다. 회원 이미지는 `toMediaRef`로 화면 주소를 얻는다.
+2. `lib/api/fake/<영역>.ts`에 같은 경로의 가짜 서버 처리 함수를 둔다. 요청을 읽어 모의 저장소를 부르고 API 형식으로 바꾸는 일만 한다. 정책 판단은 저장소에 둔다.
+3. API와 의미가 다른 함수(인자, 페이지, 오류 코드)는 API에 맞춰 바꾸고 화면을 고친다.
+4. e2e는 그대로 쓴다. 장애 주입 이름(`영역.함수`)도 그대로다.
+
+`NEXT_PUBLIC_API_BASE_URL`을 지정하면 가짜 서버 대신 그 주소로 요청한다.
