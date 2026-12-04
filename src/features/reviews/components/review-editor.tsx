@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { placeLocationText } from "@/features/places/location";
 import { IMAGE_ACCEPT } from "@/lib/data/media";
 import { MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "@/lib/data/records";
@@ -65,7 +66,7 @@ export function ReviewEditor({ id }: { id: string }) {
       : visibility === "closeFriends"
         ? "친한 친구"
         : "전체 공개";
-  const leave = () => router.push(`/places/${id}?tab=my`);
+  const leave = () => router.push(routes.place(id, "my"));
 
   return (
     <div className={`post-page ${layoutStyles.root}`}>

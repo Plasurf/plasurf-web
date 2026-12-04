@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { MAX_REVIEW_TEXT, MAX_REVIEW_PHOTOS } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import { useEffect, useRef, useState } from "react";
@@ -95,7 +96,7 @@ export function useReviewComposer(id: string) {
         } catch { }
       }
       notify(empty ? "리뷰를 삭제했어요. 저장·메모·방문 상태는 그대로예요." : "장소 이야기를 남겼어요.");
-      router.push(`/places/${id}?tab=my`);
+      router.push(routes.place(id, "my"));
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);

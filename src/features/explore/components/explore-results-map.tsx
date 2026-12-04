@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
@@ -92,7 +93,7 @@ export function ExploreResultsMap({
       reasons={searchReasons(query, curated.get(preview.id))}
       distance={location.position ? distanceMeters(location.position, preview.position) : undefined}
       now={now}
-      onOpenFeed={() => router.push(`/places/${encodeURIComponent(preview.id)}`)}
+      onOpenFeed={() => router.push(routes.place(preview.id))}
       onClose={() => setPreviewId(undefined)}
     />
   );

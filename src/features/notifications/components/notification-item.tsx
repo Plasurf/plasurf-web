@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import Link from "next/link";
 import type { Notification, NotificationKind } from "@/lib/data/types";
 import { useDecideFollowRequest } from "@/features/relationships/queries";
@@ -47,7 +48,7 @@ export function NotificationItem({ notification, index }: { notification: Notifi
       <div className={styles.notice}>
         <Link
           className={styles.open}
-          href={`/profiles/${encodeURIComponent(actor.id)}`}
+          href={routes.profile(actor.id)}
           onClick={() => {
             markRead();
             setUtility(null);

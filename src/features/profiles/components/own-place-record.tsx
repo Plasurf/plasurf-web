@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { typeAndAddress } from "@/features/places/location";
 
 import type { MyPlaceEntry } from "@/lib/data/types";
@@ -24,7 +25,7 @@ export function OwnPlaceRecord({
   const { place } = entry;
   const record = current.record ?? entry.record;
   const review = record.representativeRecord;
-  const placeHref = `/places/${place.id}`;
+  const placeHref = routes.place(place.id);
 
   return (
     <Modal title="내 기록" onClose={onClose}>
@@ -65,7 +66,7 @@ export function OwnPlaceRecord({
         <Link className="button secondary" href={placeHref} onClick={onClose}>
           장소 정보 보기
         </Link>
-        <Link className="button" href={`${placeHref}/review`} onClick={onClose}>
+        <Link className="button" href={routes.placeReview(place.id)} onClick={onClose}>
           {review ? "리뷰 수정" : "리뷰 쓰기"}
         </Link>
       </div>

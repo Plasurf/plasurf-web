@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { IMAGE_ACCEPT } from "@/lib/data/media";
 import { MAX_POST_PHOTOS, MAX_POST_TEXT } from "@/lib/data/posts";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import { placeLocationText } from "@/features/places/location";
 /** Edit my post: loads it, then opens the editor filled in. */
 export function PostEditScreen({ placeId, postId }: { placeId: string; postId: string }) {
   const { data: post, error } = usePost(postId);
-  const placeHref = `/places/${encodeURIComponent(placeId)}?tab=posts`;
+  const placeHref = routes.place(placeId, "posts");
   if (post && post.place.id === placeId) return <PostEditor key={`${post.id}:${post.version}`} placeId={placeId} editing={post} />;
   return (
     <div className={`post-page post-loading ${composerStyles.root}`}>

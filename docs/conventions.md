@@ -44,7 +44,8 @@ scope는 바뀐 영역이다: `map`, `explore`, `feed`, `home`, `place`, `profil
 - 데이터는 `lib/data` 함수로만 읽고 쓴다. 화면에서 `lib/mock`을 가져오지 않는다. [구조](architecture.md)
 - 쿼리 키는 `shared/query/keys.ts`의 `keys`로만 만든다.
 - 글자 수는 `textLength`, 입력 정리는 `normalizeText`를 쓴다. `length`·`maxLength`로 정책 한도를 검사하지 않는다.
-- 한도 숫자(10장, 2,000자 등)는 데이터 계층의 상수(`MAX_…`)를 쓴다.
+- 한도 숫자(10장, 2,000자 등)는 데이터 계층의 상수(`MAX_…`)를 쓴다. Mock 저장소도 같다. "…자 이하로 입력해 주세요." 문구는 `tooLongMessage`로 만든다.
+- 장소·게시글·프로필 경로는 `shared/routes.ts`의 `routes`로 만든다. 경로 문자열을 직접 쓰지 않는다.
 - 날짜는 `formatDate`/`formatMonthDay`, 클립보드는 `useCopyText`, 탭은 `TabList`를 쓴다.
 - 오류는 `isDataError(error, kind)`로 분기한다. 화면에 보여줄 문장은 `DataError.message`를 쓴다.
 - 주석은 영어로, 왜 그렇게 하는지를 쓴다. 정책을 따르는 코드에는 정책 절 이름을 적는다(예: `policy: 대표 리뷰`).

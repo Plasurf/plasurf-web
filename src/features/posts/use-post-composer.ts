@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_POST_PHOTOS, MAX_POST_TEXT } from "@/lib/data/posts";
@@ -19,7 +20,7 @@ export function usePostComposer(placeId: string, editing?: Post) {
   const { data: profile } = useMyProfile();
   const placeQuery = usePlace(placeId);
   const place = placeQuery.data?.place;
-  const placeHref = `/places/${encodeURIComponent(placeId)}?tab=posts`;
+  const placeHref = routes.place(placeId, "posts");
   const notify = useUIStore((state) => state.notify);
   const createPost = useCreatePost();
   const updatePost = useUpdatePost();

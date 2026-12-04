@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord } from "@/features/places/my-records";
@@ -28,7 +29,7 @@ export function ExplorePlaceCard({ place }: { place: Place }) {
         src={place.photo?.url}
         loading="lazy"
       />
-      <Link href={`/places/${place.id}`} className={styles.details}>
+      <Link href={routes.place(place.id)} className={styles.details}>
         <div className={styles.heading}>
           <h2 className={styles.name}>{place.name} <BusinessStatusBadge status={place.businessStatus} onPhoto /></h2>
           <span className={styles.type}>

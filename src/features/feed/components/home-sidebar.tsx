@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import type { ProfileView } from "@/lib/data/types";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyRecordIndex } from "@/features/places/my-records";
@@ -135,7 +136,7 @@ export function HomeSidebar({
         {recommendedPlaces.length ? (
           recommendedPlaces.map((place) => (
             <div className="home-place-recommendation" key={place.id}>
-              <Link href={`/places/${place.id}`} className="feed-nearby">
+              <Link href={routes.place(place.id)} className="feed-nearby">
                 <PlaceImage src={place.photo?.url} />
                 <span>
                   <strong>{place.name}</strong>

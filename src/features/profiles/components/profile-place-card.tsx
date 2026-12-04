@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { typeAndAddress } from "@/features/places/location";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
@@ -60,7 +61,7 @@ export function ProfilePlaceCard({
           </button>
         ) : (
           <Link
-            href={`/places/${place.id}`}
+            href={routes.place(place.id)}
             className="place-photo-link"
             aria-label={`${place.name} 상세 보기`}
           >
@@ -71,7 +72,7 @@ export function ProfilePlaceCard({
       <div className={`place-card-body ${styles.body}`}>
         <div className={styles.placeInfo}>
           <Link
-            href={`/places/${place.id}`}
+            href={routes.place(place.id)}
             className={styles.heading}
             title={place.name}
           >

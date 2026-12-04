@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { typeAndAddress } from "@/features/places/location";
 
 import type { ProfileView } from "@/lib/data/types";
@@ -54,7 +55,7 @@ export function ProfilePreview({
           )}
           <Link
             className="button secondary"
-            href={`/profiles/${encodeURIComponent(person.id)}`}
+            href={routes.profile(person.id)}
             onClick={onNavigate}
           >
             프로필 보기
@@ -77,7 +78,7 @@ export function ProfilePreview({
       {cards.data?.slice(0, 3).map((place) => (
         <Link
           key={place.id}
-          href={`/places/${place.id}`}
+          href={routes.place(place.id)}
           className="mini-place-row"
           onClick={onNavigate}
         >

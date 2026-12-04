@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { MAX_PLACE_QUERY } from "@/lib/data/places";
 import { isDataError } from "@/lib/data/errors";
 import type { ProfileView, SavedPlace } from "@/lib/data/types";
@@ -271,7 +272,7 @@ function PublicPlaceRecord({
         review={record}
         profile={profile}
         placeName={place.name}
-        placeHref={`/places/${place.id}`}
+        placeHref={routes.place(place.id)}
         onClose={onClose}
         onReport={() => setReporting(true)}
       />
@@ -293,7 +294,7 @@ function PublicPlaceRecord({
       )}
       <div className="modal-actions">
         <Link
-          href={`/places/${place.id}`}
+          href={routes.place(place.id)}
           className="button secondary"
           onClick={onClose}
         >

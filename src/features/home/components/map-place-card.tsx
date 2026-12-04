@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { useState } from "react";
 import Link from "next/link";
@@ -53,7 +54,7 @@ export function MapPlaceCard({
       <div className={styles.place}>
         <PlaceImage className={styles.photo} src={photo} fallbackSrc={place.photo?.url} />
         <div className={styles.placeText}>
-          <Link href={`/places/${encodeURIComponent(place.id)}`} className={styles.name}>
+          <Link href={routes.place(place.id)} className={styles.name}>
             {place.name}
           </Link>
           <span className={styles.meta}>
@@ -70,7 +71,7 @@ export function MapPlaceCard({
       <ReasonBody reason={primary} place={place} now={now} />
       <footer className={styles.actions}>
         <PrimaryAction reason={primary} place={place} onOpenFeed={onOpenFeed} />
-        <Link href={`/places/${encodeURIComponent(place.id)}`} className={`button secondary ${styles.detail}`}>
+        <Link href={routes.place(place.id)} className={`button secondary ${styles.detail}`}>
           장소 보기
         </Link>
       </footer>

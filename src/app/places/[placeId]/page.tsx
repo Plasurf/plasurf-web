@@ -1,3 +1,4 @@
+import { routes } from "@/shared/routes";
 import { redirect } from "next/navigation";
 import { PlaceDetailScreen } from "@/features/places/components/place-detail";
 export default async function PlacePage({
@@ -10,7 +11,7 @@ export default async function PlacePage({
   const { placeId } = await params;
   const query = await searchParams;
   if (query.write === "1")
-    redirect(`/places/${encodeURIComponent(placeId)}/review`);
+    redirect(routes.placeReview(placeId));
   return (
     <PlaceDetailScreen
       key={`${placeId}-${query.tab ?? "info"}-${query.write ?? "0"}`}

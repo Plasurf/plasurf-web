@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { SaveButton } from "@/features/places/components/save-button";
@@ -83,7 +84,7 @@ function MemberPlaceDetail({
   if (!detail || !record) return <Loading />;
   const { place } = detail;
   const review = record.representativeRecord;
-  const reviewLink = `/places/${id}/review`;
+  const reviewLink = routes.placeReview(id);
   const visit =
     visitOptions.find((v) => v.value === record.visitStatus) ?? visitOptions[2];
   const VisitIcon = record.visitStatus ? visit.icon : Flag;

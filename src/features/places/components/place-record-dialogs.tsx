@@ -1,4 +1,5 @@
 "use client";
+import { routes } from "@/shared/routes";
 import { MAX_MEMO } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import layoutStyles from "./place-detail.module.css";
@@ -16,7 +17,7 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
   const optionsQuery = usePlaceOptions(editor === "icon");
   const options = optionsQuery.data;
   const review = record.representativeRecord;
-  const reviewLink = `/places/${id}/review`;
+  const reviewLink = routes.placeReview(id);
   const scope = visibilityOptions.find((option) => option.value === record.visibility) ?? visibilityOptions[0];
   return <div className={layoutStyles.root}>
     {editor === "memo" && (

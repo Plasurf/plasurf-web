@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Flag, MapPin, MoreHorizontal, Send, Star } from "lucide-react";
@@ -107,7 +108,7 @@ function FeedAuthor({ author, date, edited = false, review = false, index, onAut
 
 function FeedPlaceLink({ place }: { place: Post["place"] }) {
   return (
-    <Link className="feed-card-place" href={`/places/${encodeURIComponent(place.id)}`} aria-label={`${place.name} 장소 정보 보기`} title={place.name}>
+    <Link className="feed-card-place" href={routes.place(place.id)} aria-label={`${place.name} 장소 정보 보기`} title={place.name}>
       <MapPin size={15} />
       <span>{place.name}</span>
     </Link>
@@ -134,7 +135,7 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
   const photo = post.photos[active];
   const count = post.photos.length;
   const mine = !!viewer && viewer.id === post.author.id;
-  const placeHref = `/places/${encodeURIComponent(post.place.id)}`;
+  const placeHref = routes.place(post.place.id);
   return (
     <article className="feed-card" aria-label="게시글">
       <header className="feed-card-header">
@@ -150,7 +151,7 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
         <Modal title="게시글 메뉴" onClose={() => setMenu(false)}>
           <div className="action-list">
             {mine ? <>
-              <Link href={`${placeHref}/posts/${encodeURIComponent(post.id)}/edit`} onClick={() => setMenu(false)}>
+              <Link href={routes.editPost(post.place.id, post.id)} onClick={() => setMenu(false)}>
                 수정
               </Link>
               <button
@@ -246,7 +247,7 @@ function PlaceReviewCard({
     }
   }
   async function copy() {
-    const copied = await copyText(`${window.location.origin}/places/${place.id}`, {
+    const copied = await copyText(`${window.location.origin}${routes.place(place.id)}`, {
       done: "장소 링크를 복사했어요.",
       failed: "링크를 복사하지 못했어요.",
     });
@@ -269,7 +270,7 @@ function PlaceReviewCard({
         </button>
       </header>
       {photo && (
-        <Link href={`/places/${place.id}`} className="feed-card-photo">
+        <Link href={routes.place(place.id)} className="feed-card-photo">
           <PlaceImage src={photo.url} alt={`${place.name} 기록 사진`} />
         </Link>
       )}
@@ -314,7 +315,7 @@ function PlaceReviewCard({
       {menu && (
         <Modal title="게시물 메뉴" onClose={() => setMenu(false)}>
           <div className="action-list">
-            <Link href={`/places/${place.id}`} onClick={() => setMenu(false)}>
+            <Link href={routes.place(place.id)} onClick={() => setMenu(false)}>
               장소 정보 보기
             </Link>
             <button onClick={copy}>장소 링크 복사</button>

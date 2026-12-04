@@ -1,0 +1,16 @@
+/**
+ * Every in-app path to a place, post or profile, in one place. Ids are
+ * encoded, so a path is safe whatever the id holds.
+ */
+const id = encodeURIComponent;
+
+/** A place page tab ("my" is kept by old links and opens the info tab). */
+export type PlaceTab = "following" | "posts" | "my";
+
+export const routes = {
+  place: (placeId: string, tab?: PlaceTab) => `/places/${id(placeId)}${tab ? `?tab=${tab}` : ""}`,
+  placeReview: (placeId: string) => `/places/${id(placeId)}/review`,
+  newPost: (placeId: string) => `/places/${id(placeId)}/posts/new`,
+  editPost: (placeId: string, postId: string) => `/places/${id(placeId)}/posts/${id(postId)}/edit`,
+  profile: (profileId: string) => `/profiles/${id(profileId)}`,
+};

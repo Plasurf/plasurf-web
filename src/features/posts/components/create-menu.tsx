@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { NotebookPen, Star } from "lucide-react";
@@ -18,8 +19,7 @@ export function CreateMenu({ onClose }: { onClose: () => void }) {
         onClose={() => setKind(null)}
         onSelect={(place) => {
           onClose();
-          const path = kind === "post" ? "posts/new" : "review";
-          router.push(`/places/${encodeURIComponent(place.id)}/${path}`);
+          router.push(kind === "post" ? routes.newPost(place.id) : routes.placeReview(place.id));
         }}
       />
     );

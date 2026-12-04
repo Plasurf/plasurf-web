@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,7 @@ export function PlacePosts({ placeId, viewerId }: { placeId: string; viewerId?: 
   return (
     <section aria-label="이 장소의 게시글">
       <div className={styles.placePostActions}>
-        <Link className="button secondary" href={`/places/${encodeURIComponent(placeId)}/posts/new`}>
+        <Link className="button secondary" href={routes.newPost(placeId)}>
           <PenLine size={16} aria-hidden="true" />
           게시글 쓰기
         </Link>

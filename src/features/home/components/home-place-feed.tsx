@@ -1,5 +1,6 @@
 "use client";
 
+import { routes } from "@/shared/routes";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { nearbyMapHref } from "@/features/home/map-places";
@@ -53,7 +54,7 @@ export function HomePlaceFeed({
             {place.primaryType.name}
           </span>
           <h2 id="home-place-name">
-            <Link href={`/places/${encodeURIComponent(place.id)}`} className={styles.placeLink}>
+            <Link href={routes.place(place.id)} className={styles.placeLink}>
               {place.name}
               <ChevronRight size={17} aria-hidden="true" />
             </Link>
