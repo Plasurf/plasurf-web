@@ -18,17 +18,19 @@
 
 ### 계정 — `accounts`
 
-| 함수 | 하는 일 |
-|---|---|
-| `session()` | 현재 세션: 비회원 / 가입 필요 / 회원 |
-| `logout()` | 이 로그인 세션 종료 |
-| `startSocialLogin("kakao")` | 소셜 로그인 시작, 이어서 갈 주소 반환 |
-| `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 버전, 인증된 이메일 |
-| `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음 |
-| `verifySignupCode(email, code)` | 코드 확인. 성공한 코드는 다시 쓸 수 없음 |
-| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `session()` | 현재 세션: 비회원 / 가입 필요 / 회원. 갱신 쿠키로 Access 토큰을 받으면 회원, 아니면 가입 세션이 있는지 확인 | `POST /auth/session/refresh`, `GET /me/account`, `GET /signup-sessions/current` |
+| `logout()` | 이 로그인 세션 종료, 토큰을 버림 | `DELETE /auth/session` |
+| `startSocialLogin("kakao")` | 소셜 로그인 시작, 이어서 갈 주소 반환 | `POST /auth/oauth/{provider}/login` |
+| `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 버전, 인증된 이메일. 동의 문서 제목은 코드로 웹이 붙임(`CONSENT_TITLES`) | `GET /signup-sessions/current` |
+| `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음. 가입된 주소인지는 알려주지 않음 | `POST /signup-sessions/current/email-challenges` |
+| `verifySignupCode(email, code)` | 지금 가입 세션의 인증 요청(`challengeId`)에 코드를 확인. 성공한 코드는 다시 쓸 수 없음 | `POST /signup-sessions/current/email-verifications` |
+| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀 | `POST /signup-sessions/current/complete` |
 
-한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
+한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`, 넘으면 429 `EMAIL_CHALLENGE_RATE_LIMITED`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 이미 가입된 주소는 가입을 마칠 때 `SIGNUP_EMAIL_IN_USE`로 알린다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
+
+인증 코드 오류: 틀린 코드는 `EMAIL_CODE_INVALID`(같은 코드로 다시 입력), 만료·소진·이미 쓴 코드는 `EMAIL_CHALLENGE_UNAVAILABLE`(새 코드를 받아야 함).
 
 ### 장소 — `places`
 
@@ -133,11 +135,11 @@
 
 | kind | code |
 |---|---|
-| `invalid` | `EMAIL_INVALID` `EMAIL_SEND_LIMIT_REACHED` `CODE_INVALID` `CODE_EXPIRED` `CODE_ATTEMPTS_EXCEEDED` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `INVALID_CURSOR` `VALIDATION_FAILED` |
-| `unauthenticated` | `AUTHENTICATION_REQUIRED` |
+| `invalid` | `EMAIL_CHALLENGE_RATE_LIMITED` `EMAIL_CODE_INVALID` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `INVALID_CURSOR` `VALIDATION_FAILED` |
+| `unauthenticated` | `AUTHENTICATION_REQUIRED` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` |
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
 | `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
-| `conflict` | `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
+| `conflict` | `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
 | `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.

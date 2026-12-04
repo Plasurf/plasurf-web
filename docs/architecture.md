@@ -84,6 +84,8 @@ src/lib/
 
 - 앱은 먼저 모의 저장소를 연 뒤(`providers.tsx`의 준비 화면) 화면을 그린다. 저장소가 `localStorage`에 있으므로 서버 렌더링은 하지 않는다.
 - `useSession`이 세션을 읽고, `useAccountId`가 쿼리 키에 들어갈 계정 ID를 준다.
+- 회원 API의 Access 토큰은 메모리에만 둔다(`lib/api/session.ts`). 세션을 읽을 때, 토큰이 곧 끝날 때, API가 `ACCESS_TOKEN_EXPIRED`라고 할 때 갱신 쿠키로 새로 받고 요청을 한 번 다시 보낸다. 갱신은 탭 사이에서도 한 번에 하나만 한다(`navigator.locks`). 토큰이 없는 요청은 비회원 요청이다.
+- 가짜 서버는 모의 저장소의 세션을 쿠키로 본다. Mock 패널에서 계정을 바꾸거나 로그아웃하면 들고 있던 토큰이 만료로 거절되고, 다음 요청에서 새 세션(또는 비회원)으로 이어진다.
 - `SessionLifecycle`은 계정이 바뀌면 다른 계정의 캐시를 지운다. 데이터 계층이 `unauthenticated` 오류를 내면 `plasurf:session-expired` 이벤트가 나고, 세션을 다시 읽어 개인 데이터를 비운다.
 - 늦게 도착한 이전 계정의 응답은 `isCurrentAccount`로 걸러 현재 계정 캐시에 쓰지 않는다.
 
