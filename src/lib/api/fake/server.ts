@@ -1,6 +1,6 @@
 import { DataError } from "../../data/errors";
 import { mockEngine } from "../../mock/instance";
-import { routes, type Redirect } from "./router";
+import { routes, type Redirect, type WithStatus } from "./router";
 import "./routes";
 
 // The fake member API: answers requests in the OpenAPI shape from the mock
@@ -25,6 +25,10 @@ function json(status: number, body: unknown, requestId: string) {
   });
 }
 
+function isWithStatus(value: unknown): value is WithStatus<unknown> {
+  return typeof value === "object" && value !== null && "withStatus" in value;
+}
+
 function isRedirect(value: unknown): value is Redirect {
   return typeof value === "object" && value !== null && "redirect" in value;
 }
@@ -44,7 +48,8 @@ export async function fakeFetch(request: Request): Promise<Response> {
     try {
       const text = request.method === "GET" || request.method === "DELETE" ? "" : await request.text();
       const body = text ? JSON.parse(text) : undefined;
-      const answer = await candidate.handler({ engine, params, query: url.searchParams, body } as never);
+      const answer = await candidate.handler({ engine, params, query: url.searchParams, headers: request.headers, body } as never);
+      if (isWithStatus(answer)) return json(answer.status, answer.body, requestId);
       if (isRedirect(answer))
         return new Response(null, { status: 302, headers: { Location: answer.redirect, "X-Request-Id": requestId } });
       if (answer === undefined) return new Response(null, { status: 204, headers: { "X-Request-Id": requestId } });

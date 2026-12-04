@@ -23,13 +23,21 @@ export type Context<O> = {
   engine: MockEngine;
   params: PathParams<O>;
   query: URLSearchParams;
+  headers: Headers;
   body: RequestBody<O>;
 };
 
 /** A handler can also answer with a redirect (image downloads). */
 export type Redirect = { redirect: string };
 
-type Handler<O> = (context: Context<O>) => SuccessBody<O> | Redirect | Promise<SuccessBody<O> | Redirect>;
+/** An answer with a status other than the route's default (e.g. a replayed 200 on a 201 route). */
+export type WithStatus<B> = { status: number; body: B; withStatus: true };
+export function withStatus<B>(status: number, body: B): WithStatus<B> {
+  return { status, body, withStatus: true };
+}
+
+type Answer<O> = SuccessBody<O> | Redirect | WithStatus<SuccessBody<O>>;
+type Handler<O> = (context: Context<O>) => Answer<O> | Promise<Answer<O>>;
 
 export type Route = {
   method: string;
