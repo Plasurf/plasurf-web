@@ -59,7 +59,7 @@ export function GuestPlaceDetail({ id }: { id: string }) {
           </div>
           <div className="place-title-row">
             <span className="place-icon-trigger" aria-hidden="true">
-              <TypeIcon type={place.primaryType.code} size={25} />
+              <TypeIcon type={place.primaryType.iconCode} size={25} />
             </span>
             <h1>{place.name}</h1>
             <SaveButton id={id} className="place-save-icon" />

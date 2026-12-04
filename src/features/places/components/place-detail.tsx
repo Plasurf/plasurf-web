@@ -134,7 +134,7 @@ function MemberPlaceDetail({
               onClick={() => openEditor("icon")}
             >
               <TypeIcon
-                type={record.savedPlaceIconCode ?? place.primaryType.code}
+                type={record.savedPlaceIconCode ?? place.primaryType.iconCode}
                 size={25}
               />
               <PenLine size={10} className="place-icon-edit" />

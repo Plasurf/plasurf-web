@@ -120,7 +120,7 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
               }}
             >
               <TypeIcon
-                type={option.code ?? place.primaryType.code}
+                type={option.code ?? place.primaryType.iconCode}
                 size={25}
               />
               <span>{option.label}</span>

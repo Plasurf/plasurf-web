@@ -30,7 +30,7 @@ export function ClusterPlacesDialog({ rows, onPick, onClose }: {
                 <span className={styles.thumb} aria-hidden="true">
                   {place.photo
                     ? <PlaceImage src={place.photo.url} className={styles.photo} loading="lazy" />
-                    : <TypeIcon type={place.effectiveIconCode ?? place.primaryType.code} size={20} />}
+                    : <TypeIcon type={place.effectiveIconCode ?? place.primaryType.iconCode} size={20} />}
                 </span>
                 <span className={styles.body}>
                   <span className={styles.title}>

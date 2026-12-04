@@ -4,21 +4,19 @@ import styles from "./primitives.module.css";
 import { useEffect, useRef, type ReactNode } from "react";
 import { BookOpen, Coffee, Compass, Flag, Heart, MapPin, Palette, Star, Trees, Utensils, Wine, X } from "lucide-react";
 
+/**
+ * The icon for an icon code (Category.iconCode or a saved-place icon), not a
+ * category code. Unknown codes fall back to a map pin.
+ */
 export function TypeIcon({ type, size = 20 }: { type: string; size?: number }) {
   const Icon =
     (
       {
-        cafe: Coffee,
         coffee: Coffee,
-        restaurant: Utensils,
         utensils: Utensils,
-        bookstore: BookOpen,
         book: BookOpen,
-        culture: Palette,
         palette: Palette,
-        bar: Wine,
         wine: Wine,
-        park: Trees,
         trees: Trees,
         heart: Heart,
         star: Star,
