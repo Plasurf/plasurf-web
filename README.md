@@ -5,20 +5,20 @@
 ## 디자인 버전
 
 - `main`: 현행 Plasurf 디자인. 흑백 피드·장소 지도·프로필과 전체 페이지 리뷰 작성기를 제공한다.
-- `design/original`: 첫 번째 Plasurf 디자인. 파란색 브랜드 컬러, 발견하기와 장소 카드 중심 화면. 기준 커밋 `94a1c1d`.
-- `8c96fd4`: 두 번째 비교안. Instagram 스타일의 사이드바, 원형 사진 목록과 세로 피드.
-- `f3bd269`: 홈 지도 도입 전의 흑백 Plasurf 디자인.
+- `e1b89d8`: 첫 번째 Plasurf 디자인. 파란색 브랜드 컬러, 발견하기와 장소 카드 중심 화면.
+- `d0d1e50`: 두 번째 비교안. Instagram 스타일의 사이드바, 원형 사진 목록과 세로 피드.
+- `0da2026`: 홈 지도 도입 전의 흑백 Plasurf 디자인.
 
 현재 디자인의 방향, 화면 배치, 색상·글자·사진 비율과 반응형 수치, 각 아이콘의 실제 기능은 [Plasurf 웹 디자인 가이드](docs/design/plasurf.md)에 정리한다.
 
 ### 두 버전 동시에 보기
 
-원본은 별도 Git worktree에서 실행한다. 두 폴더가 같은 Git 이력을 공유하므로 브랜치를 전환하지 않고 각각 수정하고 비교할 수 있다.
+이전 디자인은 해당 커밋을 별도 Git worktree로 꺼내 실행한다. 두 폴더가 같은 Git 이력을 공유하므로 브랜치를 전환하지 않고 비교할 수 있다.
 
-`projects/plasurf-web`에서 최초 한 번만 준비한다. `plasurf-web-original`이 이미 있으면 이 단계는 생략한다.
+`projects/plasurf-web`에서 최초 한 번만 준비한다. 예시는 첫 번째 디자인(`e1b89d8`)이다. `plasurf-web-original`이 이미 있으면 이 단계는 생략한다.
 
 ```sh
-git worktree add ../plasurf-web-original design/original
+git worktree add --detach ../plasurf-web-original e1b89d8
 pnpm -C ../plasurf-web-original install --frozen-lockfile
 ```
 
@@ -174,4 +174,4 @@ pnpm test:e2e
 
 통합 테스트는 데이터 클라이언트의 사진 업로드·오류 종류·로그아웃, Query 중복 조회 공유·관련 캐시 갱신·계정 전환과 늦은 응답 차단, UI store 분리를 확인한다. 커서 반복·취소·중간 페이지 실패와 전체 목록 수집도 검증한다. Playwright는 저장·메모·게시물·프로필 반영, 팔로우·피드 동기화, 프로필 사진 선택·취소·새로고침 유지, 가입 후 캐시 분리, 두 프로필 카드의 호버와 모바일 도구, 목록 오류 격리와 다중 페이지 프로필 필터를 검증한다. Playwright는 빌드 결과를 별도 `3010` 포트에서 실행하고 테스트 서버를 종료한다. 비교용 `3000`·`3001` 개발 서버를 재사용하거나 종료하지 않는다.
 
-기존 브랜드 디자인은 `design/original`에 보관한다. `main`에서는 Plasurf 로고의 흑백 버전과 사이드바·세로 피드·사진 그리드를 사용한다. 사진·글꼴 출처는 [ASSETS.md](ASSETS.md)를 참고한다.
+기존 브랜드 디자인은 커밋 `e1b89d8`에 남아 있다. `main`에서는 흑백 바탕에 파란 강조색을 더한 Plasurf 로고와 사이드바·세로 피드·사진 그리드를 사용한다. 사진·글꼴 출처는 [ASSETS.md](ASSETS.md)를 참고한다.
