@@ -1,5 +1,5 @@
 .canvas {
-  background: #f3f3f3;
+  background: var(--surface);
 }
 .surface {
   position: absolute;
@@ -16,7 +16,7 @@
   justify-content: center;
   gap: 14px;
   padding: 20px;
-  background: #f6f6f6;
+  background: var(--surface);
   color: var(--muted);
   font-size: 0.875rem;
   text-align: center;
@@ -75,7 +75,7 @@
   transform: translateX(-50%);
   padding: 2px 5px;
   border: 1px solid white;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   background: var(--ink);
   color: white;
   font-size: 0.625rem;

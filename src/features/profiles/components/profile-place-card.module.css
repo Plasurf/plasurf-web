@@ -1,6 +1,6 @@
 .card {
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
 }
 
 .card:global(.place-card) .photoWrap {
@@ -171,7 +171,7 @@
 .loading {
   width: 65%;
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: #ffffff38;
 }
 

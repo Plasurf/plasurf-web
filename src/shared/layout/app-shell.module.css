@@ -63,23 +63,23 @@
 :global(.mobile-nav):where(.root, .root *) {
   display: none;
 }
-@media (max-width: 1250px) {
+@media (max-width: 1300px) {
   :global(.sidebar):where(.root, .root *) {
     padding-left: 14px;
     padding-right: 14px;
   }
 }
-@media (max-width: 1250px) {
+@media (max-width: 1300px) {
   :global(.topbar):where(.root, .root *) {
     padding: 0 30px;
   }
 }
-@media (max-width: 1250px) {
+@media (max-width: 1300px) {
   :global(.main-content):where(.root, .root *) {
     padding: 30px 30px 0;
   }
 }
-@media (max-width: 1250px) {
+@media (max-width: 1300px) {
   :global(.footer):where(.root, .root *) {
     padding: 25px 30px;
   }
@@ -124,7 +124,7 @@
     justify-content: space-around;
     background: #fffffff5;
     backdrop-filter: blur(15px);
-    border-top: 1px solid #e6eaf0;
+    border-top: 1px solid var(--line);
     z-index: 35;
   }
 }
@@ -136,7 +136,7 @@
     gap: 4px;
     min-width: 62px;
     font-size: 0.6875rem;
-    color: #9ca7b6;
+    color: var(--gray-400);
   }
 }
 @media (max-width: 900px) {
@@ -150,25 +150,25 @@
     stroke-width: 2.3;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.topbar):where(.root, .root *) {
     height: 63px;
     padding: 0 20px;
     gap: 14px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.topbar .icon-button):where(.root, .root *) {
     width: 31px;
     height: 31px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.main-content):where(.root, .root *) {
     padding: 25px 20px 0;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.footer):where(.root, .root *) {
     padding: 23px 20px 95px;
     font-size: 0.6875rem;
@@ -176,12 +176,12 @@
     flex-wrap: wrap;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.footer span:nth-child(2)):where(.root, .root *) {
     font-size: 0.6875rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.footer button):where(.root, .root *) {
     font-size: 0.6875rem;
   }
@@ -485,7 +485,7 @@
 }
 :global(.nav-item:hover):where(.root, .root *) {
   color: var(--ink);
-  background: #f7f7f7;
+  background: var(--surface);
 }
 :global(.nav-item.active):where(.root, .root *) {
   color: var(--accent);
@@ -534,12 +534,12 @@
 :global(.shell-tools > .icon-button):where(.root, .root *) {
   width: 38px;
   height: 38px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   color: var(--gray-800);
 }
 :global(.shell-tools > .icon-button[aria-expanded="true"]):where(.root, .root *) {
   color: var(--ink);
-  background: #f0f0f0;
+  background: var(--surface);
 }
 :global(.sidebar-tools):where(.root, .root *) {
   margin: 0 12px 22px;

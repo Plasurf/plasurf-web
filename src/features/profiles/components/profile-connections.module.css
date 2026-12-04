@@ -9,7 +9,7 @@
 }
 
 .list > li + li {
-  border-top: 1px solid #f3f3f3;
+  border-top: 1px solid var(--line-soft);
 }
 
 .row {

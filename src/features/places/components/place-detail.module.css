@@ -3,14 +3,14 @@
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  color: #676767;
+  color: var(--muted);
   margin-top: 13px;
 }
 :global(.place-saved-count > svg):where(.root, .root *) {
   color: var(--accent);
 }
 :global(.place-saved-count strong):where(.root, .root *) {
-  color: #696969;
+  color: var(--muted);
   font-weight: 600;
 }
 :global(.place-reading-main):where(.root, .root *) {
@@ -35,7 +35,7 @@
 }
 @media (max-width: 767px) {
   :global(.place-information h2):where(.root, .root *) {
-    font-size: 1.0625rem;
+    font-size: 1rem;
   }
 }
 :global(.place-title-row):where(.root, .root *) {
@@ -92,7 +92,7 @@
   right: -1px;
   color: var(--muted);
   background: #fff;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 :global(.place-icon-trigger:hover):where(.root, .root *) {
   color: var(--ink);
@@ -224,7 +224,7 @@
   overflow-wrap: anywhere;
   font-size: 0.875rem;
   line-height: 1.8;
-  color: #636363;
+  color: var(--muted);
 }
 :global(.place-memo-inline.is-expanded p):where(.root, .root *) {
   display: block;
@@ -239,7 +239,7 @@
   flex-shrink: 0;
   padding: 0;
   color: var(--muted);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 :global(.place-memo-edit:hover):where(.root, .root *) {
   color: var(--ink);
@@ -261,13 +261,13 @@
   min-width: 0;
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--radius-lg);
   padding: 22px;
   background: #fff;
 }
 :global(.place-review-summary:hover):where(.root, .root *) {
   background: var(--surface-soft);
-  border-color: #ccc;
+  border-color: var(--line-strong);
 }
 :global(.place-review-summary-body):where(.root, .root *) {
   flex: 1;
@@ -309,7 +309,7 @@
   position: relative;
   width: 64px;
   height: 64px;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -325,7 +325,7 @@
   color: #fff;
   background: #10101099;
   padding: 2px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   font-size: 0.75rem;
 }
 :global(.place-review-summary > svg):where(.root, .root *) {
@@ -395,7 +395,7 @@
   gap: 10px;
   padding: 20px 10px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   font-size: 0.875rem;
 }
 :global(.place-icon-choices > button[aria-pressed="true"]):where(.root, .root *) {
@@ -517,7 +517,7 @@
   bottom: 18px;
   left: 50%;
   transform: translateX(-50%);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   padding: 5px 12px;
   background: #10101099;
   color: #fff;

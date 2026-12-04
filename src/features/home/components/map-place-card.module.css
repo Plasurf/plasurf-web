@@ -6,7 +6,7 @@
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: white;
   box-shadow: 0 6px 24px #0000001f;
   color: var(--ink);
@@ -34,7 +34,7 @@
 .chip {
   flex-shrink: 0;
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--ink);
   color: white;
   font-size: 0.625rem;
@@ -64,7 +64,7 @@
 }
 
 .close:hover {
-  background: #f3f3f3;
+  background: var(--surface);
   color: var(--ink);
 }
 
@@ -78,7 +78,7 @@
 .photo {
   width: 56px;
   height: 56px;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   object-fit: cover;
 }
 

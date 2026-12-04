@@ -440,7 +440,7 @@
   gap: 6px;
 }
 :global(.place-gallery .place-photo-wrap):where(.root, .root *) {
-  border-radius: 7px;
+  border-radius: var(--radius-md);
 }
 :global(.profile-filters > button.active > span):where(.root, .root *) {
   border: 2px solid var(--accent);
@@ -575,7 +575,7 @@
   height: 35px;
   padding: 0;
   color: var(--muted);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 :global(.profile-view-switch > button[aria-pressed="true"]):where(.root, .root *) {
   color: var(--accent);
@@ -584,7 +584,7 @@
 :global(.profile-places-map):where(.root, .root *) {
   height: 470px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 :global(.profile-places-map > .map-canvas):where(.root, .root *) {

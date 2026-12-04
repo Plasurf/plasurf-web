@@ -3,7 +3,7 @@
   flex-shrink: 0;
   align-items: center;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-size: 0.6875rem;
   font-weight: 650;
   line-height: 1.5;
@@ -17,8 +17,8 @@
 }
 
 .closed {
-  background: #f0f0f0;
-  color: #5c5c5c;
+  background: var(--surface);
+  color: var(--gray-600);
 }
 
 /* On dark photo cards. */
@@ -28,5 +28,5 @@
 
 .onPhoto.closed {
   background: #ffffffe6;
-  color: #3a3a3a;
+  color: var(--gray-700);
 }

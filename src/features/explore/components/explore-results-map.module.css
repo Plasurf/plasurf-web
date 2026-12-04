@@ -24,7 +24,7 @@
   height: max(380px, calc(100dvh - 260px));
   overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
 }
 
 /* Desktop: the card floats over the bottom-left of the map. */

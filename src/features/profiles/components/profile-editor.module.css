@@ -45,7 +45,7 @@
 }
 .phototrigger:hover .photohint {
   color: var(--ink);
-  border-color: #b8b8b8;
+  border-color: var(--gray-400);
 }
 .photoremove {
   padding: 3px 8px;

@@ -55,7 +55,7 @@
   margin-bottom: 5px;
 }
 :global(.empty-state h3):where(.root, .root *) {
-  font-size: 1.1875rem;
+  font-size: 1.25rem;
 }
 :global(.empty-state p):where(.root, .root *) {
   font-size: 0.875rem;
@@ -72,7 +72,7 @@
   justify-content: center;
   min-height: 250px;
   gap: 17px;
-  color: #8090a6;
+  color: var(--gray-400);
   font-size: 0.875rem;
 }
 :global(.spinner):where(.root, .root *) {
@@ -137,74 +137,74 @@
   padding: 9px 17px;
 }
 :global(.modal .muted):where(.root, .root *) {
-  color: #6b7280;
+  color: var(--muted);
 }
 :global(.modal .form-note):where(.root, .root *) {
-  color: #727a86 !important;
+  color: var(--muted) !important;
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.modal):where(.root, .root *) {
     padding: 23px 21px;
-    border-radius: 15px;
+    border-radius: var(--radius-lg);
     width: calc(100% - 32px);
     max-height: calc(100dvh - 40px);
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.modal-heading):where(.root, .root *) {
     gap: 12px;
     margin-bottom: 14px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.modal-heading h2):where(.root, .root *) {
-    font-size: 1.1875rem;
+    font-size: 1.25rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.modal > .muted):where(.root, .root *) {
     font-size: 0.875rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.modal > p):where(.root, .root *) {
     font-size: 0.875rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.modal .button):where(.root, .root *) {
     font-size: 0.875rem;
     padding: 9px 14px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.empty-state):where(.root, .root *) {
     min-height: 270px;
     padding: 37px 13px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.empty-state h3):where(.root, .root *) {
-    font-size: 1.0625rem;
+    font-size: 1rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.empty-state p):where(.root, .root *) {
     font-size: 0.875rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.empty-state .button):where(.root, .root *) {
     font-size: 0.875rem;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.empty-symbol):where(.root, .root *) {
     width: 65px;
     height: 65px;
   }
 }
-@media (max-width: 650px) {
+@media (max-width: 600px) {
   :global(.loading):where(.root, .root *) {
     min-height: 200px;
     font-size: 0.875rem;
@@ -270,8 +270,8 @@
 }
 :global(.avatar):where(.root, .root *) {
   overflow: hidden;
-  background: #f1f1f1;
-  color: #555555;
+  background: var(--surface);
+  color: var(--gray-600);
   font-weight: 600;
 }
 :global(.avatar > img):where(.root, .root *) {
@@ -280,7 +280,7 @@
   object-fit: cover;
 }
 :global(.modal):where(.root, .root *) {
-  border: 1px solid #e7e7e7;
+  border: 1px solid var(--line);
   border-radius: var(--radius-xl);
   padding: 27px;
   box-shadow: 0 18px 70px #2a2a2a24;
@@ -294,7 +294,7 @@
 }
 :global(.modal > .muted):where(.root, .root *) {
   font-size: 0.9375rem;
-  color: #686868;
+  color: var(--muted);
   line-height: 1.8;
 }
 :global(.place-friend-savers .avatar):where(.root, .root *) {
@@ -314,7 +314,7 @@
 }
 @media (max-width: 767px) {
   :global(.modal-heading h2):where(.root, .root *) {
-    font-size: 1.1875rem;
+    font-size: 1.25rem;
   }
 }
 :global(.modal-side):where(.root, .root *) {

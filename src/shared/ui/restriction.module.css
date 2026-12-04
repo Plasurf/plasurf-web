@@ -4,7 +4,7 @@
   align-items: center;
   gap: 3px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--red-soft);
   color: var(--red);
   font-size: 0.6875rem;
