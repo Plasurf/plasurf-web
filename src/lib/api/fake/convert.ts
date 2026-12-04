@@ -1,6 +1,7 @@
 import type { ApiSchemas } from "../client";
 import type { FeedReview, OwnReview, Place, PlaceRecord, ProfileRef, Region, Review } from "../../data/types";
 import { placeInfo } from "../../mock/catalog";
+import type { MockEngine } from "../../mock/engine";
 import { accessPaths, apiMedia } from "./media";
 
 // The mock store's domain values in the member API's shape (the reverse of
@@ -79,7 +80,16 @@ export function recordExists(record: PlaceRecord | null): record is PlaceRecord 
   return !!record && record.visibility !== null;
 }
 
-export function apiRepresentativeReview(review: Review | FeedReview): ApiSchemas["RepresentativeReview"] {
+/** The version others see on a review: the one reports are checked against. */
+export function reviewVersionFor(engine: MockEngine, reviewId: string) {
+  try {
+    return engine.reportSnapshot({ kind: "review", reviewId }).version;
+  } catch {
+    return "1";
+  }
+}
+
+export function apiRepresentativeReview(review: Review | FeedReview, version = "1"): ApiSchemas["RepresentativeReview"] {
   return {
     id: review.id,
     rating: review.rating,
@@ -87,8 +97,7 @@ export function apiRepresentativeReview(review: Review | FeedReview): ApiSchemas
     photos: review.photos.map((photo) => apiMedia(photo, accessPaths.reviewPhoto(review.id, photo.id))),
     createdAt: ("writtenAt" in review ? review.writtenAt : undefined) ?? review.updatedAt,
     updatedAt: review.updatedAt,
-    // Other members' sample reviews never change in the mock.
-    version: "1",
+    version,
     author: apiProfileRef(review.author),
     placeId: review.placeId,
   };

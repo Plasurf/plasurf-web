@@ -1,4 +1,7 @@
-import { mockClient } from "./mock";
+import { api, ok } from "../api/client";
+import { toNotification } from "../api/convert";
+import { allPages, MAX_PAGE } from "../api/pages";
+import { dataClient } from "./run";
 import type { Notification, NotificationList } from "./types";
 
 /**
@@ -12,7 +15,16 @@ export type NotificationsClient = {
   open(id: string): Promise<Notification>;
 };
 
-export const notifications = mockClient<NotificationsClient>("notifications", {
-  list: (store) => store.notifications(),
-  open: (store, id) => store.openNotification(id),
+export const notifications = dataClient<NotificationsClient>("notifications", {
+  async list() {
+    // The panel shows every notification; the unread count comes with the first page.
+    let unreadCount = 0;
+    const items = await allPages(async (cursor) => {
+      const page = await ok(api.GET("/me/notifications", { params: { query: { cursor, limit: MAX_PAGE } } }));
+      if (!cursor) unreadCount = page.unreadCount;
+      return { items: await Promise.all(page.items.map(toNotification)), nextCursor: page.nextCursor };
+    });
+    return { items, unreadCount };
+  },
+  open: async (id) => toNotification(await ok(api.PUT("/me/notifications/{notificationId}/read", { params: { path: { notificationId: id } } }))),
 });

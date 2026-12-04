@@ -1,5 +1,5 @@
 import { DataError } from "../../data/errors";
-import type { ReportReason, ReportReceipt, ReportSnapshot, ReportTarget } from "../../data/types";
+import type { ReportReason, ReportReceipt, ReportSnapshot, ReportTarget, Review } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { samplePosts } from "../posts";
 import { REPORT_REASONS, contentVersion, sampleReviews, type Account, type StoredReport } from "./database";
@@ -12,6 +12,17 @@ export abstract class SafetyStore extends RelationshipsStore {
   reportSnapshot(target: ReportTarget): ReportSnapshot {
     const account = this.account();
     return { version: this.reportable(account, target).version };
+  }
+
+  /** A representative review the current profile may see, by id (GET /representative-reviews/{id}). */
+  visibleReview(reviewId: string): Review {
+    const account = this.account();
+    const authorId = reviewId.split(":")[0];
+    const found = [...sampleReviews, ...this.followingReviews(account), ...this.profileReviews(account, authorId)]
+      .find(({ record }) => record.id === reviewId);
+    if (!found || this.blocked(account, found.record.author.id))
+      throw new DataError("NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
+    return found.record;
   }
 
   report({ target, version, reason, note }: { target: ReportTarget; version: string; reason: ReportReason; note?: string }): ReportReceipt {

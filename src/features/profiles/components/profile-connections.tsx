@@ -1,6 +1,6 @@
 "use client";
 import { isDataError } from "@/lib/data/errors";
-import type { ProfileView } from "@/lib/data/types";
+import type { ProfileRef } from "@/lib/data/types";
 import { useMyProfile, useProfileConnections } from "@/features/profiles/queries";
 import { useFollow, useRelationship } from "@/features/relationships/queries";
 
@@ -25,7 +25,7 @@ export function ProfileConnections({
   const current = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
   const keepRows = direction === "following" && profileId === viewer?.id;
   const [seen, setSeen] = useState<{ source: typeof current; people: typeof current }>();
-  const [person, setPerson] = useState<ProfileView>();
+  const [person, setPerson] = useState<ProfileRef>();
   const title = direction === "followers" ? "팔로워" : "팔로잉";
   const restricted = isDataError(query.error, "forbidden");
 
@@ -100,7 +100,7 @@ export function ProfileConnections({
   );
 }
 
-function ConnectionFollowAction({ profile }: { profile: ProfileView }) {
+function ConnectionFollowAction({ profile }: { profile: ProfileRef }) {
   const relationship = useRelationship(profile.id).data;
   const follow = useFollow();
   if (!relationship || relationship.blocked) return null;

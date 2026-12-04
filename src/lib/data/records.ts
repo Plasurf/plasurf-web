@@ -1,5 +1,6 @@
 import { api, ok } from "../api/client";
 import { toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
+import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
 import type { FeedReview, MyPlaceEntry, OwnReview, Page, PlaceRecord, RecordPatch, ReviewVersion } from "./types";
 
@@ -35,18 +36,15 @@ export function reviewVersion(review: OwnReview | null | undefined): ReviewVersi
   return review ? { id: review.id, version: review.version } : null;
 }
 
-/** The largest page the API serves; `mine` reads every page. */
-const ALL_PAGE = 100;
-
 export const records = dataClient<RecordsClient>("records", {
   async mine(view) {
-    const items: MyPlaceEntry[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await ok(api.GET("/me/place-records", { params: { query: { view, cursor, limit: ALL_PAGE } } }));
-      items.push(...await Promise.all(page.items.map(async ({ place, record }) => ({ place: toPlace(place), record: await toRecord(record) }))));
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor);
+    const items = await allPages(async (cursor) => {
+      const page = await ok(api.GET("/me/place-records", { params: { query: { view, cursor, limit: MAX_PAGE } } }));
+      return {
+        items: await Promise.all(page.items.map(async ({ place, record }) => ({ place: toPlace(place), record: await toRecord(record) }))),
+        nextCursor: page.nextCursor,
+      };
+    });
     return { items, nextCursor: null };
   },
   update: async (placeId, patch) => toRecord(await ok(api.PATCH("/me/place-records/{placeId}", {

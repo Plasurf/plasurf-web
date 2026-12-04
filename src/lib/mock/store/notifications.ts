@@ -35,7 +35,7 @@ export abstract class NotificationsStore extends PlacesStore {
         return actor ? [{ id: event.id, kind: event.kind, createdAt: event.createdAt, actor, followRequestId: null }] : [];
       });
     return [...requests, ...events, ...samples]
-      .filter((item) => !this.blocked(account, item.actor.id))
+      .filter((item) => !item.actor || !this.blocked(account, item.actor.id))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
   }
 

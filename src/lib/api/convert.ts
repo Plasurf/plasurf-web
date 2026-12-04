@@ -1,5 +1,6 @@
 import type {
-  FeedItem, FeedReview, MapHighlight, OwnReview, Place, PlaceDetail, PlaceRecord, Post, ProfileRef, RecordPatch,
+  FeedItem, FeedReview, FollowRequest, MapHighlight, MyProfile, Notification, OwnReview, Place, PlaceDetail, PlaceRecord,
+  Post, ProfileRef, ProfileView, RecordPatch, SavedPlace,
 } from "../data/types";
 import type { ApiSchemas } from "./client";
 import { toMediaRef, toMediaRefs } from "./media";
@@ -140,4 +141,45 @@ export async function toPost(post: ApiSchemas["Post"]): Promise<Post> {
 export async function toFeedItem(item: ApiSchemas["FeedItem"]): Promise<FeedItem> {
   if (item.kind === "post") return { kind: "post", post: await toPost(item.post) };
   return { kind: "review", entry: { place: toPlace(item.place), record: await toFeedReview(item.review) } };
+}
+
+export async function toProfileView(profile: ApiSchemas["ProfileView"]): Promise<ProfileView> {
+  return {
+    ...await toProfileRef(profile),
+    bio: profile.bio,
+    followerCount: profile.followerCount,
+    followingCount: profile.followingCount,
+  };
+}
+
+export async function toMyProfile(profile: ApiSchemas["MyProfile"]): Promise<MyProfile> {
+  return {
+    ...await toProfileRef(profile),
+    bio: profile.bio,
+    visibility: profile.visibility ?? "public",
+    // My own lists are always visible to me.
+    followerCount: profile.followerCount ?? 0,
+    followingCount: profile.followingCount ?? 0,
+    restricted: profile.restricted,
+  };
+}
+
+export function toSavedPlace({ place, effectiveIconCode }: ApiSchemas["ProfileSavedPlacesPage"]["items"][number]): SavedPlace {
+  const { id, name, address, position, primaryType, businessStatus, photo } = toPlace(place);
+  return { id, name, address, position, primaryType, businessStatus, photo, effectiveIconCode };
+}
+
+export async function toFollowRequest(request: ApiSchemas["FollowRequest"]): Promise<FollowRequest> {
+  return { ...request, from: await toProfileRef(request.from), to: await toProfileRef(request.to) };
+}
+
+export async function toNotification(notification: ApiSchemas["Notification"]): Promise<Notification> {
+  return {
+    id: notification.id,
+    kind: notification.kind,
+    createdAt: notification.createdAt,
+    actor: notification.actor && await toProfileRef(notification.actor),
+    followRequestId: notification.followRequestId,
+    read: notification.readAt !== null,
+  };
 }

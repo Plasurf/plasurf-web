@@ -3,3 +3,4 @@ import "./media";
 import "./places";
 import "./records";
 import "./posts-feed";
+import "./profiles-social";

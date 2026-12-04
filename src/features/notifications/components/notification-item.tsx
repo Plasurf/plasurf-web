@@ -35,7 +35,7 @@ export function NotificationItem({ notification, index }: { notification: Notifi
     if (!followRequestId || decide.isPending) return;
     markRead();
     try {
-      await decide.mutateAsync({ requestId: followRequestId, decision, profileId: actor.id });
+      await decide.mutateAsync({ requestId: followRequestId, decision, profileId: actor?.id });
       notify(decision === "approve" ? "팔로우 요청을 승인했어요." : "팔로우 요청을 거절했어요.");
     } catch (error) {
       notify((error as Error).message, true);
@@ -44,22 +44,29 @@ export function NotificationItem({ notification, index }: { notification: Notifi
 
   return (
     <div className={`notification-item ${read ? "" : styles.unread}`}>
-      <Avatar name={actor.nickname ?? actor.username} photo={actor.photo} index={index} />
+      <Avatar name={actor ? actor.nickname ?? actor.username : "?"} photo={actor?.photo} index={index} />
       <div className={styles.notice}>
-        <Link
-          className={styles.open}
-          href={routes.profile(actor.id)}
-          onClick={() => {
-            markRead();
-            setUtility(null);
-          }}
-        >
-          <strong>{actor.username}</strong>님이 {MESSAGES[notification.kind]}
-          {!read && <span className="visually-hidden"> (읽지 않음)</span>}
-          <small>
-            {formatMonthDay(notification.createdAt)}
-          </small>
-        </Link>
+        {actor ? (
+          <Link
+            className={styles.open}
+            href={routes.profile(actor.id)}
+            onClick={() => {
+              markRead();
+              setUtility(null);
+            }}
+          >
+            <strong>{actor.username}</strong>님이 {MESSAGES[notification.kind]}
+            {!read && <span className="visually-hidden"> (읽지 않음)</span>}
+            <small>{formatMonthDay(notification.createdAt)}</small>
+          </Link>
+        ) : (
+          // The member can't be shown any more (left or hidden).
+          <button type="button" className={styles.open} onClick={markRead}>
+            <strong>알 수 없는 회원</strong>이 {MESSAGES[notification.kind]}
+            {!read && <span className="visually-hidden"> (읽지 않음)</span>}
+            <small>{formatMonthDay(notification.createdAt)}</small>
+          </button>
+        )}
         {followRequestId && (
           <div className={styles.decision}>
             <button type="button" className="button" disabled={decide.isPending} onClick={() => void answer("approve")}>

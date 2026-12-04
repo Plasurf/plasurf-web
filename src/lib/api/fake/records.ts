@@ -1,6 +1,6 @@
 import { DataError } from "../../data/errors";
 import type { RecordPatch } from "../../data/types";
-import { apiPlaceSummary, apiRecord, apiRepresentativeReview, recordExists } from "./convert";
+import { apiPlaceSummary, apiRecord, apiRepresentativeReview, recordExists, reviewVersionFor } from "./convert";
 import { invalid, limit, oneOf, requireMember, text } from "./params";
 import { route } from "./router";
 
@@ -58,12 +58,19 @@ route("get", "/places/{placeId}/representative-reviews", ({ engine, params, quer
     if (query.has("cursor") || query.has("limit")) throw invalid();
     engine.placeDetail(params.placeId);
     try {
-      return { items: [apiRepresentativeReview(engine.profileReview(profileId, params.placeId))], nextCursor: null };
+      const review = engine.profileReview(profileId, params.placeId);
+      return { items: [apiRepresentativeReview(review, reviewVersionFor(engine, review.id))], nextCursor: null };
     } catch (error) {
       if (error instanceof DataError && error.code === "REVIEW_NOT_FOUND") return { items: [], nextCursor: null };
       throw error;
     }
   }
   const page = engine.friendReviews(params.placeId, text(query, "cursor"), limit(query));
-  return { items: page.items.map(apiRepresentativeReview), nextCursor: page.nextCursor };
+  return { items: page.items.map((review) => apiRepresentativeReview(review, reviewVersionFor(engine, review.id))), nextCursor: page.nextCursor };
+});
+
+route("get", "/representative-reviews/{reviewId}", ({ engine, params }) => {
+  requireMember(engine);
+  const review = engine.visibleReview(params.reviewId);
+  return apiRepresentativeReview(review, reviewVersionFor(engine, review.id));
 });

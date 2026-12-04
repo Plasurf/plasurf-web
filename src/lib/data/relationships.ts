@@ -1,4 +1,7 @@
-import { mockClient } from "./mock";
+import { api, ok, type ApiSchemas } from "../api/client";
+import { toFollowRequest, toProfileRef, toProfileView } from "../api/convert";
+import { allPages, MAX_PAGE } from "../api/pages";
+import { dataClient } from "./run";
 import type { FollowRequest, FollowState, ProfileRef, ProfileSuggestion, Relationship } from "./types";
 
 /**
@@ -28,16 +31,41 @@ export type RelationshipsClient = {
   suggestions(): Promise<ProfileSuggestion[]>;
 };
 
-export const relationships = mockClient<RelationshipsClient>("relationships", {
-  get: (store, id) => store.relationship(id),
-  follow: (store, id) => store.follow(id),
-  unfollow: (store, id) => store.unfollow(id),
-  requests: (store, direction) => store.followRequests(direction),
-  decideRequest: (store, id, decision) => store.decideFollowRequest(id, decision),
-  closeFriends: (store) => store.closeFriends(),
-  setCloseFriend: (store, id, on) => store.setCloseFriend(id, on),
-  blocked: (store) => store.blockedProfiles(),
-  block: (store, id) => store.setBlocked(id, true),
-  unblock: (store, id) => store.setBlocked(id, false),
-  suggestions: (store) => store.suggestedProfiles(),
+const profileRefs = (read: (cursor: string | undefined) => Promise<{ items: ApiSchemas["ProfileRef"][]; nextCursor: string | null }>) =>
+  allPages(async (cursor) => {
+    const page = await read(cursor);
+    return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };
+  });
+
+export const relationships = dataClient<RelationshipsClient>("relationships", {
+  get: (profileId) => ok(api.GET("/profiles/{profileId}/relationship", { params: { path: { profileId } } })),
+  follow: async (profileId) => (await ok(api.PUT("/me/follows/{profileId}", { params: { path: { profileId } } }))).follow,
+  async unfollow(profileId) {
+    await ok(api.DELETE("/me/follows/{profileId}", { params: { path: { profileId } } }));
+  },
+  requests: (direction) => allPages(async (cursor) => {
+    const page = await ok(api.GET("/me/follow-requests", { params: { query: { direction, cursor, limit: MAX_PAGE } } }));
+    return { items: await Promise.all(page.items.map(toFollowRequest)), nextCursor: page.nextCursor };
+  }),
+  decideRequest: async (requestId, decision) => toFollowRequest(await ok(api.POST("/me/follow-requests/{requestId}/decisions", {
+    params: { path: { requestId } },
+    body: { decision },
+  }))),
+  closeFriends: () => profileRefs((cursor) => ok(api.GET("/me/close-friends", { params: { query: { cursor, limit: MAX_PAGE } } }))),
+  async setCloseFriend(profileId, closeFriend) {
+    const options = { params: { path: { profileId } } };
+    await ok(closeFriend ? api.PUT("/me/close-friends/{profileId}", options) : api.DELETE("/me/close-friends/{profileId}", options));
+  },
+  blocked: () => profileRefs((cursor) => ok(api.GET("/me/blocks", { params: { query: { cursor, limit: MAX_PAGE } } }))),
+  async block(profileId) {
+    await ok(api.PUT("/me/blocks/{profileId}", { params: { path: { profileId } } }));
+  },
+  async unblock(profileId) {
+    await ok(api.DELETE("/me/blocks/{profileId}", { params: { path: { profileId } } }));
+  },
+  async suggestions() {
+    const page = await ok(api.GET("/discovery/profiles"));
+    return Promise.all(page.items.map(async ({ profile, reason }) => ({ profile: await toProfileView(profile), ...(reason ? { reason } : {}) })));
+  },
 });
+

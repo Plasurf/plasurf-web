@@ -10,11 +10,10 @@ type Operation<P extends keyof paths, M extends Method> = NonNullable<paths[P][M
 type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
 type Responses<O> = O extends { responses: infer R } ? R : never;
 
-/** What a handler returns: the 200/201 JSON body, or nothing for 204. */
+/** What a handler returns: a 200 or 201 JSON body, or nothing for 204. */
+type BodyAt<O, S extends number> = S extends keyof Responses<O> ? Json<Responses<O>[S]> : never;
 export type SuccessBody<O> =
-  200 extends keyof Responses<O> ? Json<Responses<O>[200]>
-  : 201 extends keyof Responses<O> ? Json<Responses<O>[201]>
-  : void;
+  [BodyAt<O, 200> | BodyAt<O, 201>] extends [never] ? void : BodyAt<O, 200> | BodyAt<O, 201>;
 
 type PathParams<O> = O extends { parameters: { path: infer X } } ? NonNullable<X> : Record<string, never>;
 type RequestBody<O> = O extends { requestBody?: infer B } ? Json<NonNullable<B>> : never;

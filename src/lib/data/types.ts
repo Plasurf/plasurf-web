@@ -141,7 +141,7 @@ export type MapHighlight =
 export type MapHighlights = { items: MapHighlight[]; truncated: boolean };
 
 /** A profile suggested to follow, with an optional reason line. */
-export type ProfileSuggestion = { profile: ProfileRef & { bio: string | null; followerCount: number; followingCount: number }; reason?: string };
+export type ProfileSuggestion = { profile: ProfileView; reason?: string };
 
 // ---- My place records (product policy: 내 장소 기록의 구성, 대표 리뷰) ----
 
@@ -316,8 +316,8 @@ export type Notification = {
   id: string;
   kind: NotificationKind;
   createdAt: string;
-  /** Who it is about, as the viewer may see them now. */
-  actor: ProfileRef;
+  /** Who it is about, as the viewer may see them now; null when they can't be shown any more. */
+  actor: ProfileRef | null;
   /** Set only while the request can still be decided by me. */
   followRequestId: string | null;
   /** Read once opened on its own; opening the list does not read it. */

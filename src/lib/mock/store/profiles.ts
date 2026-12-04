@@ -112,6 +112,23 @@ export abstract class ProfilesStore extends AccountsStore {
     return { items: items.slice(offset, offset + limit), nextCursor: offset + limit < items.length ? String(offset + limit) : null };
   }
 
+  /**
+   * What the API's ProfileView adds for the viewer: visibility (null while
+   * blocked), which lists may be read, and the content version reports use.
+   */
+  profileAccess(id: string) {
+    const viewer = this.account();
+    this.visibleProfile(viewer, id);
+    const blocked = this.blocked(viewer, id);
+    const self = id === viewer.profile.id;
+    const following = viewer.followingIds.includes(id);
+    return {
+      visibility: blocked ? null : this.isPrivate(id) ? "private" as const : "public" as const,
+      canViewSavedPlaces: self || (!blocked && (!this.isPrivate(id) || following)),
+      canViewConnections: this.listsVisible(viewer, id),
+    };
+  }
+
   profileSavedPlaces(id: string): SavedPlace[] {
     const viewer = this.account();
     const owner = this.recordOwner(viewer, id);

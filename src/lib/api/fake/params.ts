@@ -44,3 +44,13 @@ export function requireMember(engine: MockEngine) {
   if (engine.session().state !== "authenticated")
     throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
 }
+
+/** Offset pages over a list the store returns whole. */
+export function pageOf<T>(items: T[], query: URLSearchParams) {
+  const size = limit(query);
+  const raw = query.get("cursor");
+  const offset = raw === null ? 0 : Number(raw);
+  if (!Number.isSafeInteger(offset) || offset < 0)
+    throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
+  return { items: items.slice(offset, offset + size), nextCursor: offset + size < items.length ? String(offset + size) : null };
+}
