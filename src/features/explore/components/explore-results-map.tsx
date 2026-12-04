@@ -50,8 +50,8 @@ export function ExploreResultsMap({
   const router = useRouter();
   const mobile = useMobileViewport();
   const location = useCurrentLocation();
-  const highlights = useMapHighlights();
   const [area, setArea] = useState<MapArea>();
+  const highlights = useMapHighlights(area);
   const areaTimer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(areaTimer.current), []);
   // Set once the map has settled around the current location.

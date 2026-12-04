@@ -8,7 +8,7 @@ import { PenLine } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import type { ProfileRef } from "@/lib/data/types";
-import { Loading } from "@/shared/ui/components";
+import { Loading, MoreButton } from "@/shared/ui/components";
 import { usePlacePosts } from "../queries";
 import styles from "./post.module.css";
 
@@ -44,6 +44,7 @@ export function PlacePosts({ placeId, viewerId }: { placeId: string; viewerId?: 
       ) : (
         <p className={styles.placePostStatus}>아직 이 장소에 올라온 게시글이 없어요.</p>
       )}
+      <MoreButton query={query} />
       {author && <ProfilePreview profile={author} onClose={() => setAuthor(undefined)} />}
     </section>
   );

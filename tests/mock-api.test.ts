@@ -32,10 +32,12 @@ const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) =>
 const myRecords = async (store: MockEngine, view: "saved" | "recorded") => store.myPlaceRecords(view);
 const friendReviewsPage = async (store: MockEngine, id: string) => store.friendReviews(id);
 // Feed and post store methods (lib/data/feed.ts, posts.ts), promise-returning.
-const createPost = async (store: MockEngine, post: Partial<NewPost>) => store.createPost(post as NewPost);
+let attempts = 0;
+const createPost = async (store: MockEngine, post: Partial<NewPost>) =>
+  store.createPost({ attemptKey: `attempt-${++attempts}`, ...post } as NewPost).post;
 const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
-const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
-const placePostsPage = async (store: MockEngine, placeId: string) => ({ items: store.placePosts(placeId), nextCursor: null });
+const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed(undefined, 100).items.flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
+const placePostsPage = async (store: MockEngine, placeId: string) => store.placePosts(placeId, undefined, 100);
 // Profile store methods (lib/data/profiles.ts, relationships.ts), promise-returning.
 const me = async (store: MockEngine) => store.myProfile();
 const updateMe = async (store: MockEngine, patch: ProfilePatch) => store.updateMyProfile(patch);
@@ -941,9 +943,11 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
 test("home map highlights: NEW from followed profiles' recent reviews for members, none for guests", () => {
   const { engine } = setup();
   const now = Date.parse("2026-12-02T09:00:00Z");
-  const fresh = engine.placeHighlights(now).filter((item) => item.kind === "new");
+  const fresh = engine.placeHighlights(now).items.filter((item) => item.kind === "new");
   assert.ok(fresh.length > 0);
-  assert.ok(fresh.every((item) => item.kind === "new" && item.reviews.length > 0));
+  assert.ok(fresh.every((item) => item.kind === "new" && item.reviewId && item.reviewCreatedAt));
+  // One NEW per place.
+  assert.equal(new Set(fresh.map(({ place }) => place.id)).size, fresh.length);
   engine.logout();
-  assert.equal(engine.placeHighlights(now).filter((item) => item.kind === "new").length, 0);
+  assert.equal(engine.placeHighlights(now).items.filter((item) => item.kind === "new").length, 0);
 });

@@ -42,7 +42,6 @@ export function HomeMap({
   const filter = parseHomeMapFilter(params.get("layer"));
   // `at`: open around a place (place detail "이 근처 둘러보기").
   const startAt = parseCenter(params.get("at"));
-  const highlights = useMapHighlights();
   const location = useCurrentLocation();
   const mobile = useMobileViewport();
   // `previewId` is the pin whose card is showing; `panelId` the place whose
@@ -59,6 +58,7 @@ export function HomeMap({
   useEffect(() => () => window.clearTimeout(areaTimer.current), []);
 
   const areaPlaces = useAreaPlaces(area, "");
+  const highlights = useMapHighlights(area);
   // One clock per visit keeps the memo stable; day labels don't need ticking.
   const [now] = useState(Date.now);
   const map = useMemo(

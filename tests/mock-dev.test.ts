@@ -1,9 +1,15 @@
+import type { NewPost } from "../src/lib/data/types";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine, DEMO_CODE } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
 import { records } from "../src/lib/data/records";
 import { DataError } from "../src/lib/data/errors";
+
+/** A post written in one attempt (each call is a new attempt). */
+function newPost(store: MockEngine, post: Omit<NewPost, "attemptKey">) {
+  return store.createPost({ ...post, attemptKey: crypto.randomUUID() }).post;
+}
 
 // The Mock panel's scenarios (lib/mock/store/dev.ts).
 
@@ -69,12 +75,12 @@ test("the mailbox shows sent codes, and a code can be expired", () => {
 
 test("moving the clock ages codes and NEW but keeps me signed in", () => {
   const store = setup();
-  const before = store.placeHighlights().filter((item) => item.kind === "new").length;
+  const before = store.placeHighlights().items.filter((item) => item.kind === "new").length;
   store.shiftClock(30);
   assert.equal(store.devSnapshot().session.state, "authenticated", "the session is renewed");
-  assert.equal(store.placeHighlights().filter((item) => item.kind === "new").length, 0);
+  assert.equal(store.placeHighlights().items.filter((item) => item.kind === "new").length, 0);
   store.resetClock();
-  assert.equal(store.placeHighlights().filter((item) => item.kind === "new").length, before);
+  assert.equal(store.placeHighlights().items.filter((item) => item.kind === "new").length, before);
 });
 
 test("an expired session asks to log in again", () => {
@@ -138,13 +144,13 @@ test("a change that can't be saved is not kept in memory either", () => {
   store.setStorageFull(true);
   assert.throws(() => store.setBlocked("suggested-taeo", true), { code: "STORAGE_UNAVAILABLE" });
   assert.throws(() => store.updatePlaceRecord("p1", { memo: "저장 실패" }), { code: "STORAGE_UNAVAILABLE" });
-  assert.throws(() => store.createPost({ placeId: "p1", text: "저장 실패", photoIds: [] }), { code: "STORAGE_UNAVAILABLE" });
+  assert.throws(() => newPost(store, { placeId: "p1", text: "저장 실패", photoIds: [] }), { code: "STORAGE_UNAVAILABLE" });
   const [notice] = store.notifications().items;
   if (notice) assert.throws(() => store.openNotification(notice.id), { code: "STORAGE_UNAVAILABLE" });
   store.setStorageFull(false);
   assert.equal(store.blockedProfiles().length, 0);
   assert.equal(store.myProfile().followingCount, following);
   assert.notEqual(store.placeDetail("p1").myRecord?.memo, "저장 실패");
-  assert.ok(!store.placePosts("p1").some((post) => post.text === "저장 실패"));
+  assert.ok(!store.placePosts("p1").items.some((post) => post.text === "저장 실패"));
   assert.equal(store.notifications().unreadCount, unread);
 });

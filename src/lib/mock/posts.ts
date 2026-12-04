@@ -43,7 +43,7 @@ export function postSummary(post: StoredPost, author: ProfileInfo, place: Place)
   return {
     ...content,
     updatedAt: updatedAt ?? post.createdAt,
-    version: version ?? 1,
+    version: String(version ?? 1),
     author: profileSummary(author),
     place: { id: place.id, name: place.name, address: place.address },
   };

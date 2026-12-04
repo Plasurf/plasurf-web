@@ -1,7 +1,7 @@
 import { emptyRecord, places, profileSummary, types } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
-import type { AreaPlaces, AreaQuery, MapHighlight, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
+import type { AreaPlaces, AreaQuery, MapBounds, MapHighlights, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
 import { placeInfo } from "../catalog";
 import { suggestedProfiles } from "../suggestions";
@@ -9,7 +9,7 @@ import { normalizeText, textLength } from "../../data/text";
 import { otherProfiles } from "./database";
 import { RecordsStore } from "./records";
 import { DEFAULT_PAGE } from "./core";
-import { MAX_PLACE_QUERY } from "../../data/places";
+import { HIGHLIGHTS_PER_KIND, MAX_PLACE_QUERY } from "../../data/places";
 
 /** Places (lib/data/places.ts). Guests may call these. */
 export abstract class PlacesStore extends RecordsStore {
@@ -82,6 +82,13 @@ export abstract class PlacesStore extends RecordsStore {
     };
   }
 
+  /** A place as the viewer may see it in lists (a post's place, for example). */
+  placeCard(id: string): Place {
+    const place = places.find((item) => item.id === id);
+    if (!place) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    return this.placeFor(place, this.viewer());
+  }
+
   /**
    * What the viewer's member records say about a place (API: PlaceDetail
    * viewer). Null for guests.
@@ -102,24 +109,37 @@ export abstract class PlacesStore extends RecordsStore {
     };
   }
 
-  placeHighlights(now = this.now()): MapHighlight[] {
+  /**
+   * NEW·OPEN·HOT inside the bounds (all of them without bounds), at most
+   * HIGHLIGHTS_PER_KIND of each kind.
+   */
+  placeHighlights(now = this.now(), bounds?: MapBounds): MapHighlights {
     const viewer = this.viewer();
     // NEW is about people I follow: members only.
     const following = viewer
       ? this.followingReviews(viewer).map((entry) => ({ ...entry, place: this.summary(entry.place, viewer) }))
       : [];
     // Guests get OPEN only (scenario: 지도 하이라이트); NEW and HOT are member views.
-    return mapHighlights(now, following)
+    const all = mapHighlights(now, following)
       .filter((item) => viewer || item.kind === "opened")
+      .filter((item) => !bounds || this.inBounds(item.place, bounds))
       .map((item) => item.kind === "new" ? item : { ...item, place: this.placeFor(item.place, viewer) });
+    const kept = new Map<string, number>();
+    const items = all.filter(({ kind }) => {
+      const count = (kept.get(kind) ?? 0) + 1;
+      kept.set(kind, count);
+      return count <= HIGHLIGHTS_PER_KIND;
+    });
+    return { items, truncated: items.length < all.length };
   }
 
   /** Places to suggest: not closed and not already saved by the viewer. */
-  recommendedPlaces(): Place[] {
+  recommendedPlaces(cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
     const viewer = this.viewer();
-    return places
-      .filter((place) => place.businessStatus !== "closed")
+    const candidates = places
+      .filter((place) => place.businessStatus !== "closed" && !viewer?.records[place.id]?.saved)
       .map((place) => this.placeFor(place, viewer));
+    return this.page(candidates, cursor, limit);
   }
 
   /** Profiles to suggest following (members only), excluding blocks and myself. */

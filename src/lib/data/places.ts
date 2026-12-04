@@ -1,14 +1,15 @@
 import { api, ok } from "../api/client";
-import { toPlace, toPlaceDetail, toProfileRef } from "../api/convert";
-import { runMock } from "./mock";
+import { toHighlight, toPlace, toPlaceDetail, toProfileRef } from "../api/convert";
 import { dataClient } from "./run";
 
 /** A place name search, in code points (see text.ts). */
 export const MAX_PLACE_QUERY = 200;
 /** The member API's cap on places per map request (GET /places/map). */
 export const MAP_PLACE_LIMIT = 200;
+/** Map highlights per kind in one area (GET /discovery/map-highlights). */
+export const HIGHLIGHTS_PER_KIND = 20;
 import type {
-  AreaPlaces, AreaQuery, MapHighlight, Page, Place, PlaceDetail, PlaceOptions, ProfileRef,
+  AreaPlaces, AreaQuery, MapBounds, MapHighlights, Page, Place, PlaceDetail, PlaceOptions, ProfileRef,
 } from "./types";
 
 /**
@@ -36,14 +37,15 @@ export type PlacesClient = {
   /** Categories and the icons a saved place can use. */
   options(): Promise<PlaceOptions>;
   /**
-   * NEW·OPEN·HOT for the home map (policy: NEW·OPEN·HOT과 추천): NEW are
+   * NEW·OPEN·HOT inside a map area (policy: NEW·OPEN·HOT과 추천): NEW are
    * reviews of profiles I follow first written in the last NEW_DAYS (an edit
    * does not renew them; members only), OPEN places opened in the last
-   * OPEN_DAYS, HOT the area's most saved places this week.
+   * OPEN_DAYS, HOT places saved by many visible profiles this week (members
+   * only). At most HIGHLIGHTS_PER_KIND of each kind.
    */
-  highlights(): Promise<MapHighlight[]>;
-  /** Places to suggest beside the feed. */
-  recommended(): Promise<Place[]>;
+  highlights(bounds: MapBounds): Promise<MapHighlights>;
+  /** Places to suggest beside the feed, a page at a time. */
+  recommended(cursor?: string): Promise<Page<Place>>;
 };
 
 /** Policy windows, also used in the map's explanations. */
@@ -52,6 +54,8 @@ export const OPEN_DAYS = 30;
 
 /** Search pages: the API's default size. */
 const SEARCH_PAGE = 20;
+/** Recommended places per page: explore builds its shelves from one page. */
+const RECOMMENDED_PAGE = 100;
 
 function areaQuery({ bounds, center, limit }: AreaQuery) {
   return { ...bounds, centerLatitude: center.latitude, centerLongitude: center.longitude, limit };
@@ -76,7 +80,12 @@ export const places = dataClient<PlacesClient>("places", {
     return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };
   },
   options: () => ok(api.GET("/place-options")),
-  // TODO(api 2단계): GET /discovery/map-highlights, /discovery/places.
-  highlights: () => runMock((store) => store.placeHighlights()),
-  recommended: () => runMock((store) => store.recommendedPlaces()),
+  async highlights(bounds) {
+    const result = await ok(api.GET("/discovery/map-highlights", { params: { query: bounds } }));
+    return { items: result.items.map(toHighlight), truncated: result.truncated };
+  },
+  async recommended(cursor) {
+    const page = await ok(api.GET("/discovery/places", { params: { query: { cursor, limit: RECOMMENDED_PAGE } } }));
+    return { items: page.items.map(toPlace), nextCursor: page.nextCursor };
+  },
 });

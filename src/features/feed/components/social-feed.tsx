@@ -8,13 +8,13 @@ import { useHomeTimeline } from "@/features/feed/queries";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import { useMyProfile } from "@/features/profiles/queries";
 import type { ProfileRef } from "@/lib/data/types";
-import { EmptyState, Loading } from "@/shared/ui/components";
+import { EmptyState, Loading, MoreButton } from "@/shared/ui/components";
 import { HomeSidebar } from "./home-sidebar";
 import { FeedCards } from "./feed-cards";
 import layoutStyles from "./feed-layout.module.css";
 
 export function SocialFeed() {
-  const { items, busy, error } = useHomeTimeline();
+  const { items, busy, error, more } = useHomeTimeline();
   const router = useRouter();
   const { data: profile } = useMyProfile();
   const hasEntries = items.length > 0;
@@ -34,6 +34,7 @@ export function SocialFeed() {
           <>
             {error && <p className="feed-posts field-error" role="alert">피드 일부를 불러오지 못했어요. {error}</p>}
             <FeedCards items={items} onAuthor={openAuthor} />
+            <div className="feed-posts"><MoreButton query={more} /></div>
           </>
         ) : (
           <div className="feed-posts">

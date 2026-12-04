@@ -74,12 +74,12 @@ export function usePlace(id: string) {
 export function useMyRecords(view: "saved" | "recorded") {
   return useQuery(recordOptions(useAccountId(), view));
 }
-export function useFollowingRecords(id: string) {
+export function useFollowingRecords(id: string, { enabled = true } = {}) {
   const accountId = useAccountId();
   return useQuery({
     queryKey: keys.friendReviews(accountId, id),
     queryFn: () => records.friendsReviews(id),
-    enabled: !!accountId && !!id,
+    enabled: enabled && !!accountId && !!id,
   });
 }
 export function usePlaceSavers(id: string) {

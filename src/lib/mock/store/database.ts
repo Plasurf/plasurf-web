@@ -79,6 +79,8 @@ export const seedFollowRequests = (): StoredFollowRequest[] => [
   { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-02T09:30:00Z" },
   { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-01T13:10:00Z" },
 ];
+export type StoredPostKey = { placeId: string; text: string; photoIds: string[]; postId: string; createdAt: string };
+
 export type Database = {
   version: 1;
   media: Record<string, { profileId: string; url: string }>;
@@ -95,6 +97,11 @@ export type Database = {
   reports: StoredReport[];
   /** Released usernames kept from others until the time given (ms). */
   usernameHolds: Record<string, number>;
+  /**
+   * Post creation attempts by "profileId:Idempotency-Key" (policy: 게시글 작성
+   * 재시도). Kept POST_KEY_HOURS after the post was written.
+   */
+  postKeys?: Record<string, StoredPostKey>;
   /** Things other members did that notify someone (Mock panel scenarios). */
   events?: MockEvent[];
   /** Development settings for the Mock panel. */

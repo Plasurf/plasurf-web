@@ -1,13 +1,14 @@
 import { containsPosition, type MapArea } from "@/features/places/map-area";
 import type { MapHighlight } from "@/lib/data/types";
-import type { Place, PlaceDetail, ReviewEntry } from "@/lib/data/types";
+import type { Place, PlaceDetail } from "@/lib/data/types";
 
 /** Why a place is on the home map, strongest signal first. */
 export type MapReason =
   | { kind: "search"; query: string }
-  | { kind: "review"; entries: ReviewEntry[] }
-  | { kind: "trending"; weeklySaves: number; rank: number; rankScope: string }
-  | { kind: "opened"; openedAt: string }
+  /** A followed profile's review first written recently; the card loads the reviews. */
+  | { kind: "review"; reviewCreatedAt: string }
+  | { kind: "trending"; weeklySaves: number }
+  | { kind: "opened"; openedOn: string }
   | { kind: "saved" };
 
 export type MapReasonKind = MapReason["kind"];
@@ -76,12 +77,9 @@ export function buildHomeMap(
 
   // NEW and the OPEN window are decided by the data layer (places.highlights).
   for (const highlight of highlights) {
-    if (highlight.kind === "new") add(highlight.place, { kind: "review", entries: highlight.reviews });
-    else if (highlight.kind === "opened") add(highlight.place, { kind: "opened", openedAt: highlight.openedAt });
-    else {
-      const { weeklySaves, rank, rankScope } = highlight;
-      add(highlight.place, { kind: "trending", weeklySaves, rank, rankScope });
-    }
+    if (highlight.kind === "new") add(highlight.place, { kind: "review", reviewCreatedAt: highlight.reviewCreatedAt });
+    else if (highlight.kind === "opened") add(highlight.place, { kind: "opened", openedOn: highlight.openedOn });
+    else add(highlight.place, { kind: "trending", weeklySaves: highlight.weeklySaves });
   }
   for (const place of areaPlaces) add(place, { kind: "saved" });
   for (const place of byId.values()) if (place.savedByFollowing) add(place, { kind: "saved" });
@@ -111,9 +109,9 @@ function compareReasons(a: MapReason, b: MapReason) {
   const byKind = REASON_PRIORITY.indexOf(a.kind) - REASON_PRIORITY.indexOf(b.kind);
   if (byKind) return byKind;
   if (a.kind === "review" && b.kind === "review")
-    return Date.parse(b.entries[0].record.updatedAt) - Date.parse(a.entries[0].record.updatedAt);
+    return Date.parse(b.reviewCreatedAt) - Date.parse(a.reviewCreatedAt);
   if (a.kind === "trending" && b.kind === "trending") return b.weeklySaves - a.weeklySaves;
-  if (a.kind === "opened" && b.kind === "opened") return Date.parse(b.openedAt) - Date.parse(a.openedAt);
+  if (a.kind === "opened" && b.kind === "opened") return Date.parse(b.openedOn) - Date.parse(a.openedOn);
   return 0;
 }
 

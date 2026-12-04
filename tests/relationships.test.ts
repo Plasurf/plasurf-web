@@ -1,9 +1,15 @@
+import type { NewPost } from "../src/lib/data/types";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { consents, DEMO_CODE, MockEngine } from "../src/lib/mock/engine";
 import { DataError } from "../src/lib/data/errors";
 import { textLength } from "../src/lib/data/text";
 import type { ProfilePatch } from "../src/lib/data/types";
+
+/** A post written in one attempt (each call is a new attempt). */
+function newPost(store: MockEngine, post: Omit<NewPost, "attemptKey">) {
+  return store.createPost({ ...post, attemptKey: crypto.randomUUID() }).post;
+}
 
 // The mock store behind lib/data/relationships.ts and lib/data/safety.ts,
 // checked against the product policy (팔로우와 차단 및 알림, 신고).
@@ -27,7 +33,7 @@ const me = async (store: MockEngine) => store.myProfile();
 const updateMe = async (store: MockEngine, patch: ProfilePatch) => store.updateMyProfile(patch);
 const savedPlaces = async (store: MockEngine, id: string) => ({ items: store.profileSavedPlaces(id), nextCursor: null });
 const reviewFeed = async (store: MockEngine) => ({ items: store.feedReviews(), nextCursor: null });
-const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
+const feedPosts = async (store: MockEngine) => ({ items: store.homeFeed().items.flatMap((item) => item.kind === "post" ? [item.post] : []), nextCursor: null });
 const followerCount = async (store: MockEngine) =>
   (await me(store)).followerCount;
 
@@ -186,13 +192,13 @@ test("close-friend records: only profiles the author named close friends (policy
 
 test("the home feed shows the profiles I follow, not my own posts (policy: 홈 피드)", () => {
   const store = setup();
-  const mine = store.createPost({ placeId: "p1", text: "내가 쓴 글", photoIds: [] });
-  assert.ok(!store.homeFeed().some((item) => item.kind === "post" && item.post.id === mine.id));
+  const mine = newPost(store, { placeId: "p1", text: "내가 쓴 글", photoIds: [] });
+  assert.ok(!store.homeFeed().items.some((item) => item.kind === "post" && item.post.id === mine.id));
 });
 
 test("guests see OPEN only among map highlights", () => {
   const store = setup();
   store.logout();
-  const kinds = new Set(store.placeHighlights().map((item) => item.kind));
+  const kinds = new Set(store.placeHighlights().items.map((item) => item.kind));
   assert.deepEqual([...kinds], ["opened"]);
 });

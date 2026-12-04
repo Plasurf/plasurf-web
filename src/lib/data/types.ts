@@ -128,12 +128,17 @@ export type PlaceDetail = {
   myRecord: PlaceRecord | null;
 };
 
-/** Editorial highlights for the home map (NEW·OPEN·HOT). */
+/** Highlights for the home map (NEW·OPEN·HOT), inside a map area. */
 export type MapHighlight =
-  /** Reviews by profiles I follow first written in the last NEW_DAYS (newest change first). */
-  | { kind: "new"; place: Place; reviews: ReviewEntry[] }
-  | { kind: "opened"; place: Place; openedAt: string }
-  | { kind: "trending"; place: Place; weeklySaves: number; rank: number; rankScope: string };
+  /** A review by a profile I follow first written in the last NEW_DAYS: the most recent one per place. */
+  | { kind: "new"; place: Place; reviewId: string; reviewCreatedAt: string }
+  /** Opened in the last OPEN_DAYS (a date, YYYY-MM-DD). */
+  | { kind: "opened"; place: Place; openedOn: string }
+  /** Saved by this many visible profiles this week (the place's own count, not a rank). */
+  | { kind: "trending"; place: Place; weeklySaves: number };
+
+/** Highlights in an area; `truncated` says a kind hit its cap. */
+export type MapHighlights = { items: MapHighlight[]; truncated: boolean };
 
 /** A profile suggested to follow, with an optional reason line. */
 export type ProfileSuggestion = { profile: ProfileRef & { bio: string | null; followerCount: number; followingCount: number }; reason?: string };
@@ -239,11 +244,15 @@ export type Post = {
   createdAt: string;
   /** Last edit; equals createdAt until the post is edited. */
   updatedAt: string;
-  /** 1 when written, +1 on every edit. Reports keep the version they saw. */
-  version: number;
+  /** Changes with every edit; compare as is. Reports keep the version they saw. */
+  version: string;
 };
 
-export type NewPost = { placeId: string; text: string; photoIds: string[] };
+/**
+ * A post to write. `attemptKey` names this writing attempt: a retry of the
+ * same post sends the same key and never makes a second post.
+ */
+export type NewPost = { placeId: string; text: string; photoIds: string[]; attemptKey: string };
 
 /** An edit: the place stays the same; omitted fields keep their value. */
 export type PostChange = { text?: string; photoIds?: string[] };

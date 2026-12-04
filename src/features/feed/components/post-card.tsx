@@ -13,9 +13,9 @@ import { routes } from "@/shared/routes";
 import { FeedAuthor, FeedPlaceLink, FeedText } from "./feed-card-parts";
 import layoutStyles from "./feed-layout.module.css";
 
-/** Edited after it was posted; shown as 수정됨 (policy: 게시글). */
+/** Edited after it was posted; shown as 수정됨 (policy: 게시글). Versions are opaque, so the times decide. */
 function isEdited(post: Post) {
-  return post.version > 1;
+  return post.updatedAt !== post.createdAt;
 }
 
 export function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuthor: () => void }) {

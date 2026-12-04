@@ -122,3 +122,16 @@ export function Loading({
     </div>
   );
 }
+
+/** Loads the next page of a cursor list (TanStack infinite query). */
+export function MoreButton({ query, className = "button secondary" }: {
+  query: { hasNextPage: boolean; isFetchingNextPage: boolean; fetchNextPage: () => unknown };
+  className?: string;
+}) {
+  if (!query.hasNextPage) return null;
+  return (
+    <button type="button" className={className} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+      {query.isFetchingNextPage ? "불러오는 중…" : "더 보기"}
+    </button>
+  );
+}

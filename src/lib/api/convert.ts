@@ -1,5 +1,5 @@
 import type {
-  FeedReview, OwnReview, Place, PlaceDetail, PlaceRecord, ProfileRef, RecordPatch,
+  FeedItem, FeedReview, MapHighlight, OwnReview, Place, PlaceDetail, PlaceRecord, Post, ProfileRef, RecordPatch,
 } from "../data/types";
 import type { ApiSchemas } from "./client";
 import { toMediaRef, toMediaRefs } from "./media";
@@ -109,4 +109,35 @@ export function toApiRecordPatch(patch: RecordPatch): ApiSchemas["RecordPatch"] 
   if (representativeRecord === null) return { ...rest, representativeReview: null };
   const { review, ...content } = representativeRecord;
   return { ...rest, representativeReview: { ...content, ...(review !== undefined ? { text: review } : {}) } };
+}
+
+/** API highlight kinds: new → new, open → opened, hot → trending. */
+export function toHighlight(highlight: ApiSchemas["MapHighlight"]): MapHighlight {
+  const place = toPlace(highlight.place);
+  switch (highlight.kind) {
+    case "new":
+      return { kind: "new", place, reviewId: highlight.reviewId, reviewCreatedAt: highlight.reviewCreatedAt };
+    case "open":
+      return { kind: "opened", place, openedOn: highlight.openedOn };
+    case "hot":
+      return { kind: "trending", place, weeklySaves: highlight.weeklySaves };
+  }
+}
+
+export async function toPost(post: ApiSchemas["Post"]): Promise<Post> {
+  return {
+    id: post.id,
+    author: await toProfileRef(post.author),
+    place: { id: post.place.id, name: post.place.name, address: post.place.roadAddress },
+    text: post.text ?? "",
+    photos: await toMediaRefs(post.photos),
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+    version: post.version,
+  };
+}
+
+export async function toFeedItem(item: ApiSchemas["FeedItem"]): Promise<FeedItem> {
+  if (item.kind === "post") return { kind: "post", post: await toPost(item.post) };
+  return { kind: "review", entry: { place: toPlace(item.place), record: await toFeedReview(item.review) } };
 }

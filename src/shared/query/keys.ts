@@ -55,7 +55,7 @@ export const keys = {
   friendReviews: (a: string | null, placeId: string) => scoped(a, SCOPE.friendReviews, placeId),
   savers: (a: string | null, placeId: string) => scoped(a, SCOPE.savers, placeId),
   discoveryPlaces: (a: string | null) => scoped(a, SCOPE.discoveryPlaces),
-  mapHighlights: (a: string | null) => scoped(a, SCOPE.mapHighlights),
+  mapHighlights: (a: string | null, bounds?: unknown) => scoped(a, SCOPE.mapHighlights, bounds),
   /** Public and the same for everyone: not under an account. */
 
   // Feed and posts

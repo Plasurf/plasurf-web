@@ -132,7 +132,7 @@ test("follow updates invalidate the current account's feed while preserving unre
   try {
     client.setQueryData(keys.session, await accounts.session());
     const feedKey = keys.homeFeed("demo");
-    await client.fetchQuery({ queryKey: feedKey, queryFn: feed.home });
+    await client.fetchQuery({ queryKey: feedKey, queryFn: () => feed.home() });
     client.setQueryData(["account", "demo", "place-options"], { stable: true });
     client.setQueryData(keys.reviewFeed("other"), { items: [] });
     const cards = keys.profileCards("demo", "suggested-hana");
@@ -147,8 +147,8 @@ test("follow updates invalidate the current account's feed while preserving unre
     assert.equal(client.getQueryData(cards), undefined);
     assert.equal(client.getQueryData(record), undefined);
     assert.deepEqual(client.getQueryData(unrelatedRecord), { id: "r1" });
-    const refreshed = await client.fetchQuery({ queryKey: feedKey, queryFn: feed.home });
-    assert.ok(refreshed.some((item) => item.kind === "review" && item.entry.record.author.id === "suggested-hana"));
+    const refreshed = await client.fetchQuery({ queryKey: feedKey, queryFn: () => feed.home() });
+    assert.ok(refreshed.items.some((item) => item.kind === "review" && item.entry.record.author.id === "suggested-hana"));
     assert.equal(
       client.getQueryState(["account", "demo", "place-options"])?.isInvalidated,
       false,

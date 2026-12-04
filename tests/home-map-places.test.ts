@@ -45,7 +45,7 @@ test("reasons follow priority and places are ordered by their strongest reason",
   assert.deepEqual(kinds, [...kinds].sort((a, b) => ["review", "trending", "opened", "saved"].indexOf(a) - ["review", "trending", "opened", "saved"].indexOf(b)));
   assert.equal(map.places[0].id, "p7");
   const review = map.reasons.get("p3")![0];
-  assert.ok(review.kind === "review" && review.entries.length === 2);
+  assert.ok(review.kind === "review" && review.reviewCreatedAt);
 });
 
 test("filters keep places with that reason and counts cover every filter", () => {

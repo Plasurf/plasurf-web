@@ -33,22 +33,27 @@ export function mapHighlights(now = Date.now(), followingReviews: ReviewEntry[] 
   const byPlace = new Map<string, ReviewEntry[]>();
   for (const entry of newReviews(followingReviews, now))
     byPlace.set(entry.place.id, [...(byPlace.get(entry.place.id) ?? []), entry]);
-  const fresh: MapHighlight[] = [...byPlace.values()].map((reviews) => ({ kind: "new", place: reviews[0].place, reviews }));
+  // One NEW per place: the review first written most recently (ties: higher id).
+  const fresh: MapHighlight[] = [...byPlace.values()].map((reviews) => {
+    const [latest] = [...reviews].sort((a, b) =>
+      Date.parse(b.record.writtenAt) - Date.parse(a.record.writtenAt) || b.record.id.localeCompare(a.record.id));
+    return { kind: "new", place: latest.place, reviewId: latest.record.id, reviewCreatedAt: latest.record.writtenAt };
+  });
 
   // Opening dates are relative so the demo always has fresh openings.
   const opened = (id: string, daysAgo: number): MapHighlight => ({
     kind: "opened",
     place: place(id),
-    openedAt: new Date(now - daysAgo * DAY).toISOString(),
+    openedOn: new Date(now - daysAgo * DAY).toISOString().slice(0, 10),
   });
   const openings = [opened("p9", 4), opened("p10", 9), opened("p13", 2), opened("p15", 10)]
-    .filter((item) => item.kind === "opened" && isOpenNow(item.openedAt, now));
+    .filter((item) => item.kind === "opened" && isOpenNow(item.openedOn, now));
   return [
     ...fresh,
     ...openings,
-    { kind: "trending", place: place("p11"), weeklySaves: 42, rank: 1, rankScope: "성수 음식점" },
-    { kind: "trending", place: place("p12"), weeklySaves: 35, rank: 1, rankScope: "성수 공원" },
-    { kind: "trending", place: place("p2"), weeklySaves: 28, rank: 2, rankScope: "성수 카페" },
-    { kind: "trending", place: place("p5"), weeklySaves: 51, rank: 2, rankScope: "성수 공원" },
+    { kind: "trending", place: place("p11"), weeklySaves: 42 },
+    { kind: "trending", place: place("p12"), weeklySaves: 35 },
+    { kind: "trending", place: place("p2"), weeklySaves: 28 },
+    { kind: "trending", place: place("p5"), weeklySaves: 51 },
   ];
 }

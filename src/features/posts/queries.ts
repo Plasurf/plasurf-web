@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountId } from "@/features/auth/queries";
 import { posts } from "@/lib/data/posts";
 import type { PostChange } from "@/lib/data/types";
@@ -10,9 +10,12 @@ import { keys } from "@/shared/query/keys";
 /** Posts at a place that I may see. */
 export function usePlacePosts(placeId: string) {
   const accountId = useAccountId();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: keys.placePosts(accountId, placeId),
-    queryFn: async () => ({ items: await posts.atPlace(placeId), nextCursor: null }),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => posts.atPlace(placeId, pageParam ?? undefined),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    select: (data) => ({ items: data.pages.flatMap((page) => page.items) }),
     enabled: !!accountId && !!placeId,
   });
 }

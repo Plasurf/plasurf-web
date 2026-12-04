@@ -1,16 +1,23 @@
 "use client";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAccountId, usePublicDataReady } from "@/features/auth/queries";
+import { snapArea, type MapArea } from "@/features/places/map-area";
 import { places } from "@/lib/data/places";
 import { keys } from "@/shared/query/keys";
 
-/** New openings and trending places for the home map (local curation). */
-export function useMapHighlights() {
+/**
+ * NEW·OPEN·HOT inside the map's area. Requests use the widened, snapped area
+ * (like the area places), so small pans reuse the cache.
+ */
+export function useMapHighlights(area: MapArea | undefined) {
   const accountId = useAccountId();
   const ready = usePublicDataReady();
+  const bounds = area && snapArea(area).bounds;
   return useQuery({
-    queryKey: keys.mapHighlights(accountId),
-    queryFn: places.highlights,
-    enabled: ready,
+    queryKey: keys.mapHighlights(accountId, bounds),
+    queryFn: () => places.highlights(bounds!),
+    enabled: ready && !!bounds,
+    placeholderData: keepPreviousData,
+    select: (result) => result.items,
   });
 }

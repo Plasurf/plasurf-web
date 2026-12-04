@@ -1,12 +1,12 @@
 import { places } from "../data";
 import { DataError } from "../../data/errors";
-import type { FeedItem, MediaRef, NewPost, Post, PostChange, ReviewEntry } from "../../data/types";
+import type { FeedItem, MediaRef, NewPost, Page as DataPage, Post, PostChange, ReviewEntry } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
-import { MAX_POST_PHOTOS, MAX_POST_TEXT } from "../../data/posts";
+import { MAX_POST_PHOTOS, MAX_POST_TEXT, POST_KEY_HOURS } from "../../data/posts";
 import { compareFeedItems } from "../../data/feed-order";
 import { postSummary, type StoredPost } from "../posts";
 import { ProfilesStore } from "./profiles";
-import { tooLong } from "./core";
+import { DEFAULT_PAGE, tooLong } from "./core";
 
 /** Feed and posts (lib/data/feed.ts, posts.ts). */
 export abstract class FeedStore extends ProfilesStore {
@@ -15,7 +15,7 @@ export abstract class FeedStore extends ProfilesStore {
     return this.followingReviews(account).map((entry) => ({ ...entry, place: this.summary(entry.place, account) }));
   }
 
-  homeFeed(): FeedItem[] {
+  homeFeed(cursor?: string, limit = DEFAULT_PAGE): DataPage<FeedItem> {
     const account = this.account();
     // Posts of profiles I follow, as in the feed's review rule (policy: 홈 피드).
     const following = new Set(account.followingIds);
@@ -23,21 +23,35 @@ export abstract class FeedStore extends ProfilesStore {
       ...this.feedReviews().map((entry): FeedItem => ({ kind: "review", entry })),
       ...this.visiblePosts(account).filter((post) => following.has(post.author.id)).map((post): FeedItem => ({ kind: "post", post })),
     ];
-    return items.sort(compareFeedItems);
+    return this.page(items.sort(compareFeedItems), cursor, limit);
   }
 
-  placePosts(placeId: string): Post[] {
+  placePosts(placeId: string, cursor?: string, limit = DEFAULT_PAGE): DataPage<Post> {
     const account = this.account();
     if (!places.some(({ id }) => id === placeId))
       throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
-    return this.visiblePosts(account).filter((post) => post.place.id === placeId);
+    return this.page(this.visiblePosts(account).filter((post) => post.place.id === placeId), cursor, limit);
   }
 
-  createPost({ placeId, text, photoIds }: NewPost): Post {
+  /**
+   * Writes a post once per attempt key: the same attempt sent again gets the
+   * post it made (`created: false`).
+   */
+  createPost({ placeId, text, photoIds, attemptKey }: NewPost): { post: Post; created: boolean } {
     const account = this.account();
     const place = places.find(({ id }) => id === placeId);
     if (!place) throw new DataError("NOT_FOUND", "게시글을 남길 장소를 찾을 수 없어요.", "notFound");
     const body = normalizeText(text ?? "");
+    const keyId = `${account.profile.id}:${attemptKey}`;
+    const now = this.now();
+    const earlier = this.db.postKeys?.[keyId];
+    if (earlier && Date.parse(earlier.createdAt) > now - POST_KEY_HOURS * 3_600_000) {
+      if (earlier.placeId !== placeId || earlier.text !== body || earlier.photoIds.join() !== (photoIds ?? []).join())
+        throw new DataError("IDEMPOTENCY_KEY_CONFLICT", "작성 중인 글이 바뀌었어요. 다시 올려 주세요.", "conflict");
+      const post = this.db.posts.find(({ id }) => id === earlier.postId);
+      if (!post) throw new DataError("IDEMPOTENCY_RESULT_GONE", "이미 올린 글이 삭제됐어요.", "conflict");
+      return { post: postSummary(post, account.profile, place), created: false };
+    }
     if (textLength(body) > MAX_POST_TEXT) throw tooLong("POST_TOO_LONG", "게시글은", MAX_POST_TEXT);
     const photos = this.attachedPhotos(account, photoIds ?? [], MAX_POST_PHOTOS);
     if (!body && !photos.length)
@@ -48,11 +62,12 @@ export abstract class FeedStore extends ProfilesStore {
       placeId,
       text: body,
       photos,
-      createdAt: new Date(this.now()).toISOString(),
+      createdAt: new Date(now).toISOString(),
     };
     this.db.posts = [post, ...this.db.posts];
+    this.db.postKeys = { ...this.db.postKeys, [keyId]: { placeId, text: body, photoIds: photos.map(({ id }) => id), postId: post.id, createdAt: post.createdAt } };
     this.persist();
-    return postSummary(post, account.profile, place);
+    return { post: postSummary(post, account.profile, place), created: true };
   }
 
   getPost(postId: string): Post {
