@@ -34,6 +34,8 @@ export const consents: ConsentItem[] = [
 ];
 export type Account = {
   email: string;
+  /** Withdrawal scheduled: hidden, signed out, recoverable until the deadline (policy: 계정 탈퇴와 복구). */
+  withdrawal?: { requestedAt: string; recoveryDeadline: string };
   profile: MyProfile;
   records: Record<string, PlaceRecord>;
   followingIds: string[];
@@ -91,6 +93,15 @@ export type Database = {
   verifiedEmail: string | null;
   /** The active sign-up code; a new send replaces it, success uses it up. */
   challenge: { id?: string; email: string; expiresAt: number; attempts?: number } | null;
+  /** The withdrawal code in use (one per account at a time). */
+  withdrawalChallenge?: StoredChallenge | null;
+  /**
+   * The withdrawal-recovery cookie: a pending account signed in again and
+   * may take its withdrawal back until `expiresAt` (ms).
+   */
+  withdrawalRecovery?: { accountId: string; expiresAt: number } | null;
+  /** Withdrawal code sends per account, for the 10-minute limit. */
+  withdrawalSends?: Record<string, number[]>;
   /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
   signupSends?: Record<string, number[]>;
   followRequests: StoredFollowRequest[];
@@ -117,7 +128,11 @@ export type MockEvent = {
 };
 
 /** A sign-up mail the mock "sent" (nothing leaves the browser). */
-export type OutboxMail = { id: string; to: string; code: string; sentAt: number; expiresAt: number };
+/** What a mailed code is for; sign-up when absent (older saved mail). */
+export type MailPurpose = "signup" | "withdrawal";
+export type OutboxMail = { id: string; to: string; code: string; sentAt: number; expiresAt: number; purpose?: MailPurpose };
+/** A code for an account action (withdrawal). */
+export type StoredChallenge = { id: string; accountId: string; email: string; expiresAt: number; attempts: number };
 
 export type FailureKind = "invalid" | "unauthenticated" | "forbidden" | "notFound" | "conflict" | "unavailable";
 

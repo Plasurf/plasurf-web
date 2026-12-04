@@ -3,6 +3,7 @@ import type { PlaceRecord } from "../../data/types";
 import { friends, places, profileSummary } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
+import { RECOVERY_SESSION_MINUTES } from "../../data/accounts";
 import { tooLongMessage } from "../../data/text";
 import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
@@ -162,14 +163,28 @@ export abstract class StoreCore {
     this.persist();
   }
 
-  simulateOAuthRedirect() {
+  /**
+   * The provider answered. A pending withdrawal doesn't sign in: within its
+   * deadline it gets the recovery cookie (withdrawalPending), after it nothing
+   * (accountUnavailable).
+   */
+  simulateOAuthRedirect(): "signedIn" | "signupRequired" | "withdrawalPending" | "accountUnavailable" {
     const account = this.db.accounts[this.db.identity];
+    this.db.challenge = null;
+    this.db.verifiedEmail = null;
+    this.db.withdrawalRecovery = null;
+    if (account?.withdrawal) {
+      this.db.session = { state: "anonymous" };
+      const pending = Date.parse(account.withdrawal.recoveryDeadline) > this.now();
+      if (pending) this.db.withdrawalRecovery = { accountId: this.db.identity, expiresAt: this.now() + RECOVERY_SESSION_MINUTES * 60_000 };
+      this.persist();
+      return pending ? "withdrawalPending" : "accountUnavailable";
+    }
     this.db.session = account
       ? memberSession(this.db.identity, account.profile.id, this.now())
       : { state: "signupRequired", expiresAt: expires(this.now()) };
-    this.db.challenge = null;
-    this.db.verifiedEmail = null;
     this.persist();
+    return account ? "signedIn" : "signupRequired";
   }
 
   /** The signed-in account, or undefined for a guest (public places only). */
@@ -194,7 +209,7 @@ export abstract class StoreCore {
   /** A profile the viewer may look up: hidden when unknown or restricted. */
   protected visibleProfile(viewer: Account, id: string) {
     const info = this.profileInfo(id);
-    if (!info || (id !== viewer.profile.id && this.accountForProfile(id)?.profile.restricted))
+    if (!info || this.withdrawn(id) || (id !== viewer.profile.id && this.accountForProfile(id)?.profile.restricted))
       throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
     return info;
   }
@@ -226,7 +241,7 @@ export abstract class StoreCore {
     for (const { profile } of Object.values(this.db.accounts)) authors.set(profile.id, profile);
     const canSee = (authorId: string) => {
       if (authorId === account.profile.id) return true;
-      if (this.blocked(account, authorId) || this.accountForProfile(authorId)?.profile.restricted) return false;
+      if (this.blocked(account, authorId) || this.withdrawn(authorId) || this.accountForProfile(authorId)?.profile.restricted) return false;
       return !this.isPrivate(authorId) || account.followingIds.includes(authorId);
     };
     // Newest first; the same time falls back to the higher id, as in the feed.
@@ -272,6 +287,11 @@ export abstract class StoreCore {
       ...approved,
       ...accounts.filter((item) => item.followingIds.includes(profileId)).map((item) => item.profile.id),
     ])].filter((id) => !removed.has(id));
+  }
+
+  /** A profile whose account scheduled its withdrawal: hidden from everyone. */
+  protected withdrawn(profileId: string) {
+    return !!this.accountForProfile(profileId)?.withdrawal;
   }
 
   protected accountForProfile(id: string) {
@@ -355,6 +375,7 @@ export abstract class StoreCore {
 
   protected profileReviews(viewer: Account, profileId: string, placeId?: string): ReviewEntry[] {
     const owner = this.accountForProfile(profileId);
+    if (owner?.withdrawal) return [];
     if (!owner) {
       return sampleReviews.filter(({ record }) => record.author.id === profileId &&
         (placeId === undefined || record.placeId === placeId));

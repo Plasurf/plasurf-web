@@ -128,7 +128,7 @@ export interface paths {
         };
         /**
          * 소셜 인증 콜백 처리
-         * @description state와 시작 브라우저를 검증한다. 유효한 로그인은 갱신 쿠키, 가입 시작은 가입 쿠키를 발급한다. 만료되거나 사용할 수 없는 인증 시도는 restartRequired, 저장소 장애로 시도를 검증·소비할 수 없으면 failed로 결과 화면에 연결한다.
+         * @description state와 시작 브라우저를 검증한다. 유효한 회원 로그인에는 갱신 쿠키, 가입 시작에는 가입 쿠키를 발급한다. 이미 연결된 소셜 계정으로 인증했고 탈퇴 복구 기한이 남아 있으면 결과는 withdrawalPending이며 복구 전용 쿠키를 발급한다. 만료되거나 사용할 수 없는 인증 시도는 restartRequired, 저장소 장애로 시도를 검증·소비할 수 없으면 failed로 결과 화면에 연결한다.
          */
         get: operations["completeOAuthFlow"];
         put?: never;
@@ -471,7 +471,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 회원 비밀번호 설정 링크 요청 */
+        /**
+         * 회원 비밀번호 설정 링크 요청
+         * @description 활성 계정과 복구 마감 전의 탈퇴 예약 계정에서 사용할 수 있다. 탈퇴 예약 중 발급한 링크는 활성화부터 30분 뒤와 복구 마감 중 이른 시각에 만료한다. 공개 응답은 발송 대상과 실제 발송 여부에 관계없이 동일하다.
+         */
         post: operations["requestPasswordReset"];
         delete?: never;
         options?: never;
@@ -490,7 +493,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 비밀번호 링크 사전 확인
-         * @description 메일 링크의 토큰을 검증한다. 링크 소비와 만료 시각 변경은 발생하지 않는다.
+         * @description 메일 링크의 토큰을 검증한다. 탈퇴 예약 계정은 복구 마감 전까지 사용할 수 있다. 링크 소비와 만료 시각 변경은 발생하지 않는다.
          */
         post: operations["validatePasswordResetLink"];
         delete?: never;
@@ -508,7 +511,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 메일 링크에서 회원 비밀번호 설정 */
+        /**
+         * 메일 링크에서 회원 비밀번호 설정
+         * @description 탈퇴 예약 계정은 복구 마감 전에 비밀번호를 설정할 수 있다. 새 비밀번호로 로그인한 뒤 탈퇴 철회를 선택한다.
+         */
         post: operations["setPasswordFromLink"];
         delete?: never;
         options?: never;
@@ -560,28 +566,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/withdrawal-recovery/email-challenges": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 탈퇴 철회 코드 요청
-         * @description 복구 기간 안에 있는 계정의 등록 이메일로 철회 코드를 요청한다.
-         *
-         *     계정과 탈퇴 예약 존재 여부는 공개 응답에서 구분하지 않는다.
-         */
-        post: operations["requestWithdrawalRecoveryCode"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/withdrawal-recovery": {
         parameters: {
             query?: never;
@@ -589,13 +573,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * 탈퇴 복구 상태 조회
+         * @description 탈퇴 복구 전용 인증을 확인하고 현재 계정의 복구 마감 시각을 조회한다.
+         */
+        get: operations["getWithdrawalRecoveryStatus"];
         put?: never;
         /**
          * 계정 탈퇴 철회
-         * @description 탈퇴 예약 중인 계정을 복구한다.
-         *
-         *     제출한 이메일과 코드로 철회를 처리할 수 없으면 `400 EMAIL_CODE_INVALID`로 응답한다. 코드 불일치·만료·소비·입력 횟수 소진, 대상 계정 없음, 복구 마감 경과는 같은 응답을 사용한다. 화면은 코드 확인과 새 코드 요청을 함께 안내한다.
+         * @description 계정의 인증 버전, 탈퇴 예약 상태와 복구 마감 시각을 확인하고 철회와 새 회원 세션 발급을 함께 처리한다.
          */
         post: operations["recoverWithdrawnAccount"];
         delete?: never;
@@ -1321,7 +1307,7 @@ export interface components {
         /** @enum {string} */
         OAuthProvider: "kakao" | "naver" | "google";
         /** @enum {string} */
-        OAuthResult: "signedIn" | "signupRequired" | "linkRequired" | "linked" | "linkConflict" | "accountUnavailable" | "cancelled" | "restartRequired" | "providerUnavailable" | "failed";
+        OAuthResult: "signedIn" | "signupRequired" | "linkRequired" | "linked" | "linkConflict" | "withdrawalPending" | "accountUnavailable" | "cancelled" | "restartRequired" | "providerUnavailable" | "failed";
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -1614,11 +1600,6 @@ export interface components {
         WithdrawalStatus: {
             /** Format: date-time */
             recoveryDeadline: string;
-        };
-        WithdrawalRecoveryAnswer: {
-            /** Format: email */
-            email: string;
-            code: string;
         };
         ProfileView: components["schemas"]["ProfileRef"] & {
             bio: string | null;
@@ -1932,6 +1913,20 @@ export interface components {
                 };
             };
         };
+        /** @description 쿠키가 만료됐거나 현재 계정 상태에서 복구 인증을 사용할 수 없다. 로그인 화면으로 돌아간다. */
+        WithdrawalRecoveryUnavailable: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                "Cache-Control": components["headers"]["PrivateNoStore"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"] & {
+                    /** @constant */
+                    code?: "WITHDRAWAL_RECOVERY_UNAVAILABLE";
+                };
+            };
+        };
         /** @description 공통 오류 응답. requestId는 같은 응답의 X-Request-Id와 동일하다. */
         ApiError: {
             headers: {
@@ -2010,7 +2005,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidRequest"];
-            /** @description 이메일 또는 비밀번호가 올바르지 않다. */
+            /** @description 이메일 또는 비밀번호가 올바르지 않거나 탈퇴 복구 기한이 끝나 로그인할 수 없다. */
             401: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2022,6 +2017,21 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+            /** @description 자격 증명이 맞고 탈퇴 복구 기한이 남아 있다. Set-Cookie로 복구 전용 인증을 발급한다. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    "Set-Cookie": components["headers"]["Cookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @constant */
+                        code?: "WITHDRAWAL_PENDING";
+                    };
+                };
+            };
             /** @description 로그인 시도 제한에 도달했다. */
             429: {
                 headers: {
@@ -3232,68 +3242,56 @@ export interface operations {
             default: components["responses"]["ApiError"];
         };
     };
-    requestWithdrawalRecoveryCode: {
+    getWithdrawalRecoveryStatus: {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmailRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description 복구 가능 여부나 이메일 발송 결과와 관계없이 요청을 접수한다. */
-            202: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    "Cache-Control": components["headers"]["PrivateNoStore"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            400: components["responses"]["InvalidRequest"];
-            default: components["responses"]["ApiError"];
-        };
-    };
-    recoverWithdrawnAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithdrawalRecoveryAnswer"];
-            };
-        };
-        responses: {
-            /** @description 계정을 복구했다. 새 로그인이 필요하다. */
-            204: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    "Cache-Control": components["headers"]["PrivateNoStore"];
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 입력 형식이 잘못됐거나 제출한 이메일과 코드로 철회할 수 없다. */
-            400: {
+            /** @description 현재 탈퇴 예약을 철회할 수 있는 마감 시각. */
+            200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     "Cache-Control": components["headers"]["PrivateNoStore"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"] & {
-                        /** @enum {string} */
-                        code?: "VALIDATION_FAILED" | "EMAIL_CODE_INVALID";
-                    };
+                    "application/json": components["schemas"]["WithdrawalStatus"];
                 };
             };
+            401: components["responses"]["WithdrawalRecoveryUnavailable"];
+            default: components["responses"]["ApiError"];
+        };
+    };
+    recoverWithdrawnAccount: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
+                Origin: components["parameters"]["Origin"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 계정을 복구했다. 기본 프로필의 Access JWT와 새 갱신 쿠키를 발급하고 복구 쿠키를 제거한다. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    "Set-Cookie": components["headers"]["Cookie"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSession"];
+                };
+            };
+            401: components["responses"]["WithdrawalRecoveryUnavailable"];
+            403: components["responses"]["Forbidden"];
             default: components["responses"]["ApiError"];
         };
     };

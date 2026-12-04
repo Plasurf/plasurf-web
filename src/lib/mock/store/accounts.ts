@@ -4,9 +4,9 @@ import { DataError } from "../../data/errors";
 import type { MyProfile, NewAccount, SignupCode, SignupContext } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
-import { SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
+import { RECOVERY_DAYS, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 import { DEMO_CODE } from "../demo-code";
-import { consents, expires, memberSession, otherProfiles } from "./database";
+import { consents, expires, memberSession, otherProfiles, type MailPurpose, type StoredChallenge } from "./database";
 import { StoreCore, tooLong } from "./core";
 import { MAX_NICKNAME } from "../../data/profiles";
 
@@ -34,8 +34,8 @@ export abstract class AccountsStore extends StoreCore {
 
   /** The provider round trip is simulated: the result page reads the session. */
   startSocialLogin() {
-    this.simulateOAuthRedirect();
-    return { authorizationUrl: "/auth/result" };
+    const result = this.simulateOAuthRedirect();
+    return { authorizationUrl: result === "signedIn" || result === "signupRequired" ? "/auth/result" : `/auth/result?result=${result}` };
   }
 
   signupContext(): SignupContext {
@@ -156,5 +156,95 @@ export abstract class AccountsStore extends StoreCore {
     this.db.verifiedEmail = null;
     this.persist();
     return this.db.session;
+  }
+
+  // ---- Withdrawal and recovery (policy: 계정 탈퇴와 복구) ----
+
+  /** Mails a withdrawal code to the signed-in account's address. */
+  sendWithdrawalCode(): { challengeId: string; expiresAt: string } {
+    const account = this.account();
+    const accountId = this.accountId();
+    const now = this.now();
+    this.db.withdrawalSends ??= {};
+    const recent = (this.db.withdrawalSends[accountId] ?? []).filter((at) => now - at < SIGNUP_CODE_MINUTES * 60_000);
+    if (recent.length >= SIGNUP_SENDS_PER_10_MINUTES)
+      throw new DataError("EMAIL_CHALLENGE_RATE_LIMITED", "인증 메일은 10분에 5번까지 보낼 수 있어요. 잠시 후 다시 요청해 주세요.", "invalid");
+    this.db.withdrawalSends[accountId] = [...recent, now];
+    const challenge = { id: `challenge-${crypto.randomUUID()}`, accountId, email: account.email, expiresAt: now + SIGNUP_CODE_MINUTES * 60_000, attempts: 0 };
+    this.db.withdrawalChallenge = challenge;
+    this.mail(account.email, challenge.expiresAt, "withdrawal");
+    this.persist();
+    return { challengeId: challenge.id, expiresAt: new Date(challenge.expiresAt).toISOString() };
+  }
+
+  /**
+   * Schedules the withdrawal: every profile and its content is hidden, the
+   * session ends, and the account can be recovered for RECOVERY_DAYS.
+   */
+  scheduleWithdrawal(challengeId: string, code: string): { recoveryDeadline: string } {
+    const account = this.account();
+    const accountId = this.accountId();
+    const challenge = this.db.withdrawalChallenge;
+    if (!challenge || challenge.id !== challengeId || challenge.accountId !== accountId)
+      throw new DataError("EMAIL_CHALLENGE_UNAVAILABLE", "인증 코드를 더 쓸 수 없어요. 코드를 다시 받아 주세요.", "conflict");
+    this.checkCode(challenge, code);
+    const now = this.now();
+    const recoveryDeadline = new Date(now + RECOVERY_DAYS * 86_400_000).toISOString();
+    account.withdrawal = { requestedAt: new Date(now).toISOString(), recoveryDeadline };
+    this.db.withdrawalChallenge = null;
+    this.db.session = { state: "anonymous" };
+    this.persist();
+    return { recoveryDeadline };
+  }
+
+  /** The pending withdrawal the recovery cookie stands for (GET /auth/withdrawal-recovery). */
+  withdrawalRecoveryStatus(): { recoveryDeadline: string } {
+    return { recoveryDeadline: this.recoverableAccount().withdrawal!.recoveryDeadline };
+  }
+
+  /**
+   * Takes the withdrawal back with the recovery cookie and signs in to the
+   * default profile at once (a new session; earlier tokens stay invalid).
+   */
+  cancelWithdrawal(): Session {
+    const account = this.recoverableAccount();
+    const accountId = this.db.withdrawalRecovery!.accountId;
+    delete account.withdrawal;
+    this.db.withdrawalRecovery = null;
+    this.db.session = memberSession(accountId, account.profile.id, this.now());
+    this.persist();
+    return this.db.session;
+  }
+
+  /** The account the recovery cookie may still recover. */
+  private recoverableAccount() {
+    const recovery = this.db.withdrawalRecovery;
+    const account = recovery && recovery.expiresAt > this.now() ? this.db.accounts[recovery.accountId] : undefined;
+    if (!account?.withdrawal || Date.parse(account.withdrawal.recoveryDeadline) <= this.now())
+      throw new DataError("WITHDRAWAL_RECOVERY_UNAVAILABLE", "탈퇴 취소 시간이 지났어요. 다시 로그인해 주세요.", "unauthenticated");
+    return account;
+  }
+
+  /** A mailed code: 10 tries, valid SIGNUP_CODE_MINUTES (policy: 숫자 코드 기준). */
+  private checkCode(challenge: StoredChallenge, code: string) {
+    const unavailable = () => new DataError("EMAIL_CHALLENGE_UNAVAILABLE", "인증 코드를 더 쓸 수 없어요. 코드를 다시 받아 주세요.", "conflict");
+    if (challenge.expiresAt <= this.now() || challenge.attempts >= SIGNUP_CODE_ATTEMPTS) throw unavailable();
+    if (code === DEMO_CODE) return;
+    challenge.attempts += 1;
+    this.persist();
+    const left = SIGNUP_CODE_ATTEMPTS - challenge.attempts;
+    if (left <= 0) throw unavailable();
+    throw new DataError("EMAIL_CODE_INVALID", `인증 코드가 맞지 않아요. ${left}번 더 입력할 수 있어요.`, "invalid");
+  }
+
+  /** Nothing is sent: the Mock panel's mailbox shows the mail instead. */
+  private mail(to: string, expiresAt: number, purpose: MailPurpose) {
+    this.db.dev?.outbox.push({ id: `mail-${crypto.randomUUID()}`, to, code: DEMO_CODE, sentAt: this.now(), expiresAt, purpose });
+  }
+
+  private accountId() {
+    const session = this.db.session;
+    if (session.state !== "authenticated") throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
+    return session.accountId;
   }
 }

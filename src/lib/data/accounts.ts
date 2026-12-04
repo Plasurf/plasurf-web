@@ -9,6 +9,10 @@ export const SIGNUP_CODE_MINUTES = 10;
 export const SIGNUP_CODE_ATTEMPTS = 10;
 /** Sign-up mails per address in the last 10 minutes, the first included. */
 export const SIGNUP_SENDS_PER_10_MINUTES = 5;
+/** A scheduled withdrawal can be taken back for this many days (policy: 계정 탈퇴와 복구). */
+export const RECOVERY_DAYS = 30;
+/** Signing in to a pending withdrawal allows taking it back for this long. */
+export const RECOVERY_SESSION_MINUTES = 30;
 
 /**
  * Sign-in, sign-up and the session (product policy: 계정 가입과 인증).
@@ -29,6 +33,23 @@ export type AccountsClient = {
   verifySignupCode(email: string, code: string): Promise<{ verifiedEmail: string }>;
   /** Account, first profile and accepted consents, all at once. */
   completeSignup(account: NewAccount): Promise<Session>;
+  /** The signed-in account's registered email (where account codes go). */
+  email(): Promise<string>;
+  /** Mails a withdrawal code to the registered email. */
+  sendWithdrawalCode(): Promise<SignupCode>;
+  /**
+   * Schedules the withdrawal with that code: every profile and its content
+   * is hidden and this session ends. Recoverable until `recoveryDeadline`.
+   */
+  scheduleWithdrawal(challengeId: string, code: string): Promise<{ recoveryDeadline: string }>;
+  /**
+   * After a pending withdrawal signed in again (OAuth result
+   * withdrawalPending): until when it can be taken back.
+   * WITHDRAWAL_RECOVERY_UNAVAILABLE when that sign-in expired.
+   */
+  withdrawalRecovery(): Promise<{ recoveryDeadline: string }>;
+  /** Takes the withdrawal back and signs in to the default profile at once. */
+  cancelWithdrawal(): Promise<Session>;
 };
 
 /** Titles of the consent documents the API lists by code. */
@@ -106,5 +127,19 @@ export const accounts = dataClient<AccountsClient>("accounts", {
     }));
     setAccess(result);
     return { state: "authenticated", accountId: result.accountId, profileId: result.profileId, expiresAt: result.expiresAt };
+  },
+  email: async () => (await ok(api.GET("/me/account"))).email,
+  sendWithdrawalCode: () => ok(api.POST("/me/account/withdrawal/email-challenges")),
+  async scheduleWithdrawal(challengeId, code) {
+    const result = await ok(api.POST("/me/account/withdrawal", { body: { challengeId, code } }));
+    // Every login of the account ends with it.
+    clearAccess();
+    return result;
+  },
+  withdrawalRecovery: () => ok(api.GET("/auth/withdrawal-recovery")),
+  async cancelWithdrawal() {
+    const access = await ok(api.POST("/auth/withdrawal-recovery", { params: { header: origin() } }));
+    setAccess(access);
+    return memberSession(access.expiresAt);
   },
 });

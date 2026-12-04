@@ -1,7 +1,7 @@
 import { DataError } from "../../data/errors";
 import { places } from "../data";
 import { connectionProfiles } from "../connections";
-import { DEFAULT_LATENCY, initialDevSettings, memberSession, type DevSettings, type FailureKind, type OutboxMail } from "./database";
+import { DEFAULT_LATENCY, initialDevSettings, memberSession, type DevSettings, type FailureKind, type MailPurpose, type OutboxMail } from "./database";
 import { MediaStore } from "./media";
 
 const DAY = 86_400_000;
@@ -15,10 +15,16 @@ export type DevSnapshot = {
     | { state: "anonymous" | "signupRequired" }
     | { state: "authenticated"; username: string; visibility: "public" | "private"; restricted: boolean };
   /** Accounts made in this browser (the demo and signed-up ones). */
-  accounts: { profileId: string; username: string; current: boolean }[];
+  accounts: {
+    profileId: string; username: string; current: boolean;
+    /** A scheduled withdrawal; `past` once its recovery deadline has gone by. */
+    withdrawal?: { recoveryDeadline: string; past: boolean };
+  }[];
+  /** A pending account signed in again and may cancel until `expiresAt` (the recovery cookie). */
+  recovery: { username: string; expiresAt: number; expired: boolean } | null;
   myReviews: { placeId: string; placeName: string; restricted: boolean }[];
   sentRequests: { id: string; username: string }[];
-  outbox: (OutboxMail & { status: "유효" | "만료" | "사용됨" | "교체됨" })[];
+  outbox: (OutboxMail & { purpose: MailPurpose; status: "유효" | "만료" | "사용됨" | "교체됨" })[];
 };
 
 /**
@@ -51,9 +57,17 @@ export abstract class DevStore extends MediaStore {
       session: account
         ? { state: "authenticated", username: account.profile.username, visibility: account.profile.visibility, restricted: account.profile.restricted }
         : { state: session.state === "signupRequired" && new Date(session.expiresAt).getTime() > now ? "signupRequired" : "anonymous" },
-      accounts: Object.values(this.db.accounts).map(({ profile }) => ({
+      accounts: Object.values(this.db.accounts).map(({ profile, withdrawal }) => ({
         profileId: profile.id, username: profile.username, current: profile.id === account?.profile.id,
+        ...(withdrawal ? { withdrawal: { recoveryDeadline: withdrawal.recoveryDeadline, past: Date.parse(withdrawal.recoveryDeadline) <= now } } : {}),
       })),
+      recovery: this.db.withdrawalRecovery
+        ? {
+          username: this.db.accounts[this.db.withdrawalRecovery.accountId]?.profile.username ?? "",
+          expiresAt: this.db.withdrawalRecovery.expiresAt,
+          expired: this.db.withdrawalRecovery.expiresAt <= now,
+        }
+        : null,
       myReviews: account
         ? Object.values(account.records).flatMap((record) => record.representativeRecord ? [{
           placeId: record.placeId,
@@ -69,12 +83,16 @@ export abstract class DevStore extends MediaStore {
             return to ? [{ id: request.id, username: to.username }] : [];
           })
         : [],
-      outbox: [...outbox].reverse().map((mail, index) => {
-        const latest = index === 0 && outbox.length > 0;
-        const active = latest && challenge?.email === mail.to && challenge.expiresAt === mail.expiresAt;
+      outbox: [...outbox].reverse().map((mail, index, newestFirst) => {
+        const purpose = mail.purpose ?? "signup";
+        // The newest mail of its purpose may still be usable; older ones were replaced.
+        const latest = newestFirst.findIndex((item) => (item.purpose ?? "signup") === purpose) === index;
+        const current = purpose === "signup" ? challenge : this.db.withdrawalChallenge;
+        const active = latest && current?.email === mail.to && current.expiresAt === mail.expiresAt;
+        const used = purpose === "signup" ? !!this.db.verifiedEmail : !current;
         const status = active ? (mail.expiresAt > now ? "유효" : "만료")
-          : latest ? (this.db.verifiedEmail ? "사용됨" : "만료") : "교체됨";
-        return { ...mail, status };
+          : latest ? (used ? "사용됨" : "만료") : "교체됨";
+        return { ...mail, purpose, status };
       }),
     };
   }
@@ -101,15 +119,57 @@ export abstract class DevStore extends MediaStore {
   /** Sign in as the seeded demo account. */
   loginAsDemo() {
     this.db.identity = "demo";
-    this.simulateOAuthRedirect();
+    return this.simulateOAuthRedirect();
   }
 
-  /** Sign in as another account made in this browser, to see things from its side. */
+  /**
+   * Sign in as another account made in this browser, to see things from its
+   * side. A pending withdrawal answers withdrawalPending instead.
+   */
   loginAs(profileId: string) {
+    this.db.identity = this.accountKey(profileId);
+    return this.simulateOAuthRedirect();
+  }
+
+  // ---- Withdrawal (policy: 계정 탈퇴와 복구) ----
+
+  /** Schedule my withdrawal at once, skipping the mailed code. */
+  scheduleMyWithdrawalNow() {
+    const account = this.account();
+    const now = this.now();
+    account.withdrawal = { requestedAt: new Date(now).toISOString(), recoveryDeadline: new Date(now + 30 * DAY).toISOString() };
+    this.db.session = { state: "anonymous" };
+    this.write();
+    return account.withdrawal.recoveryDeadline;
+  }
+
+  /** Let an account's recovery deadline go by (it can no longer be cancelled). */
+  passWithdrawalDeadline(profileId: string) {
+    const account = this.db.accounts[this.accountKey(profileId)];
+    if (!account.withdrawal) return;
+    account.withdrawal.recoveryDeadline = new Date(this.now() - 1000).toISOString();
+    this.write();
+  }
+
+  /** Undo a withdrawal directly, as if it never happened. */
+  clearWithdrawal(profileId: string) {
+    const key = this.accountKey(profileId);
+    delete this.db.accounts[key].withdrawal;
+    if (this.db.withdrawalRecovery?.accountId === key) this.db.withdrawalRecovery = null;
+    this.write();
+  }
+
+  /** End the 30 minutes a pending account has to cancel after signing in again. */
+  expireWithdrawalRecovery() {
+    if (!this.db.withdrawalRecovery) return;
+    this.db.withdrawalRecovery.expiresAt = this.now() - 1000;
+    this.write();
+  }
+
+  private accountKey(profileId: string) {
     const key = Object.keys(this.db.accounts).find((id) => this.db.accounts[id].profile.id === profileId);
     if (!key) throw new DataError("NOT_FOUND", "그 계정이 없어요.", "notFound");
-    this.db.identity = key;
-    this.simulateOAuthRedirect();
+    return key;
   }
 
   /** A new person finishes social sign-in and lands on sign-up. */

@@ -3,7 +3,7 @@ import { useRefreshSession } from "@/features/auth/hooks";
 
 import { useState } from "react";
 import { TabList } from "@/shared/ui/tabs";
-import { LogOut } from "lucide-react";
+import { LogOut, UserX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { accounts } from "@/lib/data/accounts";
 import type { MyProfile } from "@/lib/data/types";
@@ -11,6 +11,8 @@ import { Modal } from "@/shared/ui/components";
 import { BlockedProfilesPanel, CloseFriendsPanel } from "@/features/relationships/components/relationship-panels";
 import { ProfileEditor } from "./profile-editor";
 import styles from "./profile-settings.module.css";
+import accountStyles from "@/features/account/components/account.module.css";
+import { WithdrawalDialog } from "@/features/account/components/withdrawal-dialog";
 
 const tabs = [
   { key: "profile", name: "프로필 편집" },
@@ -33,6 +35,7 @@ export function ProfileSettings({
   const [editingBusy, setEditingBusy] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState("");
   const busy = editingBusy || loggingOut;
 
@@ -118,12 +121,19 @@ export function ProfileSettings({
             </div>
           </div>
         ) : (
-          <button type="button" className={styles.logout} onClick={() => setConfirming(true)}>
-            <LogOut size={18} />
-            로그아웃
-          </button>
+          <>
+            <button type="button" className={styles.logout} onClick={() => setConfirming(true)}>
+              <LogOut size={18} />
+              로그아웃
+            </button>
+            <button type="button" className={accountStyles.withdraw} onClick={() => setWithdrawing(true)}>
+              <UserX size={18} />
+              계정 탈퇴
+            </button>
+          </>
         )}
         {error && <p className={styles.error} role="alert">{error}</p>}
+        {withdrawing && <WithdrawalDialog onClose={() => setWithdrawing(false)} />}
       </div>
     </Modal>
   );

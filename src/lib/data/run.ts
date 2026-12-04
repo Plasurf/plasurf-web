@@ -35,6 +35,9 @@ async function panelFailures() {
   return mockEngine().settings();
 }
 
+/** 401s about a sign-up or withdrawal-recovery sign-in, not the member session. */
+const OTHER_SESSIONS = new Set(["SIGNUP_SESSION_UNAVAILABLE", "WITHDRAWAL_RECOVERY_UNAVAILABLE"]);
+
 export async function runData<T>(name: string, run: () => Promise<T>): Promise<T> {
   try {
     const injected = typeof window !== "undefined" ? window.__plasurfFailures?.[name] : undefined;
@@ -46,7 +49,7 @@ export async function runData<T>(name: string, run: () => Promise<T>): Promise<T
   } catch (error) {
     const failure = error instanceof DataError ? error
       : new DataError("UNEXPECTED_ERROR", "요청을 처리하지 못했어요.", "unavailable");
-    if (failure.kind === "unauthenticated" && typeof window !== "undefined")
+    if (failure.kind === "unauthenticated" && !OTHER_SESSIONS.has(failure.code) && typeof window !== "undefined")
       window.dispatchEvent(new Event("plasurf:session-expired"));
     throw failure;
   }

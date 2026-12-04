@@ -25,6 +25,12 @@ import { DEMO_CODE } from "@/lib/mock/demo-code";
 import { clearAllReviewDrafts } from "@/features/reviews/review-draft";
 import { formatDate } from "@/shared/ui/format";
 import { useUIStore } from "@/shared/ui/provider";
+
+const MAIL_PURPOSE = { signup: "가입", withdrawal: "탈퇴" } as const;
+
+/** Where a simulated sign-in lands, like the real login result page. */
+const loginResultPath = (result: unknown) =>
+  result === "withdrawalPending" ? "/account/recovery" : result === "accountUnavailable" ? "/auth/result?result=accountUnavailable" : "/";
 import styles from "./mock-panel.module.css";
 
 /** Shown in development, or in a build with NEXT_PUBLIC_MOCK_PANEL=1. */
@@ -55,12 +61,12 @@ export function MockPanel() {
   const offsetDays = Math.round(state.settings.clockOffset / 86_400_000);
 
   /** Run a scenario, then let the app read the store again. */
-  async function act(run: () => unknown, done?: string, go?: string) {
+  async function act(run: () => unknown, done?: string, go?: string | ((result: unknown) => string)) {
     try {
       const result = run();
       await synchronizeSession(client).catch(() => undefined);
       await client.invalidateQueries();
-      if (go) router.push(go);
+      if (go) router.push(typeof go === "function" ? go(result) : go);
       if (done) notify(typeof result === "string" ? `${done} (${result})` : done);
     } catch (error) {
       notify((error as Error).message, true);
@@ -103,14 +109,22 @@ export function MockPanel() {
 
         <Section title="계정">
           <div className={styles.row}>
-            <Action onClick={() => act(() => store.loginAsDemo(), "데모 계정으로 로그인했어요.", "/")}>데모 계정으로 로그인</Action>
+            <Action onClick={() => act(() => store.loginAsDemo(), "데모 계정으로 로그인했어요.", loginResultPath)}>데모 계정으로 로그인</Action>
             <Action onClick={() => act(() => store.startNewSignup(), "새 사람으로 가입을 시작해요.", "/signup")}>새 사람으로 가입 시작</Action>
           </div>
-          {state.accounts.length > 1 && <p className={styles.label}>이 브라우저의 계정 (다른 회원 입장에서 보기)</p>}
-          {state.accounts.length > 1 && state.accounts.map((item) => (
+          {(state.accounts.length > 1 || state.accounts.some((item) => item.withdrawal)) && <p className={styles.label}>이 브라우저의 계정 (다른 회원 입장에서 보기)</p>}
+          {(state.accounts.length > 1 || state.accounts.some((item) => item.withdrawal)) && state.accounts.map((item) => (
             <div key={item.profileId} className={styles.item}>
-              <span>@{item.username}{item.current ? " · 현재" : ""}</span>
-              <Action onClick={() => act(() => store.loginAs(item.profileId), `@${item.username}로 로그인했어요.`, "/")} disabled={item.current}>로그인</Action>
+              <span>
+                @{item.username}{item.current ? " · 현재" : ""}
+                {item.withdrawal && <small>{item.withdrawal.past ? "탈퇴 · 복구 마감 지남" : `탈퇴 예약 · ${formatDate(item.withdrawal.recoveryDeadline)}까지 취소 가능`}</small>}
+              </span>
+              <Action
+                onClick={() => act(() => store.loginAs(item.profileId), item.withdrawal ? `@${item.username}로 다시 로그인했어요.` : `@${item.username}로 로그인했어요.`, loginResultPath)}
+                disabled={item.current}
+              >
+                로그인
+              </Action>
             </div>
           ))}
           {signedIn && (
@@ -122,6 +136,31 @@ export function MockPanel() {
               />
               내 프로필 비공개
             </label>
+          )}
+        </Section>
+
+        <Section title="탈퇴">
+          <Action onClick={() => act(() => store.scheduleMyWithdrawalNow(), "탈퇴를 예약했어요.", (deadline) => `/account/recovery?scheduled=${encodeURIComponent(String(deadline))}`)} disabled={!signedIn}>
+            내 계정 탈퇴 예약 (코드 없이)
+          </Action>
+          <p className={styles.note}>예약한 계정은 위 계정 목록의 로그인으로 다시 로그인하면 계정 삭제 취소 화면이 떠요.</p>
+          {state.accounts.filter((item) => item.withdrawal).map((item) => (
+            <div key={item.profileId} className={styles.item}>
+              <span>@{item.username}</span>
+              <span className={styles.row}>
+                <Action onClick={() => act(() => store.passWithdrawalDeadline(item.profileId), "복구 마감이 지났어요.")} disabled={item.withdrawal!.past}>마감 지나게</Action>
+                <Action onClick={() => act(() => store.clearWithdrawal(item.profileId), "탈퇴 예약을 없앴어요.")}>예약 해제</Action>
+              </span>
+            </div>
+          ))}
+          {state.recovery && (
+            <div className={styles.item}>
+              <span>
+                @{state.recovery.username} 취소 대기
+                <small>{state.recovery.expired ? "취소 시간 지남" : `${new Date(state.recovery.expiresAt).toLocaleTimeString("ko-KR")}까지 취소 가능`}</small>
+              </span>
+              <Action onClick={() => act(() => store.expireWithdrawalRecovery(), "취소 시간을 끝냈어요.")} disabled={state.recovery.expired}>취소 시간 만료</Action>
+            </div>
           )}
         </Section>
 
@@ -167,19 +206,19 @@ export function MockPanel() {
         </Section>
 
         <Section title="메일함">
-          <p className={styles.note}>실제로 보내지 않는 가입 인증 메일이에요. 코드는 항상 {DEMO_CODE}.</p>
+          <p className={styles.note}>실제로 보내지 않는 인증 메일(가입·탈퇴)이에요. 코드는 항상 {DEMO_CODE}.</p>
           {state.outbox.length === 0 && <p className={styles.note}>받은 메일 없음</p>}
           {state.outbox.slice(0, 5).map((mail) => (
             <div key={mail.id} className={styles.item}>
               <span>
-                {mail.to} · <b>{mail.code}</b>
+                {MAIL_PURPOSE[mail.purpose]} · {mail.to} · <b>{mail.code}</b>
                 <small>{new Date(mail.sentAt).toLocaleTimeString("ko-KR")} 발송</small>
               </span>
               <span className={mail.status === "유효" ? styles.ok : styles.off}>{mail.status}</span>
             </div>
           ))}
           <div className={styles.row}>
-            <Action onClick={() => act(() => store.expireSignupCode(), "인증 코드를 만료시켰어요.")} disabled={state.outbox[0]?.status !== "유효"}>
+            <Action onClick={() => act(() => store.expireSignupCode(), "인증 코드를 만료시켰어요.")} disabled={state.outbox[0]?.purpose !== "signup" || state.outbox[0]?.status !== "유효"}>
               코드 만료시키기
             </Action>
             <Action onClick={() => act(() => store.resetSendLimits(), "발송 한도를 초기화했어요.")}>발송 한도 초기화</Action>

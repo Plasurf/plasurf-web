@@ -1,0 +1,43 @@
+.notes {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 14px 16px 14px 32px;
+  border-radius: var(--radius-md);
+  background: var(--surface-soft);
+  color: var(--gray-700, var(--ink));
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.lead strong {
+  color: var(--ink);
+}
+.danger:global(.button) {
+  background: var(--red);
+  border-color: var(--red);
+  color: white;
+}
+.resend {
+  justify-self: start;
+  margin-top: -6px;
+}
+.withdraw {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 0;
+  color: var(--red);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.form {
+  display: grid;
+  gap: 14px;
+}

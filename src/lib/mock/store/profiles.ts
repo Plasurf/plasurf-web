@@ -80,7 +80,7 @@ export abstract class ProfilesStore extends AccountsStore {
       throw new DataError("SEARCH_QUERY_REQUIRED", "사용자명 검색어를 확인해 주세요.", "invalid");
     const candidates = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
     for (const { profile } of Object.values(this.db.accounts)) {
-      if (profile.restricted && profile.id !== viewer.profile.id) candidates.delete(profile.id);
+      if ((profile.restricted && profile.id !== viewer.profile.id) || this.withdrawn(profile.id)) candidates.delete(profile.id);
       else candidates.set(profile.id, profile);
     }
     const matches = [...candidates.values()]

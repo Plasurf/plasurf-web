@@ -13,4 +13,6 @@ export const routes = {
   newPost: (placeId: string) => `/places/${id(placeId)}/posts/new`,
   editPost: (placeId: string, postId: string) => `/places/${id(placeId)}/posts/${id(postId)}/edit`,
   profile: (profileId: string) => `/profiles/${id(profileId)}`,
+  /** Taking a scheduled withdrawal back; `scheduled` is the deadline just set. */
+  accountRecovery: (scheduled?: string) => `/account/recovery${scheduled ? `?scheduled=${id(scheduled)}` : ""}`,
 };

@@ -90,3 +90,27 @@ route("post", "/signup-sessions/current/complete", ({ engine, body }) => inSignu
   });
   return accessSession(engine);
 }), { status: 201, auth: "cookie" });
+
+// ---- Withdrawal and recovery (member/account-recovery.yaml) ----
+
+route("post", "/me/account/withdrawal/email-challenges", ({ engine }) => {
+  requireMember(engine);
+  return engine.sendWithdrawalCode();
+}, { status: 201 });
+
+// The session cookie ends with the withdrawal; every token is refused from now on.
+route("post", "/me/account/withdrawal", ({ engine, body }) => {
+  requireMember(engine);
+  if (typeof body?.challengeId !== "string" || typeof body.code !== "string") throw invalid();
+  return engine.scheduleWithdrawal(body.challengeId, body.code);
+});
+
+// The recovery cookie (a pending withdrawal signed in again): its deadline,
+// then taking the withdrawal back with a new member session.
+route("get", "/auth/withdrawal-recovery", ({ engine }) => engine.withdrawalRecoveryStatus(), { auth: "cookie" });
+
+route("post", "/auth/withdrawal-recovery", ({ engine }) => {
+  engine.cancelWithdrawal();
+  const { accessToken, expiresAt, profileId } = accessSession(engine);
+  return { accessToken, expiresAt, profileId };
+}, { auth: "cookie" });

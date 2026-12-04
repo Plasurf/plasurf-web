@@ -32,6 +32,11 @@ function json(status: number, body: unknown, requestId: string) {
   });
 }
 
+/** A response without a body, as a server sends it (Content-Length: 0). */
+function empty(status: number, requestId: string) {
+  return new Response(null, { status, headers: { "Content-Length": "0", "X-Request-Id": requestId } });
+}
+
 function isWithStatus(value: unknown): value is WithStatus<unknown> {
   return typeof value === "object" && value !== null && "withStatus" in value;
 }
@@ -62,10 +67,13 @@ export async function fakeFetch(request: Request): Promise<Response> {
       if (token === "expired")
         return json(401, { code: "ACCESS_TOKEN_EXPIRED", message: "로그인 정보를 새로 받아야 해요.", requestId }, requestId);
       const answer = await (token === "none" ? engine.asGuest(() => candidate.handler(context)) : candidate.handler(context));
-      if (isWithStatus(answer)) return json(answer.status, answer.body, requestId);
+      if (isWithStatus(answer))
+        return answer.body === undefined
+          ? empty(answer.status, requestId)
+          : json(answer.status, answer.body, requestId);
       if (isRedirect(answer))
         return new Response(null, { status: 302, headers: { Location: answer.redirect, "X-Request-Id": requestId } });
-      if (answer === undefined) return new Response(null, { status: 204, headers: { "X-Request-Id": requestId } });
+      if (answer === undefined) return empty(204, requestId);
       return json(candidate.status, answer, requestId);
     } catch (error) {
       if (error instanceof SyntaxError)
