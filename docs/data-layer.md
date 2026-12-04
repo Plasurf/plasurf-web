@@ -119,11 +119,15 @@
 
 ### 사진 — `media`
 
-| 함수 | 하는 일 |
-|---|---|
-| `upload(file)` | 실제 형식을 확인하고 표시용으로 변환해 현재 프로필의 사진으로 보관 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `upload(file)` | 실제 형식을 확인하고 표시용으로 변환해 현재 프로필의 사진으로 보관 | `POST /media/uploads` → 발급된 주소로 파일 전송 → `GET /media/{mediaId}`가 `ready`일 때까지 확인 |
 
 허용: JPEG·PNG·WebP·HEIC, 장당 20MB(`MAX_IMAGE_BYTES`). GIF와 움직이는 이미지는 거절한다. 형식은 파일 이름이 아니라 내용으로 판단한다. 올라간 사진은 같은 프로필의 프로필 사진·리뷰·게시글에 연결할 수 있다. 업로드 전 빠른 확인용으로 `imageProblem(file)`을 쓴다.
+
+실패: 선언한 형식·크기가 맞지 않으면 발급 단계에서 `IMAGE_INVALID`. 파일을 올린 뒤 서버가 실제 내용을 읽고 거절하면 상태가 `failed`가 되고, 클라이언트가 그 이유를 `IMAGE_TYPE_UNSUPPORTED`(형식·움직이는 이미지)·`IMAGE_TOO_LARGE`·`IMAGE_CONVERSION_FAILED`(손상·변환 실패)로 바꾼다.
+
+회원 사진 표시: API는 사진을 `{ id, accessPath }`로 준다. 클라이언트가 그 경로를 내려받아 화면에 쓸 주소로 바꾼다(`lib/api/media.ts`, 같은 경로는 한 번만). 가짜 서버는 저장된 주소로 바로 보낸다.
 
 ## 오류 코드
 
@@ -134,7 +138,7 @@
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
 | `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
 | `conflict` | `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
-| `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
+| `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
 
