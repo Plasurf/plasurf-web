@@ -42,6 +42,9 @@
   /* The same blue, lightened to read on dark photos (cards). */
   --accent-on-photo: #8fb2ff;
 
+  /* Keyboard focus ring (the logo blue, lightened). */
+  --focus: #82adf8;
+
   /* States. */
   --red: #c43d3d;
   --red-soft: #fdeeee;

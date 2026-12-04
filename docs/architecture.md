@@ -36,7 +36,7 @@ src/features/
 src/shared/
   layout/                앱 셸(사이드바·상단 도구·모바일 내비게이션), 비회원 셸, 체험 안내
   query/                 QueryClient, 쿼리 키와 갱신 묶음
-  styles/                디자인 토큰
+  styles/                디자인 토큰 (docs/design/foundations.md)
   ui/                    공용 컴포넌트(모달·탭·아바타 등), UI store, 형식 함수
 src/lib/
   data/                  데이터 계층
@@ -116,6 +116,6 @@ src/lib/
 2. `lib/data/types.ts`에 정책 용어로 타입을 추가하고, 해당 영역 클라이언트(`lib/data/<영역>.ts`)에 함수를 선언한다.
 3. `lib/mock/store/<영역>.ts`에 저장소 메서드를 구현하고 단위 테스트를 쓴다.
 4. `shared/query/keys.ts`에 키를, 필요하면 `AFFECTED_BY`에 갱신 범위를 추가한다.
-5. 기능 폴더에 쿼리 훅과 화면을 만든다. 스타일은 [CSS 작성 규칙](conventions.md#스타일)을 따른다.
+5. 기능 폴더에 쿼리 훅과 화면을 만든다. 스타일은 [CSS 작성 규칙](design/css.md)을 따른다.
 6. 사용자 흐름은 e2e 테스트로 확인한다. [테스트](testing.md)
 7. 정책과의 차이가 생기거나 해소되면 `plasurf-docs`의 정책 검토 문서와 시나리오를 갱신한다.

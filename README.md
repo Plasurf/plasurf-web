@@ -48,7 +48,7 @@ pnpm dev
 | [테스트](docs/testing.md) | 검사 명령, 테스트 종류별 범위, 단위·e2e 작성법 |
 | [개발 규칙](docs/conventions.md) | 브랜치·커밋 형식, 커밋 전 확인, 코드·스타일 규칙 |
 | [결정 기록](docs/decisions/README.md) | 구조와 규칙을 정한 이유 |
-| [Plasurf 웹 디자인](docs/design/plasurf.md) | 화면별 디자인과 동작 |
+| [디자인 문서](docs/design/README.md) | 기초 값, 공용 컴포넌트, CSS 작성 규칙, 화면별 디자인 |
 | [이전 비교안](docs/design/instagram-style.md) | Instagram 스타일 비교안 기록(보관) |
 
 ## 검사

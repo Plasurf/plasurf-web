@@ -53,9 +53,9 @@ scope는 바뀐 영역이다: `map`, `explore`, `feed`, `home`, `place`, `profil
 
 ## 스타일
 
-- 새 스타일은 해당 컴포넌트 옆의 CSS 모듈(`*.module.css`)에 쓴다. 클래스는 `styles.이름`으로 쓴다.
-- 전역 CSS(`app/globals.css`)에는 새 규칙을 더하지 않는다. 이미 있는 전역 클래스는 그 화면을 고칠 때 모듈로 옮긴다. [결정 0006](decisions/0006-css-modules.md)
-- 모듈에서 전역 클래스를 꾸밀 때는 `:global(...)`과 `:where(.root, .root *)`로 범위를 제한한다. 새로 만드는 화면에서는 이 방식이 필요 없게 모듈 클래스를 쓴다.
-- 전역 클래스 이름은 영역 접두사를 붙인다: `shell-`, `feed-card-`, `profile-`, `place-`, `explore-`, `review-`.
-- 색은 `shared/styles/tokens.css`의 변수(`--ink`, `--muted`, `--line`, `--accent` 등)를 쓴다.
-- 모션은 `prefers-reduced-motion`을 존중하고, 키보드 포커스가 보이게 둔다.
+[CSS 작성 규칙](design/css.md)을 따른다. 요약하면:
+
+- 새 스타일은 컴포넌트 옆 CSS 모듈에 쓰고, 전역 CSS에는 새 규칙을 더하지 않는다.
+- 색·모서리는 토큰([기초 값](design/foundations.md))만, 글자 크기는 정한 `rem` 단계만, 화면 너비 기준은 다섯 가지만 쓴다.
+- 공용 요소는 [공용 컴포넌트](design/components.md)에 있는 것을 먼저 쓴다.
+- 화면을 바꾸면 데스크톱·모바일과 너비 기준 앞뒤에서 확인한다.
