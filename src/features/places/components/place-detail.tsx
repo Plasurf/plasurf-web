@@ -1,6 +1,5 @@
 "use client";
-import { RestrictedBadge } from "@/shared/ui/restriction";
-import { BUSINESS_STATUS_LABEL, BusinessStatusBadge } from "./business-status";
+import { BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useAccountId } from "@/features/auth/queries";
@@ -11,10 +10,7 @@ import { PlacePosts } from "@/features/posts/components/place-posts";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { nearbyMapHref } from "@/features/home/map-places";
-import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Flag, MapPin, PenLine, ShieldAlert, Star } from "lucide-react";
-import type { FeedReview } from "@/lib/data/types";
-import { ReportDialog } from "@/features/relationships/components/report-dialog";
+import { ArrowLeft, Bookmark, Flag, PenLine } from "lucide-react";
 import { usePlace, useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 
 import { visibilityOptions, visitOptions } from "../options";
@@ -23,11 +19,13 @@ import { PlaceRecordDialogs } from "./place-record-dialogs";
 import { usePlaceRecordEditor } from "../use-place-record-editor";
 import { usePlaceDescription } from "../queries";
 import { Avatar, EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
-import { MapCanvas } from "@/features/places/components/map-canvas";
 
 import { PlaceImage } from "@/shared/ui/place-image";
 import { AddressCopyButton } from "./address-copy-button";
-import { formatDate } from "@/shared/ui/format";
+import { FriendReviewsTab } from "./friend-reviews-tab";
+import { MyReviewSummary } from "./my-review-summary";
+import { PlaceLocation } from "./place-location";
+import { TabList, tabId, tabPanelId } from "@/shared/ui/tabs";
 
 export function PlaceDetailScreen(props: { id: string; initialTab?: string }) {
   // Guests see public place information only (policy: 로그인 여부에 따른 열람).
@@ -51,7 +49,6 @@ function MemberPlaceDetail({
   const error = detailQuery.error?.message ?? "";
   const following = followingQuery.data?.items ?? [];
   const savers = saversQuery.data?.items ?? [];
-  const [reportingReview, setReportingReview] = useState<FeedReview | null>(null);
   const [tab, setTab] = useState<"info" | "following" | "posts">(
     initialTab === "posts" ? "posts" : initialTab === "following" ? "following" : "info",
   );
@@ -64,7 +61,6 @@ function MemberPlaceDetail({
   const editing = usePlaceRecordEditor(id, record);
   const { openEditor, setEditError, setViewingReview } = editing;
   const reviewRef = useRef<HTMLButtonElement>(null);
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     if (detail && initialTab === "my")
@@ -210,182 +206,36 @@ function MemberPlaceDetail({
       </div>
 
       {review && (
-        <div className="place-personal-content">
-          <button
-            type="button"
-            ref={reviewRef}
-            id="my-review"
-            className="place-review-summary"
-            aria-label="내 리뷰 전체 보기"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setEditError("");
-              setViewingReview(true);
-            }}
-          >
-            <span className="place-review-summary-body">
-              <span className="place-review-summary-heading">
-                <strong>내 리뷰</strong>
-                <span>{formatDate(review.updatedAt)}</span>
-                {review.restricted && <RestrictedBadge />}
-                {review.rating !== null && (
-                  <span className="place-review-summary-score">
-                    <Star size={13} fill="currentColor" />
-                    {review.rating.toFixed(1)}
-                  </span>
-                )}
-              </span>
-              {review.review ? (
-                <span className="place-review-excerpt">{review.review}</span>
-              ) : review.photos.length ? (
-                <span className="place-review-excerpt muted">
-                  사진 {review.photos.length}장
-                </span>
-              ) : null}
-            </span>
-            {review.photos[0] && (
-              <span className="place-review-summary-photo">
-                <img src={review.photos[0].url} alt="" />
-                {review.photos.length > 1 && (
-                  <span>+{review.photos.length - 1}</span>
-                )}
-              </span>
-            )}
-            <ChevronRight size={18} />
-          </button>
-        </div>
+        <MyReviewSummary
+          review={review}
+          buttonRef={reviewRef}
+          onOpen={() => {
+            setEditError("");
+            setViewingReview(true);
+          }}
+        />
       )}
 
       <div className="place-reading-main">
-        <div
+        <TabList
+          label="장소 상세 보기"
+          idPrefix="place"
+          tabs={tabs}
+          selected={tab}
+          onSelect={setTab}
           className="place-tabs"
-          role="tablist"
-          aria-label="장소 상세 보기"
-        >
-          {tabs.map(({ key, label }, index) => (
-            <button
-              type="button"
-              role="tab"
-              key={key}
-              id={`place-tab-${key}`}
-              aria-selected={tab === key}
-              aria-controls="place-tabpanel"
-              tabIndex={tab === key ? 0 : -1}
-              ref={(el) => {
-                tabRefs.current[index] = el;
-              }}
-              className={tab === key ? "active" : ""}
-              onClick={() => setTab(key)}
-              onKeyDown={(e) => {
-                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key))
-                  return;
-                e.preventDefault();
-                let next = 0;
-                if (e.key === "End") next = tabs.length - 1;
-                if (e.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-                if (e.key === "ArrowRight") next = (index + 1) % tabs.length;
-                setTab(tabs[next].key);
-                tabRefs.current[next]?.focus();
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <div
-          role="tabpanel"
-          id="place-tabpanel"
-          aria-labelledby={`place-tab-${tab}`}
-        >
+        />
+        <div role="tabpanel" id={tabPanelId("place", tab)} aria-labelledby={tabId("place", tab)}>
           {tab === "info" ? (
-            <section className="place-information">
-              <h2>위치</h2>
-              <div className="place-location">
-                <MapPin size={20} />
-                <div>
-                  <strong>{place.address}</strong>
-                  {place.locationDetail && <p>{place.locationDetail}</p>}
-                  <small>
-                    {place.primaryType.name} ·{" "}
-                    {BUSINESS_STATUS_LABEL[place.businessStatus]}
-                  </small>
-                </div>
-              </div>
-              <div className="place-map-preview">
-                <MapCanvas places={[place]} selected={id} simple />
-              </div>
-              <Link
-                href={nearbyMapHref(place.position)}
-                className="text-link"
-              >
-                이 근처 둘러보기
-                <ArrowUpRight size={14} />
-              </Link>
-            </section>
+            <PlaceLocation place={place} nearby />
           ) : tab === "posts" ? (
             <PlacePosts placeId={id} viewerId={profile?.id} />
           ) : (
-            <section className="place-review-list" aria-label="지인의 리뷰">
-              {followingQuery.isPending ? <Loading text="지인의 리뷰를 불러오는 중" /> : followingQuery.error ? <div role="alert"><p>{followingQuery.error.message}</p><button className="text-link" onClick={() => void followingQuery.refetch()}>다시 시도</button></div> : following.length ? (
-                following.map((r, i) => (
-                  <article className="reading-review" key={r.id}>
-                    <div className="reading-review-author">
-                      <Avatar
-                        name={r.author.nickname ?? r.author.username}
-                        photo={r.author.photo}
-                        index={i}
-                      />
-                      <span>
-                        <strong>
-                          {r.author.nickname ?? r.author.username}
-                        </strong>
-                        <small>{formatDate(r.updatedAt)}</small>
-                      </span>
-                      {r.rating !== null && (
-                        <span className="review-score">
-                          <Star size={15} fill="currentColor" />
-                          {r.rating.toFixed(1)}
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        className="icon-button reading-review-report"
-                        aria-label={`@${r.author.username}님의 리뷰 신고`}
-                        title="리뷰 신고"
-                        onClick={() => setReportingReview(r)}
-                      >
-                        <ShieldAlert size={15} />
-                      </button>
-                    </div>
-                    {r.review && <p>{r.review}</p>}
-                    {r.photos.length > 0 && (
-                      <div className="reading-review-photos">
-                        {r.photos.map((p) => (
-                          <img
-                            key={p.id}
-                            src={p.url}
-                            alt="지인 리뷰에 첨부된 장소 사진"
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                ))
-              ) : (
-                <p className="place-review-empty">아직 지인의 리뷰가 없어요.</p>
-              )}
-            </section>
+            <FriendReviewsTab placeId={id} placeName={place.name} />
           )}
         </div>
       </div>
 
-      {reportingReview && (
-        <ReportDialog
-          target={{ kind: "review", reviewId: reportingReview.id }}
-          subject={`@${reportingReview.author.username}님의 ${place.name} 리뷰`}
-          onClose={() => setReportingReview(null)}
-        />
-      )}
       <PlaceRecordDialogs id={id} record={record} place={place} profile={profile ?? null} editing={editing} />
     </div>
   );

@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, MapPin, PenLine } from "lucide-react";
+import { ArrowLeft, PenLine } from "lucide-react";
 import { LoginPrompt } from "@/features/auth/components/login-prompt";
-import { MapCanvas } from "@/features/places/components/map-canvas";
 import { SaveButton } from "@/features/places/components/save-button";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { usePlace, usePlaceDescription } from "../queries";
-import { BUSINESS_STATUS_LABEL, BusinessStatusBadge } from "./business-status";
+import { BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { AddressCopyButton } from "./address-copy-button";
+import { PlaceLocation } from "./place-location";
 
 /**
  * A place's page for guests: public place information only (policy: 로그인
@@ -69,22 +69,7 @@ export function GuestPlaceDetail({ id }: { id: string }) {
           <p className={layoutStyles.guestNote}>로그인하면 이 장소를 저장한 지인과 지인의 리뷰를 볼 수 있어요.</p>
         </section>
       </div>
-      <section className="place-information">
-        <h2>위치</h2>
-        <div className="place-location">
-          <MapPin size={20} />
-          <div>
-            <strong>{place.address}</strong>
-            {place.locationDetail && <p>{place.locationDetail}</p>}
-            <small>
-              {place.primaryType.name} · {BUSINESS_STATUS_LABEL[place.businessStatus]}
-            </small>
-          </div>
-        </div>
-        <div className="place-map-preview">
-          <MapCanvas places={[{ ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null }]} selected={id} simple />
-        </div>
-      </section>
+      <PlaceLocation place={place} />
       {asking && <LoginPrompt action="리뷰를 남길까요?" onClose={() => setAsking(false)} />}
     </div>
   );

@@ -7,8 +7,9 @@ export type ReviewDraft = {
   photos?: MediaRef[];
 };
 type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+const PREFIX = "plasurf.review-draft.v1:";
 const key = (profileId: string, placeId: string) =>
-  `plasurf.review-draft.v1:${encodeURIComponent(profileId)}:${encodeURIComponent(placeId)}`;
+  `${PREFIX}${encodeURIComponent(profileId)}:${encodeURIComponent(placeId)}`;
 
 export function readReviewDraft(
   storage: DraftStorage,
@@ -70,4 +71,9 @@ export function clearReviewDraft(
   placeId: string,
 ) {
   storage.removeItem(key(profileId, placeId));
+}
+
+/** Remove every saved review draft (the demo reset). */
+export function clearAllReviewDrafts(storage: Storage) {
+  for (const name of Object.keys(storage)) if (name.startsWith(PREFIX)) storage.removeItem(name);
 }

@@ -1,7 +1,8 @@
 "use client";
 import { useRefreshSession } from "@/features/auth/hooks";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { TabList } from "@/shared/ui/tabs";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { accounts } from "@/lib/data/accounts";
@@ -33,7 +34,6 @@ export function ProfileSettings({
   const [loggingOut, setLoggingOut] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
-  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const busy = editingBusy || loggingOut;
 
   function select(index: number) {
@@ -61,33 +61,15 @@ export function ProfileSettings({
 
   return (
     <Modal title="설정" className={styles.modal} onClose={() => { if (!busy) onClose(); }}>
-      <div className={styles.tabs} role="tablist" aria-label="설정 항목">
-        {tabs.map((item, index) => (
-          <button
-            type="button"
-            role="tab"
-            key={item.key}
-            id={`settings-tab-${item.key}`}
-            aria-selected={tab === item.key}
-            aria-controls={`settings-panel-${item.key}`}
-            tabIndex={tab === item.key ? 0 : -1}
-            disabled={busy}
-            ref={(node) => { tabRefs.current[index] = node; }}
-            onClick={() => select(index)}
-            onKeyDown={(event) => {
-              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              event.preventDefault();
-              const last = tabs.length - 1;
-              const next = event.key === "Home" ? 0 : event.key === "End" ? last
-                : event.key === "ArrowRight" ? (index + 1) % tabs.length : (index + last) % tabs.length;
-              select(next);
-              tabRefs.current[next]?.focus();
-            }}
-          >
-            {item.name}
-          </button>
-        ))}
-      </div>
+      <TabList
+        label="설정 항목"
+        idPrefix="settings"
+        tabs={tabs.map(({ key, name }) => ({ key, label: name }))}
+        selected={tab}
+        onSelect={(key) => select(tabs.findIndex((item) => item.key === key))}
+        className={styles.tabs}
+        disabled={busy}
+      />
       <div
         role="tabpanel"
         id="settings-panel-profile"
