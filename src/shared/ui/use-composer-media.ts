@@ -6,8 +6,10 @@ import { imageProblem, media } from "@/lib/data/media";
 
 type Photo = MediaRef;
 
-export function useComposerMedia({ photos, onPhotosChange, busy, onError }: {
+export function useComposerMedia({ photos, maxPhotos, onPhotosChange, busy, onError }: {
   photos: Photo[];
+  /** The content's photo limit (policy: 10 for reviews and posts). */
+  maxPhotos: number;
   onPhotosChange: (photos: Photo[]) => void;
   busy: boolean;
   onError: (message: string) => void;
@@ -22,8 +24,8 @@ export function useComposerMedia({ photos, onPhotosChange, busy, onError }: {
 
   async function addPhotos(files: File[]) {
     if (!files.length || busy || uploadLock.current) return;
-    if (photos.length + files.length > 10) {
-      onError("사진은 최대 10장까지 올릴 수 있어요.");
+    if (photos.length + files.length > maxPhotos) {
+      onError(`사진은 최대 ${maxPhotos}장까지 올릴 수 있어요.`);
       return;
     }
     uploadLock.current = true;
@@ -49,6 +51,11 @@ export function useComposerMedia({ photos, onPhotosChange, busy, onError }: {
     }
   }
 
+  /** True while photos are still uploading (checked when publishing). */
+  function isUploading() {
+    return uploadLock.current;
+  }
+
   function removePhoto(index: number) {
     if (busy || uploadLock.current) return;
     onPhotosChange(photos.filter((_, position) => position !== index));
@@ -57,6 +64,6 @@ export function useComposerMedia({ photos, onPhotosChange, busy, onError }: {
 
   return {
     photos, busy, uploading, textOnly, setTextOnly, dragging, setDragging,
-    activePhoto, setActivePhoto, inputRef, captionRef, uploadLock, addPhotos, removePhoto,
+    activePhoto, setActivePhoto, inputRef, captionRef, isUploading, addPhotos, removePhoto,
   };
 }

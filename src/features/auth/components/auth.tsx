@@ -123,18 +123,16 @@ export function AuthResultScreen() {
   const refresh = useRefreshSession();
   const router = useRouter();
   const params = useSearchParams();
-  const [error, setError] = useState("");
+  const result = params.get("result");
+  // A provider result in the address is shown as is; otherwise read the session.
+  const resultError = !result ? "" : result === "cancelled"
+    ? "로그인이 취소되었어요."
+    : "인증을 완료하지 못했어요. 다시 시도해 주세요.";
+  const [sessionError, setError] = useState("");
+  const error = resultError || sessionError;
   useEffect(() => {
+    if (result) return;
     let active = true;
-    const result = params.get("result");
-    if (result) {
-      setError(
-        result === "cancelled"
-          ? "로그인이 취소되었어요."
-          : "인증을 완료하지 못했어요. 다시 시도해 주세요.",
-      );
-      return;
-    }
     refresh()
       .then((session) => {
         if (active)
@@ -152,7 +150,7 @@ export function AuthResultScreen() {
     return () => {
       active = false;
     };
-  }, [refresh, router, params]);
+  }, [refresh, router, result]);
   return (
     <AuthFrame>
       <div className="login-form">
@@ -192,7 +190,10 @@ export function SignupScreen() {
     name: ["email", "code", "username", "nickname"],
   });
   const [sent, setSent] = useState(false);
-  const [verified, setVerified] = useState(false);
+  const [verifiedHere, setVerified] = useState(false);
+  // Verified in this visit, or earlier in the same signup session.
+  const verified = verifiedHere || !!context?.verifiedEmail;
+  const { setValue } = form;
   const [accepted, setAccepted] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [requestError, setError] = useState("");
@@ -204,11 +205,8 @@ export function SignupScreen() {
       router.replace(session.state === "authenticated" ? "/" : "/login");
       return;
     }
-    if (context?.verifiedEmail) {
-      form.setValue("email", context.verifiedEmail);
-      setVerified(true);
-    }
-  }, [ready, session.state, router, context?.verifiedEmail, form.setValue]);
+    if (context?.verifiedEmail) setValue("email", context.verifiedEmail);
+  }, [ready, session.state, router, context?.verifiedEmail, setValue]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");

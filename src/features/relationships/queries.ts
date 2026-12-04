@@ -84,15 +84,6 @@ export function useFollow() {
     follow ? relationships.follow(profileId) : relationships.unfollow(profileId));
 }
 
-export function useFollowRequests(direction: "received" | "sent", enabled = true) {
-  const accountId = useAccountId();
-  return useQuery({
-    queryKey: relationshipKeys.requests(accountId, direction),
-    queryFn: () => relationships.requests(direction),
-    enabled: !!accountId && enabled,
-  });
-}
-
 export function useDecideFollowRequest() {
   return useRelationshipMutation(({ requestId, decision }: {
     requestId: string;

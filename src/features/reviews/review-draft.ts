@@ -1,4 +1,4 @@
-import type { MediaRef } from "./data/types";
+import type { MediaRef } from "@/lib/data/types";
 
 export type ReviewDraft = {
   rating: number | null;

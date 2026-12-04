@@ -6,9 +6,6 @@ export function PlaceMemoNote({ text, onEdit }: { text: string; onEdit: () => vo
   const [overflow, setOverflow] = useState(false);
   const textRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    setExpanded(false);
-  }, [text]);
-  useEffect(() => {
     const node = textRef.current;
     if (!node) return;
     const measure = () => {

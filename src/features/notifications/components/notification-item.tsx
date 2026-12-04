@@ -7,6 +7,7 @@ import { Avatar } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
 import { useOpenNotification } from "../queries";
 import styles from "./notifications.module.css";
+import { formatMonthDay } from "@/shared/ui/format";
 
 const MESSAGES: Record<NotificationKind, string> = {
   followerAdded: "나를 팔로우하기 시작했어요.",
@@ -55,11 +56,7 @@ export function NotificationItem({ notification, index }: { notification: Notifi
           <strong>{actor.username}</strong>님이 {MESSAGES[notification.kind]}
           {!read && <span className="visually-hidden"> (읽지 않음)</span>}
           <small>
-            {new Date(notification.createdAt).toLocaleDateString("ko-KR", {
-              timeZone: "Asia/Seoul",
-              month: "long",
-              day: "numeric",
-            })}
+            {formatMonthDay(notification.createdAt)}
           </small>
         </Link>
         {followRequestId && (

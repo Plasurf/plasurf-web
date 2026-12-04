@@ -1,7 +1,7 @@
 "use client";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useMyPlaceRecord } from "@/features/places/hooks";
+import { useMyPlaceRecord } from "@/features/places/my-records";
 
 import Link from "next/link";
 import { MapPin, UsersRound } from "lucide-react";

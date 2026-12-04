@@ -4,7 +4,7 @@ import {
   clearReviewDraft,
   readReviewDraft,
   saveReviewDraft,
-} from "../src/lib/review-draft";
+} from "../src/features/reviews/review-draft";
 
 function storage() {
   const data = new Map<string, string>();

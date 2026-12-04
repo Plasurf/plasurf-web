@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { usePlaceOptions } from "@/features/places/queries";
@@ -23,6 +23,12 @@ export function ExploreScreen() {
       ? requestedCollection
       : undefined;
   const [draft, setDraft] = useState(query);
+  // Follow the address when it changes (back/forward, links), keeping typing local.
+  const [draftFor, setDraftFor] = useState(query);
+  if (draftFor !== query) {
+    setDraftFor(query);
+    setDraft(query);
+  }
 
   const update: ExploreUpdate = (patch) => {
     const next = new URLSearchParams(params.toString());
@@ -32,10 +38,6 @@ export function ExploreScreen() {
     }
     router.replace(`/explore${next.size ? `?${next}` : ""}`, { scroll: false });
   };
-  useEffect(() => {
-    setDraft(query);
-  }, [query]);
-
   return (
     <div className="ig-explore">
       <div className="ig-page-title explore-page-title">

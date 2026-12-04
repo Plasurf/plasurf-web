@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft } from "lucide-react";
 import styles from "./home.module.css";
@@ -12,15 +12,11 @@ export function PlaceFeedScreen({
   children: ReactNode;
   onBack: () => void;
 }) {
-  const [host, setHost] = useState<HTMLElement>();
   const heading = useRef<HTMLHeadingElement>(null);
 
+  // Rendered only in the browser (the app waits for the client-side store),
+  // so the portal can target document.body directly.
   useLayoutEffect(() => {
-    setHost(document.body);
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!host) return;
     const shell = document.getElementById("app-shell");
     const previousFocus = document.activeElement;
     const wasInert = shell?.inert ?? false;
@@ -41,9 +37,7 @@ export function PlaceFeedScreen({
         previousFocus.focus({ preventScroll: true });
       }
     };
-  }, [host]);
-
-  if (!host) return null;
+  }, []);
 
   return createPortal(
     <main className={styles.stackScreen} aria-labelledby="place-feed-screen-title">
@@ -55,6 +49,6 @@ export function PlaceFeedScreen({
       </header>
       <div className={styles.stackContent}>{children}</div>
     </main>,
-    host,
+    document.body,
   );
 }

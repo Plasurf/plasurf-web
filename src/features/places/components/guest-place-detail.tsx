@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Copy, MapPin, PenLine } from "lucide-react";
+import { ArrowLeft, MapPin, PenLine } from "lucide-react";
 import { LoginPrompt } from "@/features/auth/components/login-prompt";
 import { MapCanvas } from "@/features/places/components/map-canvas";
 import { SaveButton } from "@/features/places/components/save-button";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
-import { useUIStore } from "@/shared/ui/provider";
 import { usePlace, usePlaceDescription } from "../queries";
 import { BUSINESS_STATUS_LABEL, BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
+import { AddressCopyButton } from "./address-copy-button";
 
 /**
  * A place's page for guests: public place information only (policy: 로그인
@@ -19,7 +19,6 @@ import layoutStyles from "./place-detail.module.css";
  * records (saved counts, friends who saved, reviews, posts) are not shown.
  */
 export function GuestPlaceDetail({ id }: { id: string }) {
-  const notify = useUIStore((state) => state.notify);
   const detailQuery = usePlace(id);
   const description = usePlaceDescription(id).data;
   const [asking, setAsking] = useState(false);
@@ -62,21 +61,7 @@ export function GuestPlaceDetail({ id }: { id: string }) {
             <SaveButton id={id} className="place-save-icon" />
           </div>
           {description && <p className="place-overview-description">{description}</p>}
-          <button
-            className="place-address-copy"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(place.address);
-                notify("주소를 복사했어요.");
-              } catch {
-                notify("주소를 복사하지 못했어요.", true);
-              }
-            }}
-          >
-            <MapPin size={15} />
-            {place.address}
-            <Copy size={13} />
-          </button>
+          <AddressCopyButton address={place.address} />
           <button type="button" className="place-write-link" aria-haspopup="dialog" onClick={() => setAsking(true)}>
             <PenLine size={16} />
             리뷰 쓰기

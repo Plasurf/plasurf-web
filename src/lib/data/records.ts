@@ -4,6 +4,7 @@ import type { FeedReview, MyPlaceEntry, Page, PlaceRecord, RecordPatch } from ".
 /** Limits in code points (see text.ts). */
 export const MAX_MEMO = 500;
 export const MAX_REVIEW_TEXT = 2000;
+export const MAX_REVIEW_PHOTOS = 10;
 
 /**
  * The current profile's own records for places (product policy: 내 장소 기록의

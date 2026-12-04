@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, MapPin, PenLine, ShieldAlert, Star, Trash2 }
 import type { OwnReview, Review } from "@/lib/data/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { RestrictionNote } from "@/shared/ui/restriction";
+import { formatDate } from "@/shared/ui/format";
 
 export function ReviewViewer({
   review,
@@ -89,9 +90,7 @@ export function ReviewViewer({
             <div>
               <strong>{profile?.username ?? "내 리뷰"}</strong>
               <span>
-                {new Date(review.updatedAt).toLocaleDateString("ko-KR", {
-                  timeZone: "Asia/Seoul",
-                })}
+                {formatDate(review.updatedAt)}
               </span>
             </div>
           </header>

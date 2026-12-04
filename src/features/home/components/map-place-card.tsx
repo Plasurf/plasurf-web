@@ -5,7 +5,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
+import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
 import { usePlaceDescription, usePlaceSavers } from "@/features/places/queries";
 import type { Place, ProfileRef } from "@/lib/data/types";
 import { Avatar, TypeIcon } from "@/shared/ui/components";

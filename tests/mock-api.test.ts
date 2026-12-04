@@ -6,8 +6,7 @@ import {
   STORAGE_KEY,
   consents,
 } from "../src/lib/mock/engine";
-import type { NewPost, Page, PlaceDetail, PlaceRecord, Post, RecordPatch, ReviewEntry, Session } from "../src/lib/data/types";
-import type { ProfilePatch, ProfileView } from "../src/lib/data/types";
+import type { NewPost, Post, ProfilePatch, ProfileView, RecordPatch } from "../src/lib/data/types";
 
 function setup() {
   const data = new Map<string, string>();
@@ -22,7 +21,6 @@ function setup() {
   };
   return { storage, engine: new MockEngine(storage) };
 }
-const savedPath = "p1";
 // The records store methods (lib/data/records.ts), promise-returning so the
 // tests can await and reject them like before.
 const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) => store.updatePlaceRecord(id, patch);

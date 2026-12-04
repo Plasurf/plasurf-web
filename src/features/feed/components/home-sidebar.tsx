@@ -1,7 +1,7 @@
 "use client";
 import type { ProfileView } from "@/lib/data/types";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useMyRecordIndex } from "@/features/places/hooks";
+import { useMyRecordIndex } from "@/features/places/my-records";
 import { useUIStore } from "@/shared/ui/provider";
 
 import { PlaceImage } from "@/shared/ui/place-image";

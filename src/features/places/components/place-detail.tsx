@@ -8,12 +8,11 @@ import { GuestPlaceDetail } from "./guest-place-detail";
 import { useMyProfile } from "@/features/profiles/queries";
 import { PlacePosts } from "@/features/posts/components/place-posts";
 
-import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { nearbyMapHref } from "@/features/home/map-places";
-import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Copy, Flag, MapPin, PenLine, ShieldAlert, Star } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Bookmark, ChevronRight, Flag, MapPin, PenLine, ShieldAlert, Star } from "lucide-react";
 import type { FeedReview } from "@/lib/data/types";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import { usePlace, useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
@@ -27,6 +26,8 @@ import { Avatar, EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 import { MapCanvas } from "@/features/places/components/map-canvas";
 
 import { PlaceImage } from "@/shared/ui/place-image";
+import { AddressCopyButton } from "./address-copy-button";
+import { formatDate } from "@/shared/ui/format";
 
 export function PlaceDetailScreen(props: { id: string; initialTab?: string }) {
   // Guests see public place information only (policy: 로그인 여부에 따른 열람).
@@ -41,7 +42,6 @@ function MemberPlaceDetail({
   initialTab?: string;
 }) {
   const { data: profile } = useMyProfile();
-  const notify = useUIStore((state) => state.notify);
   const detailQuery = usePlace(id);
   const description = usePlaceDescription(id).data;
   const followingQuery = useFollowingRecords(id);
@@ -94,8 +94,6 @@ function MemberPlaceDetail({
     visibilityOptions.find((v) => v.value === record.visibility) ??
     visibilityOptions[0];
   const ScopeIcon = scope.icon;
-  const dateLabel = (value: string) =>
-    new Date(value).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" });
 
   return (
     <div className={`place-detail-page ${layoutStyles.root}`}>
@@ -144,23 +142,10 @@ function MemberPlaceDetail({
             <SaveButton id={id} className="place-save-icon" />
           </div>
           <p className="place-overview-description">{description}</p>
-          <button
-            className="place-address-copy"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(place.address);
-                notify("주소를 복사했어요.");
-              } catch {
-                notify("주소를 복사하지 못했어요.", true);
-              }
-            }}
-          >
-            <MapPin size={15} />
-            {place.address}
-            <Copy size={13} />
-          </button>
+          <AddressCopyButton address={place.address} />
           {record.memo ? (
             <PlaceMemoNote
+              key={record.memo}
               text={record.memo}
               onEdit={() => openEditor("memo")}
             />
@@ -241,7 +226,7 @@ function MemberPlaceDetail({
             <span className="place-review-summary-body">
               <span className="place-review-summary-heading">
                 <strong>내 리뷰</strong>
-                <span>{dateLabel(review.updatedAt)}</span>
+                <span>{formatDate(review.updatedAt)}</span>
                 {review.restricted && <RestrictedBadge />}
                 {review.rating !== null && (
                   <span className="place-review-summary-score">
@@ -354,7 +339,7 @@ function MemberPlaceDetail({
                         <strong>
                           {r.author.nickname ?? r.author.username}
                         </strong>
-                        <small>{dateLabel(r.updatedAt)}</small>
+                        <small>{formatDate(r.updatedAt)}</small>
                       </span>
                       {r.rating !== null && (
                         <span className="review-score">

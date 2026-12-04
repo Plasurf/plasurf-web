@@ -4,12 +4,13 @@ import type { MyPlaceEntry } from "@/lib/data/types";
 import { useState } from "react";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight, Flag, LockKeyhole, Star } from "lucide-react";
-import { useMyPlaceRecord } from "@/features/places/hooks";
+import { useMyPlaceRecord } from "@/features/places/my-records";
 import type { MediaRef, PlaceRecord } from "@/lib/data/types";
 import { Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { RestrictedBadge } from "@/shared/ui/restriction";
 import styles from "./own-place-record.module.css";
+import { formatDate } from "@/shared/ui/format";
 
 export function OwnPlaceRecord({
   entry,
@@ -48,9 +49,7 @@ export function OwnPlaceRecord({
                 </span>
               )}
               <time dateTime={review.updatedAt}>
-                {new Date(review.updatedAt).toLocaleDateString("ko-KR", {
-                  timeZone: "Asia/Seoul",
-                })}
+                {formatDate(review.updatedAt)}
               </time>
             </div>
           </div>

@@ -1,5 +1,5 @@
 import type { ProfileInfo } from "./data";
-import type { ConsentItem, Page, PlaceRecord, RecordPatch, Session } from "../data/types";
+import type { ConsentItem, PlaceRecord, RecordPatch, Session } from "../data/types";
 import { demoProfile, emptyRecord, feed, friends, places, profileSummary, seedRecords, types } from "./data";
 import { savedByProfile, suggestedFeed } from "./suggestions";
 import { DataError } from "../data/errors";
@@ -15,6 +15,8 @@ import { suggestedProfiles } from "./suggestions";
 import { normalizeText, textLength } from "../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../data/username";
 import { imageProblem, MAX_IMAGE_BYTES } from "../data/media";
+import { MAX_POST_PHOTOS } from "../data/posts";
+import { MAX_REVIEW_PHOTOS } from "../data/records";
 import { convertForDisplay, sniffImage } from "./convert";
 import { SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../data/accounts";
 import { compareFeedItems } from "../data/feed-order";
@@ -588,7 +590,7 @@ export class MockEngine {
     const body = normalizeText(text ?? "");
     if (textLength(body) > 2000)
       throw new DataError("POST_TOO_LONG", "게시글은 2,000자 이하로 입력해 주세요.", "invalid");
-    const photos = this.attachedPhotos(account, photoIds ?? []);
+    const photos = this.attachedPhotos(account, photoIds ?? [], MAX_POST_PHOTOS);
     if (!body && !photos.length)
       throw new DataError("POST_EMPTY", "글이나 사진을 추가해 주세요.", "invalid");
     const post: StoredPost = {
@@ -677,7 +679,7 @@ export class MockEngine {
     const text = patch.review === undefined ? old?.review ?? null : normalizeText(patch.review ?? "") || null;
     if (text && textLength(text) > 2000)
       throw new DataError("REVIEW_TOO_LONG", "리뷰는 2,000자 이하로 입력해 주세요.", "invalid");
-    const photos = patch.photoIds === undefined ? old?.photos ?? [] : this.attachedPhotos(account, patch.photoIds);
+    const photos = patch.photoIds === undefined ? old?.photos ?? [] : this.attachedPhotos(account, patch.photoIds, MAX_REVIEW_PHOTOS);
     if (rating === null && !text && !photos.length) {
       // A new review needs content; emptying an existing one deletes it.
       if (!old) throw new DataError("REVIEW_EMPTY", "별점, 글, 사진 중 하나 이상 남겨 주세요.", "invalid");
@@ -1122,10 +1124,10 @@ export class MockEngine {
       followingCount: this.connectionIds(id, "following").length,
     };
   }
-  private attachedPhotos(account: Account, ids: unknown): MediaRef[] {
-    if (!Array.isArray(ids) || ids.length > 10 || new Set(ids).size !== ids.length ||
+  private attachedPhotos(account: Account, ids: unknown, limit: number): MediaRef[] {
+    if (!Array.isArray(ids) || ids.length > limit || new Set(ids).size !== ids.length ||
         ids.some((id) => typeof id !== "string")) {
-      throw new DataError("VALIDATION_FAILED", "사진은 중복 없이 최대 10장까지 첨부할 수 있어요.", "invalid");
+      throw new DataError("VALIDATION_FAILED", `사진은 중복 없이 최대 ${limit}장까지 첨부할 수 있어요.`, "invalid");
     }
     return ids.map((id) => {
       const media = this.db.media[id];

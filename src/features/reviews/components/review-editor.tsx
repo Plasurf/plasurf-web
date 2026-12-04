@@ -1,6 +1,6 @@
 "use client";
 import { IMAGE_ACCEPT } from "@/lib/data/media";
-import { MAX_REVIEW_TEXT } from "@/lib/data/records";
+import { MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import { emptyPlaceRecord } from "@/lib/data/place-record";
 import layoutStyles from "./review-composer.module.css";
@@ -173,7 +173,7 @@ export function ReviewEditor({ id }: { id: string }) {
             <button
               type="button"
               className="post-add-media"
-              disabled={busy || uploading || photos.length >= 10}
+              disabled={busy || uploading || photos.length >= MAX_REVIEW_PHOTOS}
               onClick={() => inputRef.current?.click()}
               aria-label="사진 추가"
             >

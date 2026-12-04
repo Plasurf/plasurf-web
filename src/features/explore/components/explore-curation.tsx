@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, Map } from "lucide-react";
 import { useDiscoveryPlaces } from "@/features/feed/queries";
-import { useMyRecordIndex } from "@/features/places/hooks";
+import { useMyRecordIndex } from "@/features/places/my-records";
 import type { Category } from "@/lib/data/types";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";

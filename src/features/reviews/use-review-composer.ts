@@ -1,14 +1,14 @@
 "use client";
-import { MAX_REVIEW_TEXT } from "@/lib/data/records";
+import { MAX_REVIEW_TEXT, MAX_REVIEW_PHOTOS } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMyProfile } from "@/features/profiles/queries";
-import { useRecordActions } from "@/features/places/hooks";
+import { useRecordActions } from "@/features/places/my-records";
 import { useUIStore } from "@/shared/ui/provider";
 import { usePlace } from "@/features/places/queries";
 import type { MediaRef } from "@/lib/data/types";
-import { clearReviewDraft, readReviewDraft, saveReviewDraft } from "@/lib/review-draft";
+import { clearReviewDraft, readReviewDraft, saveReviewDraft } from "./review-draft";
 import { useComposerMedia } from "@/shared/ui/use-composer-media";
 type Photo = MediaRef;
 type Content = { rating: number | null; review: string; photos: Photo[] };
@@ -34,14 +34,15 @@ export function useReviewComposer(id: string) {
     "none",
   );
   const { rating, review, photos } = content;
-  const media = useComposerMedia({ photos, onPhotosChange: (photos) => update({ photos }), busy, onError: setError });
-  const { setTextOnly, uploadLock } = media;
+  const media = useComposerMedia({ photos, maxPhotos: MAX_REVIEW_PHOTOS, onPhotosChange: (photos) => update({ photos }), busy, onError: setError });
+  const { setTextOnly, isUploading } = media;
 
+  const profileId = profile?.id;
   useEffect(() => {
-    if (!profile || !detail || initialized.current === `${profile.id}/${id}`)
+    if (!profileId || !detail || initialized.current === `${profileId}/${id}`)
       return;
-    initialized.current = `${profile.id}/${id}`;
-    const draft = readReviewDraft(window.localStorage, profile.id, id);
+    initialized.current = `${profileId}/${id}`;
+    const draft = readReviewDraft(window.localStorage, profileId, id);
     const existing = detail.myRecord?.representativeRecord ?? null;
     const next: Content = {
       rating: draft ? draft.rating : (existing?.rating ?? null),
@@ -56,7 +57,7 @@ export function useReviewComposer(id: string) {
     );
     setRestored(!!draft);
     setDraftStatus(draft ? "saved" : "none");
-  }, [id, profile?.id, detail, setTextOnly]);
+  }, [id, profileId, detail, setTextOnly]);
 
   function update(patch: Partial<Content>) {
     const next = { ...contentRef.current, ...patch };
@@ -76,7 +77,7 @@ export function useReviewComposer(id: string) {
     const empty = next.rating === null && !textLength(next.review) && !next.photos.length;
     const existing = detail?.myRecord?.representativeRecord;
     // A new review needs content; emptying an existing one deletes it.
-    if (!detail || busy || uploadLock.current || (empty && !existing) || textLength(next.review) > MAX_REVIEW_TEXT)
+    if (!detail || busy || isUploading() || (empty && !existing) || textLength(next.review) > MAX_REVIEW_TEXT)
       return;
     setBusy(true);
     setError("");

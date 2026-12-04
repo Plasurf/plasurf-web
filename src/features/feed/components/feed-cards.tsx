@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Flag, MapPin, MoreHorizontal, Send, Star } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useMyPlaceRecord, useRecordActions } from "@/features/places/hooks";
+import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
 import { useMyProfile } from "@/features/profiles/queries";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import type { Post, ProfileRef, ReviewEntry } from "@/lib/data/types";
@@ -13,14 +13,8 @@ import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
 import type { FeedItem } from "@/lib/data/types";
 import layoutStyles from "./feed-layout.module.css";
-
-function dateLabel(date: string) {
-  return new Date(date).toLocaleDateString("ko-KR", {
-    timeZone: "Asia/Seoul",
-    month: "long",
-    day: "numeric",
-  });
-}
+import { formatMonthDay } from "@/shared/ui/format";
+import { useCopyText } from "@/shared/ui/use-copy-text";
 
 export function FeedCards({
   items,
@@ -60,7 +54,7 @@ function FeedAuthor({ author, date, review = false, index, onAuthor }: {
       <span>
         <strong>{author.username}</strong>
         <span className={layoutStyles.entryMeta}>
-          <time className="ig-post-date" dateTime={date}>{dateLabel(date)}</time>
+          <time className="ig-post-date" dateTime={date}>{formatMonthDay(date)}</time>
           {review && (
             <span className={layoutStyles.reviewMark} title="장소 리뷰" aria-hidden="true">
               <Star size={12} strokeWidth={1.5} />
@@ -168,6 +162,7 @@ function PlaceReviewCard({
   const current = useMyPlaceRecord(entry.place.id);
   const patchRecord = useRecordActions();
   const notify = useUIStore((state) => state.notify);
+  const copyText = useCopyText();
   const viewer = useMyProfile().data;
   const [menu, setMenu] = useState(false);
   const [share, setShare] = useState(false);
@@ -194,15 +189,13 @@ function PlaceReviewCard({
     }
   }
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/places/${place.id}`,
-      );
-      notify("장소 링크를 복사했어요.");
+    const copied = await copyText(`${window.location.origin}/places/${place.id}`, {
+      done: "장소 링크를 복사했어요.",
+      failed: "링크를 복사하지 못했어요.",
+    });
+    if (copied) {
       setShare(false);
       setMenu(false);
-    } catch {
-      notify("링크를 복사하지 못했어요.", true);
     }
   }
   return (

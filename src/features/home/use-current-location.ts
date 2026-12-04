@@ -9,14 +9,12 @@ type Location = {
 };
 
 export function useCurrentLocation() {
-  const [location, setLocation] = useState<Location>({ status: "pending" });
+  const [location, setLocation] = useState<Location>(() =>
+    typeof navigator !== "undefined" && !navigator.geolocation ? { status: "unavailable" } : { status: "pending" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (!navigator.geolocation) {
-      setLocation({ status: "unavailable" });
-      return;
-    }
+    if (!navigator.geolocation) return;
 
     let active = true;
     navigator.geolocation.getCurrentPosition(

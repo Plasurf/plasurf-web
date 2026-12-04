@@ -140,7 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [ready, session.state, authPage, guest, router]);
   useEffect(() => {
     setUtility(null);
-  }, [path]);
+  }, [path, setUtility]);
   async function logout() {
     try {
       setUtility(null);

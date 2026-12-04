@@ -6,7 +6,7 @@ import { Bookmark, Check } from "lucide-react";
 import { Modal } from "@/shared/ui/components";
 
 import { useUIStore } from "@/shared/ui/provider";
-import { useMyPlaceRecord, useRecordActions } from "../hooks";
+import { useMyPlaceRecord, useRecordActions } from "../my-records";
 import { useAccountId } from "@/features/auth/queries";
 import { LoginPrompt } from "@/features/auth/components/login-prompt";
 

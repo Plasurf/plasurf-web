@@ -5,7 +5,6 @@ import type { ConnectionDirection } from "../../lib/data/types";
 import { profiles } from "@/lib/data/profiles";
 import { relationships } from "@/lib/data/relationships";
 import type { ProfilePatch } from "@/lib/data/types";
-import { readAllPages } from "@/lib/data/pages";
 import { keys } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
 import { isCurrentAccount } from "../../shared/query/account";

@@ -1,7 +1,7 @@
 "use client";
-import { useMyRecordIndex } from "@/features/places/hooks";
+import { useMyRecordIndex } from "@/features/places/my-records";
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
 import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
 import type { Place } from "@/lib/data/types";
 import { revealOffset, type MapArea } from "@/features/places/map-area";
@@ -91,7 +91,10 @@ export function MapCanvas<T extends MapPlace>({
     if (place) latest.current.onSelect?.(place);
   }, []);
   // Selection and saved-state changes must not reset a map the user has moved.
-  const coordinates = JSON.stringify(validPlaces.map((place) => [place.position.latitude, place.position.longitude]));
+  const coordinates = useMemo(
+    () => JSON.stringify(validPlaces.map((place) => [place.position.latitude, place.position.longitude])),
+    [validPlaces],
+  );
 
   const fitPlaces = useCallback(() => {
     if (!runtime) return;

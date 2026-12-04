@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
 import { DataError } from "../src/lib/data/errors";
 import { textLength } from "../src/lib/data/text";
-import type { MyProfile, Page, Post } from "../src/lib/data/types";
 import type { ProfilePatch } from "../src/lib/data/types";
 
 // The mock store behind lib/data/relationships.ts and lib/data/safety.ts,

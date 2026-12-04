@@ -16,7 +16,6 @@ export function PlasurfProvider({ children }: { children: ReactNode }) {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    setError("");
     // Opens the in-browser store (client only: it lives in localStorage).
     runMock(() => undefined)
       .then(() => {
@@ -45,7 +44,10 @@ export function PlasurfProvider({ children }: { children: ReactNode }) {
         {error && (
           <button
             className="button secondary"
-            onClick={() => setRetry((value) => value + 1)}
+            onClick={() => {
+              setError("");
+              setRetry((value) => value + 1);
+            }}
           >
             다시 시도
           </button>

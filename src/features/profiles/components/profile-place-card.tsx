@@ -8,6 +8,7 @@ import type { OwnReview, Place, PlaceRecord, Review } from "@/lib/data/types";
 import { TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./profile-place-card.module.css";
+import { formatMonthDay } from "@/shared/ui/format";
 
 export function ProfilePlaceCard({
   place,
@@ -109,11 +110,7 @@ export function ProfilePlaceCard({
                 </span>
               )}
               <time dateTime={review.updatedAt}>
-                {new Date(review.updatedAt).toLocaleDateString("ko-KR", {
-                  timeZone: "Asia/Seoul",
-                  month: "long",
-                  day: "numeric",
-                })}
+                {formatMonthDay(review.updatedAt)}
               </time>
             </div>
           )}

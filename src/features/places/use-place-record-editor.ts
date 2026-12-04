@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { PlaceRecord, RecordPatch } from "@/lib/data/types";
-import { useRecordActions } from "./hooks";
+import { useRecordActions } from "./my-records";
 import { useUIStore } from "@/shared/ui/provider";
 import type { Editor } from "./options";
 export function usePlaceRecordEditor(id: string, record?: PlaceRecord) {
