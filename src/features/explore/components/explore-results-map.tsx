@@ -116,7 +116,6 @@ export function ExploreResultsMap({
             fit={false}
             camera={search.scope === "all" && search.id ? { ...OVERVIEW, key: search.id } : undefined}
             compactFromLevel={COMPACT_LEVEL}
-            compactBadges
             reveal={revealRequest}
             onIdle={(next) => {
               window.clearTimeout(areaTimer.current);

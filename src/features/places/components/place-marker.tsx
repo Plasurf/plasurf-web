@@ -83,7 +83,7 @@ export const PlaceMarker = memo(function PlaceMarker({ runtime, place, selected,
       onClick={(event) => { event.stopPropagation(); if (event.detail === 0) onSelect(place.id); }}
     >
       {badge && !dot && <span className={styles.markerBadge} aria-hidden="true">{badge}</span>}
-      {dot ? <span className={styles.dotMark} aria-hidden="true" /> : <span className="marker-icon">
+      {dot ? <span className={styles.dotMark} aria-hidden="true">{badge && <span className={styles.dotLetter}>{badge[0]}</span>}</span> : <span className="marker-icon">
         <TypeIcon type={iconCode} size={18} />
         {saved && <Bookmark className="marker-bookmark" size={10} fill="currentColor" />}
       </span>}

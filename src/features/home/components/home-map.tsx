@@ -26,7 +26,7 @@ import styles from "./home.module.css";
 
 // Wait for the camera to settle before loading a new area.
 const AREA_DELAY = 250;
-// Zoom level (Kakao: larger is farther) from which plain pins become dots.
+// Zoom level (Kakao: larger is farther) from which pins become dots, as in explore.
 const COMPACT_LEVEL = 6;
 
 export function HomeMap({

@@ -83,24 +83,42 @@
   line-height: 1.05;
   pointer-events: none;
 }
-/* Zoomed-out plain pins: a small dot that keeps the 44px hit area. */
+/*
+ * Zoomed-out pins, in the full pins' colors (white with the accent): a small
+ * ring that keeps the 44px hit area. A selected one fills with the accent.
+ */
 .dotMark {
   width: 11px;
   height: 11px;
-  border: 1.5px solid white;
+  border: 2px solid var(--accent);
   border-radius: 50%;
-  background: var(--ink);
-  box-shadow: 0 1px 3px #0005;
+  background: white;
+  box-shadow: 0 1px 3px #0004;
 }
-/* The selected place stays a dot when zoomed out, just a little larger. */
 .marker.dot:global(.marker-selected) .dotMark {
+  background: var(--accent);
+  border-color: white;
+  color: white;
   transform: scale(1.35);
 }
-/* A place with a badge (NEW/HOT/OPEN) stays a little more visible: a larger
-   rounded square, the same for every badge. */
+/* A place with a badge: a small chip with the badge's first letter (N·H·O),
+   matching the filter chips above the map. */
 .marker.dot[data-badge] .dotMark {
-  width: 13px;
-  height: 13px;
-  border-width: 2px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-width: 1.5px;
   border-radius: var(--radius-sm);
+  color: var(--accent);
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 1;
+}
+/* Center the capital itself, not the font's taller line box. */
+.dotLetter {
+  text-box: trim-both cap alphabetic;
+}
+.marker.dot[data-badge]:global(.marker-selected) .dotMark {
+  color: white;
 }
