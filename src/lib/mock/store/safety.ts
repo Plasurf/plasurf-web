@@ -1,0 +1,73 @@
+import { DataError } from "../../data/errors";
+import type { ReportReason, ReportReceipt, ReportSnapshot, ReportTarget } from "../../data/types";
+import { normalizeText, textLength } from "../../data/text";
+import { samplePosts } from "../posts";
+import { REPORT_REASONS, contentVersion, sampleReviews, type Account, type StoredReport } from "./database";
+import { RelationshipsStore } from "./relationships";
+
+/** Reports (lib/data/safety.ts). */
+export abstract class SafetyStore extends RelationshipsStore {
+  reportSnapshot(target: ReportTarget): ReportSnapshot {
+    const account = this.account();
+    return { version: this.reportable(account, target).version };
+  }
+
+  report({ target, version, reason, note }: { target: ReportTarget; version: string; reason: ReportReason; note?: string }): ReportReceipt {
+    const account = this.account();
+    const text = normalizeText(note ?? "");
+    if (!REPORT_REASONS.includes(reason))
+      throw new DataError("REPORT_REASON_REQUIRED", "신고 사유를 골라 주세요.", "invalid");
+    if (textLength(text) > 1000)
+      throw new DataError("REPORT_NOTE_TOO_LONG", "추가 설명은 1,000자 이하로 입력해 주세요.", "invalid");
+    const current = this.reportable(account, target);
+    if (current.authorId === account.profile.id)
+      throw new DataError("REPORT_OWN_CONTENT", "내 프로필이나 내가 쓴 글은 신고할 수 없어요.", "invalid");
+    // The reporter must have seen the current content.
+    if (current.version !== version)
+      throw new DataError("REPORT_CONTENT_CHANGED", "신고 화면을 연 뒤 내용이 바뀌었어요. 최신 내용을 확인하고 다시 신고해 주세요.", "conflict");
+    // The same profile reporting the same target and version gets its existing report.
+    const key = JSON.stringify(target);
+    const existing = this.db.reports.find((item) =>
+      item.reporterId === account.profile.id && JSON.stringify(item.target) === key && item.version === version);
+    if (existing) return { id: existing.id, createdAt: existing.createdAt, alreadyReported: true };
+    const stored: StoredReport = {
+      id: `report-${crypto.randomUUID()}`,
+      reporterId: account.profile.id,
+      target,
+      version,
+      reason,
+      note: text || null,
+      createdAt: new Date().toISOString(),
+    };
+    this.db.reports.push(stored);
+    this.persist();
+    return { id: stored.id, createdAt: stored.createdAt, alreadyReported: false };
+  }
+
+  /** A reportable target the current profile can see: its author and content version. */
+  protected reportable(account: Account, target: ReportTarget) {
+    const missing = () => new DataError("NOT_FOUND", "신고할 대상을 찾을 수 없어요.", "notFound");
+    if (target.kind === "profile") {
+      const profile = this.profileInfo(target.profileId);
+      if (!profile) throw missing();
+      const { nickname, bio, photo } = profile;
+      return { authorId: target.profileId, version: contentVersion(JSON.stringify([nickname, bio, photo?.id ?? null])) };
+    }
+    if (target.kind === "post") {
+      const post = [...this.db.posts, ...samplePosts].find(({ id }) => id === target.postId);
+      if (!post || this.blocked(account, post.profileId)) throw missing();
+      // Posts cannot be edited yet: one version.
+      return { authorId: post.profileId, version: "1" };
+    }
+    // Review ids are "author:review": any review the reporter can see now.
+    const authorId = target.reviewId.split(":")[0];
+    const review = [...sampleReviews, ...this.followingReviews(account), ...this.profileReviews(account, authorId)]
+      .find(({ record }) => record.id === target.reviewId);
+    if (!review || this.blocked(account, review.record.author.id)) throw missing();
+    const { rating, review: text, photos } = review.record;
+    return {
+      authorId: review.record.author.id,
+      version: contentVersion(JSON.stringify([rating, text, photos.map(({ id }) => id)])),
+    };
+  }
+}

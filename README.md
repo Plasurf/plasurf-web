@@ -142,11 +142,11 @@ API는 아직 정하지 않았다. `plasurf-specs`의 OpenAPI는 임시 초안�
 - 비회원은 `/explore`와 `/places/{id}`를 로그인 없이 연다(`isPublicPath`, `GuestShell`). 저장·리뷰 같은 회원 동작은 `LoginPrompt`로 안내하고, 로그인 후 보던 페이지로 돌아온다(`return-path.ts`).
 - 장소 영업 상태는 영업 중·휴업·폐업이다. 폐업은 일반 검색·추천에서 빠지고 저장 목록·직접 링크에서는 폐업 표시와 함께 보인다. 휴업은 휴업 표시와 함께 검색된다. mock에서는 `테이블 포 투`가 폐업, `뚝섬 피크닉 마당`이 휴업 예시다.
 - 테스트는 `setMockEngine`으로 데이터 클라이언트가 쓸 저장소를 지정한다. 브라우저 테스트는 mock 모드에서 `window.__plasurfStore`로 데이터를 준비하고, `window.__plasurfFailures = { "records.mine": { code, message } }`처럼 `영역.함수` 이름으로 실패를 주입한다(`mockClient`가 이름을 붙인다).
-- mock 저장소(`src/lib/mock/engine.ts`)는 두 경로가 함께 쓰므로 팔로우 같은 상태가 어느 쪽에서 바뀌어도 일치한다.
+- 모든 데이터 클라이언트가 같은 mock 저장소(`MockEngine`)를 쓰므로 팔로우 같은 상태가 어느 화면에서 바뀌어도 일치한다.
 
 ## Mock 경계
 
-- `src/lib/mock/engine.ts`: 데이터 클라이언트가 부르는 저장소 메서드, 부분 갱신, 오류와 계정별 상태 처리.
+- `src/lib/mock/engine.ts`, `store/`: 데이터 클라이언트가 부르는 저장소. `store/core.ts`가 상태·저장·공용 판정(열람 권한, 차단 등)을 맡고, `store/<영역>.ts`(accounts·profiles·feed·records·places·notifications·relationships·safety·media)가 `lib/data`의 같은 영역 함수를 구현한다. `store/database.ts`는 저장 형태와 초기 데이터다.
 - `src/lib/mock/convert.ts`: 서버 변환을 대신해 사진 형식을 파일 내용으로 확인하고, 브라우저에서 긴 변 1280px JPEG로 다시 인코딩한다. HEIC는 그 사진을 디코딩할 수 있는 브라우저(Safari 등)에서만 변환되고, 그 밖에서는 변환 실패로 안내한다.
 - `src/lib/mock/catalog.ts`: 화면 예시용 장소·유형·설명 fixture. `src/lib/mock/data.ts`는 예시 계정과 기록을 관리한다.
 - `src/lib/mock/highlights.ts`: 홈 지도의 새로 오픈·인기 장소 예시. 오픈일은 실행 시점 기준으로 계산한다.

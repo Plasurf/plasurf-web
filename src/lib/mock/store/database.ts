@@ -1,0 +1,129 @@
+import type { ConsentItem, PlaceRecord, Session } from "../../data/types";
+import { demoProfile, feed, friends, seedRecords } from "../data";
+import { suggestedFeed } from "../suggestions";
+import type { FollowRequest, MyProfile, ReportReason, ReportTarget } from "../../data/types";
+import { connectionProfiles } from "../connections";
+import { type StoredPost } from "../posts";
+
+export const sampleReviews = [...feed, ...suggestedFeed];
+export const otherProfiles = connectionProfiles;
+
+export const STORAGE_KEY = "plasurf.prototype.v1";
+export const consents: ConsentItem[] = [
+  {
+    key: "termsOfService",
+    version: "2026-11",
+    title: "서비스 이용약관",
+    url: "/legal/terms",
+    required: true,
+  },
+  {
+    key: "privacy",
+    version: "2026-11",
+    title: "개인정보 수집 및 이용",
+    url: "/legal/privacy",
+    required: true,
+  },
+  {
+    key: "locationInformation",
+    version: "2026-11",
+    title: "위치정보 이용약관",
+    url: "/legal/location",
+    required: true,
+  },
+];
+export type Account = {
+  email: string;
+  profile: MyProfile;
+  records: Record<string, PlaceRecord>;
+  followingIds: string[];
+  closeFriendIds: string[];
+  blockedIds: string[];
+  /** Followers this profile ended (block, removal); static mock data keeps them otherwise. */
+  removedFollowerIds: string[];
+  /** Notifications opened one by one (policy: 앱 내 알림). */
+  readNotificationIds?: string[];
+};
+export type StoredFollowRequest = {
+  id: string;
+  senderId: string;
+  recipientId: string;
+  state: FollowRequest["status"];
+  createdAt: string;
+  /** Decided by the recipient (not by turning public): keeps its notification. */
+  decidedByRecipient?: true;
+};
+export type StoredReport = {
+  id: string;
+  reporterId: string;
+  target: ReportTarget;
+  /** The content version the reporter saw. */
+  version: string;
+  reason: ReportReason;
+  note: string | null;
+  createdAt: string;
+};
+/** A short opaque version for content without its own revision counter. */
+export const contentVersion = (content: string) => {
+  let hash = 5381;
+  for (const char of content) hash = (hash * 33 + char.codePointAt(0)!) >>> 0;
+  return hash.toString(36);
+};
+export const REPORT_REASONS: ReportReason[] = ["spam", "harassment", "hate", "sexualContent", "impersonation", "other"];
+// Mock members other than the demo accounts that keep their profile private:
+// following them sends a request that stays pending.
+export const privateMockProfiles = new Set(["suggested-taeo"]);
+// Requests waiting for the demo profile; listed while it is private and
+// approved automatically when it turns public again (policy).
+export const seedFollowRequests = (): StoredFollowRequest[] => [
+  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-02T09:30:00Z" },
+  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-01T13:10:00Z" },
+];
+export type Database = {
+  version: 1;
+  media: Record<string, { profileId: string; url: string }>;
+  posts: StoredPost[];
+  accounts: Record<string, Account>;
+  session: Session;
+  identity: string;
+  verifiedEmail: string | null;
+  /** The active sign-up code; a new send replaces it, success uses it up. */
+  challenge: { email: string; expiresAt: number; attempts?: number } | null;
+  /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
+  signupSends?: Record<string, number[]>;
+  followRequests: StoredFollowRequest[];
+  reports: StoredReport[];
+  /** Released usernames kept from others until the time given (ms). */
+  usernameHolds: Record<string, number>;
+};
+export type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
+export const expires = () => new Date(Date.now() + 86_400_000).toISOString();
+export const memberSession = (id: string, profileId: string): Session => ({
+  state: "authenticated",
+  accountId: id,
+  profileId,
+  expiresAt: expires(),
+});
+export const initial = (): Database => ({
+  version: 1,
+  media: {},
+  posts: [],
+  accounts: {
+    demo: {
+      email: "surfer@example.com",
+      profile: structuredClone(demoProfile),
+      records: seedRecords(),
+      followingIds: friends.map((p) => p.id),
+      closeFriendIds: [],
+      blockedIds: [],
+      removedFollowerIds: [],
+    },
+  },
+  session: memberSession("demo", demoProfile.id),
+  identity: "demo",
+  verifiedEmail: null,
+  challenge: null,
+  followRequests: seedFollowRequests(),
+  reports: [],
+  usernameHolds: {},
+});

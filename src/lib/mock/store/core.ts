@@ -1,0 +1,314 @@
+import type { ProfileInfo } from "../data";
+import type { PlaceRecord } from "../../data/types";
+import { friends, places, profileSummary } from "../data";
+import { savedByProfile } from "../suggestions";
+import { DataError } from "../../data/errors";
+import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
+import { mockFollowerIds, mockFollowingIds } from "../connections";
+import { postSummary, samplePosts } from "../posts";
+import { STORAGE_KEY, expires, initial, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type Storage, type StoredFollowRequest } from "./database";
+
+/** The mock store's state, persistence and helpers shared by every area. */
+export abstract class StoreCore {
+  protected db: Database;
+
+  constructor(private storage: Storage) {
+    try {
+      const raw = storage.getItem(STORAGE_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
+      this.db =
+        saved?.version === 1 && saved.accounts && saved.session
+          ? saved
+          : initial();
+    } catch {
+      this.db = initial();
+    }
+    this.db.media ??= {};
+    this.db.posts ??= [];
+    this.db.followRequests ??= seedFollowRequests();
+    this.db.reports ??= [];
+    this.db.usernameHolds ??= {};
+    for (const account of Object.values(this.db.accounts)) {
+      account.followingIds ??=
+        account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
+      account.closeFriendIds ??= [];
+      account.blockedIds ??= [];
+      account.removedFollowerIds ??= [];
+      account.profile.followingCount = account.followingIds.length;
+    }
+    this.persist();
+  }
+
+  protected persist() {
+    try {
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(this.db));
+    } catch {
+      throw new DataError("STORAGE_UNAVAILABLE", "브라우저 저장 공간을 사용할 수 없어요. 저장 공간 설정을 확인해 주세요.", "unavailable");
+    }
+  }
+
+  /**
+   * Stand-in for an operator's restriction (admin console, not a member
+   * action): restrict or lift the current profile or one of its reviews.
+   */
+  setRestriction(target: { kind: "profile" } | { kind: "review"; placeId: string }, restricted: boolean) {
+    const account = this.account();
+    if (target.kind === "profile") account.profile.restricted = restricted;
+    else {
+      const review = account.records[target.placeId]?.representativeRecord;
+      if (!review) throw new DataError("REVIEW_NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
+      review.restricted = restricted;
+    }
+    this.persist();
+  }
+
+  protected account() {
+    this.expireSession();
+    if (this.db.session.state !== "authenticated")
+      throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
+    const account = this.db.accounts[this.db.session.accountId];
+    if (!account)
+      throw new DataError("AUTHENTICATION_REQUIRED", "다시 로그인해 주세요.", "unauthenticated");
+    return account;
+  }
+
+  protected expireSession() {
+    if (
+      this.db.session.state !== "anonymous" &&
+      new Date(this.db.session.expiresAt).getTime() <= Date.now()
+    ) {
+      this.db.session = { state: "anonymous" };
+      this.persist();
+    }
+  }
+
+  protected signup() {
+    this.expireSession();
+    if (this.db.session.state !== "signupRequired")
+      throw new DataError("AUTHENTICATION_REQUIRED", "가입을 다시 시작해 주세요.", "unauthenticated");
+  }
+
+  selectIdentity(kind: "existing" | "new") {
+    if (kind === "new") this.db.identity = `surfer-${Date.now()}`;
+    this.db.session = { state: "anonymous" };
+    this.persist();
+  }
+
+  reset() {
+    this.db = initial();
+    this.persist();
+  }
+
+  simulateOAuthRedirect() {
+    const account = this.db.accounts[this.db.identity];
+    this.db.session = account
+      ? memberSession(this.db.identity, account.profile.id)
+      : { state: "signupRequired", expiresAt: expires() };
+    this.db.challenge = null;
+    this.db.verifiedEmail = null;
+    this.persist();
+  }
+
+  /** The signed-in account, or undefined for a guest (public places only). */
+  protected viewer() {
+    this.expireSession();
+    return this.db.session.state === "authenticated" ? this.db.accounts[this.db.session.accountId] : undefined;
+  }
+
+  /** A place as the viewer may see it: guests get no member records. */
+  protected placeFor(place: Place, viewer: Account | undefined): Place {
+    return viewer ? this.summary(place, viewer)
+      : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null };
+  }
+
+
+  /** May the viewer see this profile's follower and following lists? */
+  protected listsVisible(viewer: Account, id: string) {
+    if (id === viewer.profile.id) return true;
+    return !this.blocked(viewer, id) && (!this.isPrivate(id) || viewer.followingIds.includes(id));
+  }
+
+  /** A profile the viewer may look up: hidden when unknown or restricted. */
+  protected visibleProfile(viewer: Account, id: string) {
+    const info = this.profileInfo(id);
+    if (!info || (id !== viewer.profile.id && this.accountForProfile(id)?.profile.restricted))
+      throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+    return info;
+  }
+
+  protected viewOf(viewer: Account, info: ProfileInfo): ProfileView {
+    const { id, username, nickname, photo, bio, followerCount, followingCount } = info;
+    // Counts follow the lists' visibility (policy: 저장 수와 관계 수).
+    const visible = this.listsVisible(viewer, id);
+    return { id, username, nickname, photo, bio, followerCount: visible ? followerCount : null, followingCount: visible ? followingCount : null };
+  }
+
+  /** Access to a profile's records: blocks and private profiles keep them. */
+  protected recordOwner(viewer: Account, id: string) {
+    this.visibleProfile(viewer, id);
+    if (this.blocked(viewer, id))
+      throw new DataError("PROFILE_BLOCKED", "차단한 프로필의 기록은 볼 수 없어요.", "forbidden");
+    const owner = this.accountForProfile(id);
+    if (!owner && privateMockProfiles.has(id) && !viewer.followingIds.includes(id))
+      throw new DataError("PROFILE_PRIVATE", "비공개 프로필이에요.", "forbidden");
+    return owner;
+  }
+
+  /**
+   * Posts follow the author's profile visibility (policy: 게시글): public
+   * profiles' posts for any member, private ones for approved followers.
+   */
+  protected visiblePosts(account: Account): Post[] {
+    const authors = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
+    for (const { profile } of Object.values(this.db.accounts)) authors.set(profile.id, profile);
+    const canSee = (authorId: string) => {
+      if (authorId === account.profile.id) return true;
+      if (this.blocked(account, authorId) || this.accountForProfile(authorId)?.profile.restricted) return false;
+      return !this.isPrivate(authorId) || account.followingIds.includes(authorId);
+    };
+    // Newest first; the same time falls back to the higher id, as in the feed.
+    return [...this.db.posts, ...samplePosts]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
+      .flatMap((post) => {
+        const author = authors.get(post.profileId);
+        const place = places.find(({ id }) => id === post.placeId);
+        return author && place && canSee(post.profileId) ? [postSummary(post, author, place)] : [];
+      });
+  }
+
+  protected inBounds(place: Place, bounds: AreaQuery["bounds"]) {
+    const { latitude, longitude } = place.position;
+    return latitude >= bounds.south && latitude <= bounds.north && longitude >= bounds.west && longitude <= bounds.east;
+  }
+
+  protected summary(place: (typeof places)[number], account: Account) {
+    const saved = account.records[place.id]?.saved ?? false;
+    return {
+      ...place,
+      savedByMe: saved,
+      savedByFollowing: account.followingIds.some((id) =>
+        savedByProfile(id, place.id),
+      ),
+      savedMemberCount: (place.savedMemberCount ?? 0) + (saved ? 1 : 0),
+    };
+  }
+
+  protected connectionIds(profileId: string, direction: "followers" | "following") {
+    const accounts = Object.values(this.db.accounts);
+    if (direction === "following") {
+      const owner = this.accountForProfile(profileId);
+      return owner?.followingIds ?? mockFollowingIds(profileId);
+    }
+    const accountIds = new Set(accounts.map((item) => item.profile.id));
+    const removed = new Set(this.accountForProfile(profileId)?.removedFollowerIds ?? []);
+    const approved = this.db.followRequests
+      .filter((request) => request.recipientId === profileId && request.state === "approved")
+      .map((request) => request.senderId);
+    return [...new Set([
+      ...mockFollowerIds(profileId).filter((id) => !accountIds.has(id)),
+      ...approved,
+      ...accounts.filter((item) => item.followingIds.includes(profileId)).map((item) => item.profile.id),
+    ])].filter((id) => !removed.has(id));
+  }
+
+  protected accountForProfile(id: string) {
+    return Object.values(this.db.accounts).find(({ profile }) => profile.id === id);
+  }
+
+  protected isPrivate(id: string) {
+    const owner = this.accountForProfile(id);
+    return owner ? owner.profile.visibility === "private" : privateMockProfiles.has(id);
+  }
+
+  /** Either side blocked the other (only the viewer's own blocks exist in the mock). */
+  protected blocked(viewer: Account, id: string) {
+    return viewer.blockedIds.includes(id) || !!this.accountForProfile(id)?.blockedIds.includes(viewer.profile.id);
+  }
+
+  protected summaryOf(id: string): ProfileRef | undefined {
+    const info = this.profileInfo(id);
+    return info && profileSummary(info);
+  }
+
+  protected followRequest(request: StoredFollowRequest): FollowRequest {
+    const from = this.summaryOf(request.senderId);
+    const to = this.summaryOf(request.recipientId);
+    if (!from || !to) throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
+    return { id: request.id, from, to, status: request.state, createdAt: request.createdAt };
+  }
+
+  protected pendingRequest(senderId: string, recipientId: string) {
+    return this.db.followRequests.find((request) =>
+      request.senderId === senderId && request.recipientId === recipientId && request.state === "pending");
+  }
+
+  protected otherProfile(account: Account, id: string) {
+    if (id === account.profile.id)
+      throw new DataError("SELF_RELATIONSHIP", "내 프로필에는 할 수 없는 동작이에요.", "invalid");
+    if (!this.profileInfo(id)) throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+  }
+
+
+  protected profileInfo(id: string): ProfileInfo | undefined {
+    const base = this.accountForProfile(id)?.profile ??
+      otherProfiles.find((item) => item.id === id);
+    if (!base) return undefined;
+    const { username, nickname, photo, bio } = base;
+    return {
+      id, username, nickname, photo, bio,
+      followerCount: this.connectionIds(id, "followers").length,
+      followingCount: this.connectionIds(id, "following").length,
+    };
+  }
+
+  protected attachedPhotos(account: Account, ids: unknown, limit: number): MediaRef[] {
+    if (!Array.isArray(ids) || ids.length > limit || new Set(ids).size !== ids.length ||
+        ids.some((id) => typeof id !== "string")) {
+      throw new DataError("VALIDATION_FAILED", `사진은 중복 없이 최대 ${limit}장까지 첨부할 수 있어요.`, "invalid");
+    }
+    return ids.map((id) => {
+      const media = this.db.media[id];
+      if (media?.profileId === account.profile.id) return { id, url: media.url };
+      const attached = Object.values(account.records)
+        .flatMap((record) => record.representativeRecord?.photos ?? [])
+        .find((photo) => photo.id === id);
+      if (attached) return attached;
+      throw new DataError("MEDIA_NOT_AVAILABLE", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
+    });
+  }
+
+  protected canReadPlaceRecord(viewer: Account, owner: Account, record: PlaceRecord) {
+    if (viewer.profile.id === owner.profile.id) return true;
+    return !owner.profile.restricted && record.visibility === "public" &&
+      (owner.profile.visibility !== "private" || viewer.followingIds.includes(owner.profile.id));
+  }
+
+  protected profileReviews(viewer: Account, profileId: string, placeId?: string): ReviewEntry[] {
+    const owner = this.accountForProfile(profileId);
+    if (!owner) {
+      return sampleReviews.filter(({ record }) => record.author.id === profileId &&
+        (placeId === undefined || record.placeId === placeId));
+    }
+
+    const author = profileSummary(owner.profile);
+    const isOwner = viewer.profile.id === profileId;
+    const records = placeId === undefined ? Object.values(owner.records) : [owner.records[placeId]];
+    return records.flatMap((savedRecord) => {
+      const review = savedRecord?.representativeRecord;
+      if (!review || (!isOwner && review.restricted) || !this.canReadPlaceRecord(viewer, owner, savedRecord)) return [];
+      const place = places.find(({ id }) => id === savedRecord.placeId);
+      if (!place) return [];
+      const { id, rating, review: text, photos, updatedAt } = review;
+      return [{
+        place,
+        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt, writtenAt: review.writtenAt ?? updatedAt },
+      }];
+    });
+  }
+
+  protected followingReviews(viewer: Account, placeId?: string) {
+    return [...new Set(viewer.followingIds)]
+      .flatMap((profileId) => this.profileReviews(viewer, profileId, placeId))
+      .sort((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt));
+  }
+}
