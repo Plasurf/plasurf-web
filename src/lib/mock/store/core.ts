@@ -6,7 +6,7 @@ import { DataError } from "../../data/errors";
 import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
-import { STORAGE_KEY, expires, initial, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type Storage, type StoredFollowRequest } from "./database";
+import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type Storage, type StoredFollowRequest } from "./database";
 
 /** The mock store's state, persistence and helpers shared by every area. */
 export abstract class StoreCore {
@@ -28,6 +28,8 @@ export abstract class StoreCore {
     this.db.followRequests ??= seedFollowRequests();
     this.db.reports ??= [];
     this.db.usernameHolds ??= {};
+    this.db.events ??= [];
+    this.db.dev = { ...initialDevSettings(), ...this.db.dev };
     for (const account of Object.values(this.db.accounts)) {
       account.followingIds ??=
         account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
@@ -39,27 +41,40 @@ export abstract class StoreCore {
     this.persist();
   }
 
+  private listeners = new Set<() => void>();
+  /** Bumps on every saved change, so a view can tell its snapshot is stale. */
+  protected version = 0;
+
+  /** Watch saved changes (the Mock panel re-renders on them). */
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
+  };
+
   protected persist() {
+    // The Mock panel can make the browser storage look full.
+    if (this.db.dev?.storageFull) throw this.storageError();
+    this.write();
+  }
+
+  /** Save without the simulated full storage (development settings). */
+  protected write() {
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.db));
     } catch {
-      throw new DataError("STORAGE_UNAVAILABLE", "브라우저 저장 공간을 사용할 수 없어요. 저장 공간 설정을 확인해 주세요.", "unavailable");
+      throw this.storageError();
     }
+    this.version++;
+    for (const listener of this.listeners) listener();
   }
 
-  /**
-   * Stand-in for an operator's restriction (admin console, not a member
-   * action): restrict or lift the current profile or one of its reviews.
-   */
-  setRestriction(target: { kind: "profile" } | { kind: "review"; placeId: string }, restricted: boolean) {
-    const account = this.account();
-    if (target.kind === "profile") account.profile.restricted = restricted;
-    else {
-      const review = account.records[target.placeId]?.representativeRecord;
-      if (!review) throw new DataError("REVIEW_NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
-      review.restricted = restricted;
-    }
-    this.persist();
+  private storageError() {
+    return new DataError("STORAGE_UNAVAILABLE", "브라우저 저장 공간을 사용할 수 없어요. 저장 공간 설정을 확인해 주세요.", "unavailable");
+  }
+
+  /** The store's clock: real time, moved forward by the Mock panel. */
+  protected now() {
+    return Date.now() + (this.db.dev?.clockOffset ?? 0);
   }
 
   protected account() {
@@ -75,7 +90,7 @@ export abstract class StoreCore {
   protected expireSession() {
     if (
       this.db.session.state !== "anonymous" &&
-      new Date(this.db.session.expiresAt).getTime() <= Date.now()
+      new Date(this.db.session.expiresAt).getTime() <= this.now()
     ) {
       this.db.session = { state: "anonymous" };
       this.persist();
@@ -102,8 +117,8 @@ export abstract class StoreCore {
   simulateOAuthRedirect() {
     const account = this.db.accounts[this.db.identity];
     this.db.session = account
-      ? memberSession(this.db.identity, account.profile.id)
-      : { state: "signupRequired", expiresAt: expires() };
+      ? memberSession(this.db.identity, account.profile.id, this.now())
+      : { state: "signupRequired", expiresAt: expires(this.now()) };
     this.db.challenge = null;
     this.db.verifiedEmail = null;
     this.persist();

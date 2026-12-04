@@ -1,7 +1,7 @@
 "use client";
 import { Check, Mail } from "lucide-react";
 import { accounts } from "@/lib/data/accounts";
-import { DEMO_CODE } from "@/lib/demo";
+import { DEMO_CODE } from "@/lib/mock/demo-code";
 import type { Signup } from "../use-signup";
 
 /** Step 1: send and verify the email code. */

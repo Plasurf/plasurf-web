@@ -30,31 +30,6 @@
 :global(.login-form h2):where(.root, .root *) {
   letter-spacing: -0.045em;
 }
-:global(.login-divider):where(.root, .root *) {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin: 23px 0 17px;
-}
-:global(.login-divider > span):where(.root, .root *) {
-  height: 1px;
-  flex: 1;
-  background: var(--surface);
-}
-:global(.login-note):where(.root, .root *) {
-  text-align: center;
-  font-size: 0.8125rem !important;
-  color: var(--gray-400) !important;
-  line-height: 1.8 !important;
-  margin-top: 26px !important;
-}
-:global(.auth-preview-label):where(.root, .root *) {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  text-align: center;
-}
 :global(.signup-progress):where(.root, .root *) {
   display: flex;
   align-items: center;
@@ -212,9 +187,6 @@
   font-size: 0.75rem;
   color: var(--gray-300);
 }
-:global(.login-note):where(.root, .root *) {
-  color: var(--muted) !important;
-}
 :global(.signup-form > .muted):where(.root, .root *) {
   color: var(--muted) !important;
 }
@@ -279,12 +251,6 @@
     height: 54px;
     border-radius: var(--radius-xl);
     margin-bottom: 25px;
-  }
-}
-@media (max-width: 600px) {
-  :global(.auth-preview-label):where(.root, .root *) {
-    font-size: 0.6875rem;
-    bottom: 22px;
   }
 }
 @media (max-width: 600px) {
@@ -383,18 +349,11 @@
   color: var(--muted);
   margin-top: 15px;
 }
-:global(.login-divider):where(.root, .root *) {
-  font-size: 0.75rem;
-  color: var(--muted);
-}
 :global(.login-form .button.secondary):where(.root, .root *) {
   font-size: 0.875rem;
   background: transparent;
   color: var(--accent);
   border: 0;
-}
-:global(.login-form > .login-note):where(.root, .root *) {
-  font-size: 0.75rem !important;
 }
 :global(.signup-progress):where(.root, .root *) {
   margin-bottom: 22px;
@@ -554,11 +513,6 @@
   padding: 65px 40px;
   min-height: 100dvh;
 }
-:global(.auth-preview-label):where(.root, .root *) {
-  font-size: 0.75rem;
-  color: var(--muted);
-  bottom: 27px;
-}
 :global(.auth-form-side .login-form h2):where(.root, .root *) {
   font-size: 2rem;
   color: var(--gray-700);
@@ -627,12 +581,6 @@
 @media (max-width: 767px) {
   :global(.auth-form-side .login-form h2):where(.root, .root *) {
     font-size: 1.875rem;
-  }
-}
-@media (max-width: 767px) {
-  :global(.auth-preview-label):where(.root, .root *) {
-    font-size: 0.75rem;
-    bottom: 22px;
   }
 }
 @media (max-width: 767px) {

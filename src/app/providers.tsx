@@ -4,6 +4,7 @@ import { useAuthState } from "@/features/auth/hooks";
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { synchronizeSession } from "@/features/auth/session";
+import { MockPanel, mockPanelEnabled } from "@/dev/mock-panel";
 import { runMock } from "@/lib/data/mock";
 import { createQueryClient } from "@/shared/query/client";
 import { isAccountQuery, isOtherAccountQuery, keys } from "@/shared/query/keys";
@@ -58,6 +59,7 @@ export function PlasurfProvider({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <UIStoreProvider>
         <SessionLifecycle>{children}</SessionLifecycle>
+        {mockPanelEnabled && <MockPanel />}
       </UIStoreProvider>
     </QueryClientProvider>
   );

@@ -80,7 +80,7 @@ export abstract class RecordsStore extends FeedStore {
       if (!old) throw new DataError("REVIEW_EMPTY", "별점, 글, 사진 중 하나 이상 남겨 주세요.", "invalid");
       return null;
     }
-    const now = new Date().toISOString();
+    const now = new Date(this.now()).toISOString();
     const changed = !old || old.rating !== rating || old.review !== text ||
       old.photos.map(({ id }) => id).join() !== photos.map(({ id }) => id).join();
     return {

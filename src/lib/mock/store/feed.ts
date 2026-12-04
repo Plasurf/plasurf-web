@@ -48,7 +48,7 @@ export abstract class FeedStore extends ProfilesStore {
       placeId,
       text: body,
       photos,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date(this.now()).toISOString(),
     };
     const previous = this.db.posts;
     this.db.posts = [post, ...previous];

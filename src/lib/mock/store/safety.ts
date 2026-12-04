@@ -37,7 +37,7 @@ export abstract class SafetyStore extends RelationshipsStore {
       version,
       reason,
       note: text || null,
-      createdAt: new Date().toISOString(),
+      createdAt: new Date(this.now()).toISOString(),
     };
     this.db.reports.push(stored);
     this.persist();

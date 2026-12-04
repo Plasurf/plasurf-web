@@ -1,0 +1,247 @@
+import { DataError } from "../../data/errors";
+import { places } from "../data";
+import { connectionProfiles } from "../connections";
+import { DEFAULT_LATENCY, initialDevSettings, memberSession, type DevSettings, type FailureKind, type OutboxMail } from "./database";
+import { MediaStore } from "./media";
+
+const DAY = 86_400_000;
+
+/** What the Mock panel shows; rebuilt only when the store changes. */
+export type DevSnapshot = {
+  /** The store's clock (ms) and how far it was moved. */
+  now: number;
+  settings: Omit<DevSettings, "outbox">;
+  session:
+    | { state: "anonymous" | "signupRequired" }
+    | { state: "authenticated"; username: string; visibility: "public" | "private"; restricted: boolean };
+  myReviews: { placeId: string; placeName: string; restricted: boolean }[];
+  sentRequests: { id: string; username: string }[];
+  outbox: (OutboxMail & { status: "유효" | "만료" | "사용됨" | "교체됨" })[];
+};
+
+/**
+ * Development scenarios for the Mock panel: switch who is signed in, make
+ * other members act, restrict content as an operator would, read the mail
+ * the mock "sent", break things and move the clock. Not part of lib/data.
+ */
+export abstract class DevStore extends MediaStore {
+  private snapshot?: { version: number; value: DevSnapshot };
+
+  /** The panel's view of the store, the same object until something changes. */
+  devSnapshot = (): DevSnapshot => {
+    if (this.snapshot?.version === this.version) return this.snapshot.value;
+    const value = this.buildSnapshot();
+    this.snapshot = { version: this.version, value };
+    return value;
+  };
+
+  private buildSnapshot(): DevSnapshot {
+    const dev = this.settings();
+    const now = this.now();
+    const session = this.db.session;
+    const account = session.state === "authenticated" && new Date(session.expiresAt).getTime() > now
+      ? this.db.accounts[session.accountId] : undefined;
+    const challenge = this.db.challenge;
+    const { outbox, ...settings } = dev;
+    return {
+      now,
+      settings,
+      session: account
+        ? { state: "authenticated", username: account.profile.username, visibility: account.profile.visibility, restricted: account.profile.restricted }
+        : { state: session.state === "signupRequired" && new Date(session.expiresAt).getTime() > now ? "signupRequired" : "anonymous" },
+      myReviews: account
+        ? Object.values(account.records).flatMap((record) => record.representativeRecord ? [{
+          placeId: record.placeId,
+          placeName: places.find(({ id }) => id === record.placeId)?.name ?? record.placeId,
+          restricted: record.representativeRecord.restricted,
+        }] : [])
+        : [],
+      sentRequests: account
+        ? this.db.followRequests
+          .filter((request) => request.senderId === account.profile.id && request.state === "pending")
+          .flatMap((request) => {
+            const to = this.summaryOf(request.recipientId);
+            return to ? [{ id: request.id, username: to.username }] : [];
+          })
+        : [],
+      outbox: [...outbox].reverse().map((mail, index) => {
+        const latest = index === 0 && outbox.length > 0;
+        const active = latest && challenge?.email === mail.to && challenge.expiresAt === mail.expiresAt;
+        const status = active ? (mail.expiresAt > now ? "유효" : "만료")
+          : latest ? (this.db.verifiedEmail ? "사용됨" : "만료") : "교체됨";
+        return { ...mail, status };
+      }),
+    };
+  }
+
+  /** Development settings, also read by runMock (latency, failures). */
+  settings(): DevSettings {
+    return (this.db.dev ??= initialDevSettings());
+  }
+
+  private changeSettings(change: (dev: DevSettings) => void) {
+    change(this.settings());
+    this.write();
+  }
+
+  // ---- Session and accounts ----
+
+  /** The current session ends now; the next call asks to log in again. */
+  expireCurrentSession() {
+    if (this.db.session.state === "anonymous") return;
+    this.db.session = { ...this.db.session, expiresAt: new Date(this.now() - 1000).toISOString() };
+    this.write();
+  }
+
+  /** Sign in as the seeded demo account. */
+  loginAsDemo() {
+    this.db.identity = "demo";
+    this.simulateOAuthRedirect();
+  }
+
+  /** A new person finishes social sign-in and lands on sign-up. */
+  startNewSignup() {
+    this.selectIdentity("new");
+    this.simulateOAuthRedirect();
+  }
+
+  /** Switch my profile between public and private (as in profile settings). */
+  setMyVisibility(visibility: "public" | "private") {
+    this.updateMyProfile({ visibility });
+  }
+
+  // ---- Other members ----
+
+  /**
+   * A member who doesn't follow me follows me: a request if my profile is
+   * private, otherwise a new follower with a notification.
+   */
+  receiveFollow(): string {
+    const account = this.account();
+    const me = account.profile.id;
+    const followers = new Set(this.connectionIds(me, "followers"));
+    const pending = new Set(this.db.followRequests.filter((r) => r.recipientId === me && r.state === "pending").map((r) => r.senderId));
+    const sender = connectionProfiles.find((profile) =>
+      profile.id.startsWith("member-") && !followers.has(profile.id) && !pending.has(profile.id) && !this.blocked(account, profile.id));
+    if (!sender) throw new DataError("NOT_FOUND", "팔로우할 회원이 더 없어요.", "notFound");
+    const createdAt = new Date(this.now()).toISOString();
+    const id = crypto.randomUUID();
+    if (account.profile.visibility === "private") {
+      this.db.followRequests.push({ id: `request-${id}`, senderId: sender.id, recipientId: me, state: "pending", createdAt });
+    } else {
+      this.db.followRequests.push({ id: `request-${id}`, senderId: sender.id, recipientId: me, state: "approved", createdAt });
+      this.db.events?.push({ id: `event-${id}`, kind: "followerAdded", actorId: sender.id, recipientId: me, createdAt });
+    }
+    this.write();
+    return sender.username;
+  }
+
+  /** The private profile I asked to follow answers my request. */
+  answerMyRequest(requestId: string, approve: boolean) {
+    const account = this.account();
+    const request = this.db.followRequests.find((item) =>
+      item.id === requestId && item.senderId === account.profile.id && item.state === "pending");
+    if (!request) throw new DataError("NOT_FOUND", "기다리는 요청이 없어요.", "notFound");
+    request.state = approve ? "approved" : "rejected";
+    if (approve) {
+      account.followingIds = [...new Set([...account.followingIds, request.recipientId])];
+      account.profile.followingCount = account.followingIds.length;
+      this.db.events?.push({
+        id: `event-${crypto.randomUUID()}`, kind: "followRequestApproved", actorId: request.recipientId,
+        recipientId: account.profile.id, createdAt: new Date(this.now()).toISOString(),
+      });
+    }
+    this.write();
+  }
+
+  // ---- Operator actions ----
+
+  /**
+   * Stand-in for an operator's restriction (admin console, not a member
+   * action): restrict or lift the current profile or one of its reviews.
+   */
+  setRestriction(target: { kind: "profile" } | { kind: "review"; placeId: string }, restricted: boolean) {
+    const account = this.account();
+    if (target.kind === "profile") account.profile.restricted = restricted;
+    else {
+      const review = account.records[target.placeId]?.representativeRecord;
+      if (!review) throw new DataError("REVIEW_NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
+      review.restricted = restricted;
+    }
+    this.write();
+  }
+
+  // ---- Mailbox ----
+
+  /** The active sign-up code stops working now. */
+  expireSignupCode() {
+    const challenge = this.db.challenge;
+    if (!challenge) return;
+    const mail = this.settings().outbox.find((item) => item.to === challenge.email && item.expiresAt === challenge.expiresAt);
+    challenge.expiresAt = this.now() - 1000;
+    if (mail) mail.expiresAt = challenge.expiresAt;
+    this.write();
+  }
+
+  /** Forget recent sends, lifting the 5-per-10-minutes limit. */
+  resetSendLimits() {
+    this.db.signupSends = {};
+    this.write();
+  }
+
+  // ---- Failures ----
+
+  setLatency(ms: number) {
+    this.changeSettings((dev) => void (dev.latency = Math.max(0, ms)));
+  }
+
+  setFailAll(on: boolean) {
+    this.changeSettings((dev) => void (dev.failAll = on));
+  }
+
+  /** Make one data function ("area.method") fail with the given kind, or stop. */
+  setFailure(name: string, kind: FailureKind | null) {
+    this.changeSettings((dev) => {
+      if (kind) dev.failures[name] = kind;
+      else delete dev.failures[name];
+    });
+  }
+
+  setPhotoFailure(on: boolean) {
+    this.changeSettings((dev) => void (dev.photoFailure = on));
+  }
+
+  setStorageFull(on: boolean) {
+    this.changeSettings((dev) => void (dev.storageFull = on));
+  }
+
+  /** Clear every failure and restore the normal latency. */
+  clearFailures() {
+    this.changeSettings((dev) => Object.assign(dev, {
+      latency: DEFAULT_LATENCY, failAll: false, failures: {}, photoFailure: false, storageFull: false,
+    }));
+  }
+
+  // ---- Clock ----
+
+  /**
+   * Move the store's clock forward. A signed-in session is renewed so the
+   * jump doesn't log you out; codes, NEW and OPEN age as they would.
+   */
+  shiftClock(days: number) {
+    this.settings().clockOffset += days * DAY;
+    this.renewSession();
+    this.write();
+  }
+
+  resetClock() {
+    this.settings().clockOffset = 0;
+    this.renewSession();
+    this.write();
+  }
+
+  private renewSession() {
+    const session = this.db.session;
+    if (session.state === "authenticated") this.db.session = memberSession(session.accountId, session.profileId, this.now());
+  }
+}

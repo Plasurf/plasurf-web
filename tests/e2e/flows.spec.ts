@@ -442,11 +442,9 @@ test("signup replaces cached demo data with an empty new account", async ({
   await expect(
     page.getByRole("button", { name: "파운드 서울 내 기록 보기" }),
   ).toBeVisible();
-  await page.goto("/login");
-  await page
-    .getByRole("button", { name: "새 계정 가입 체험", exact: true })
-    .click();
-  await expect(page).toHaveURL(/\/signup/);
+  // A new person finishes social sign-in (the Mock panel's "새 사람으로 가입 시작").
+  await page.evaluate(() => window.__plasurfStore!.startNewSignup());
+  await page.goto("/signup");
   await page.getByPlaceholder("surfer@example.com").fill("new@example.com");
   await page
     .getByRole("button", { name: "인증 코드 받기", exact: true })

@@ -32,7 +32,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
           senderId: account.profile.id,
           recipientId: id,
           state: "pending",
-          createdAt: new Date().toISOString(),
+          createdAt: new Date(this.now()).toISOString(),
         });
         this.persist();
       }

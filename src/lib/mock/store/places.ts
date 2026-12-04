@@ -84,7 +84,7 @@ export abstract class PlacesStore extends RecordsStore {
     return descriptions[id] ?? "";
   }
 
-  placeHighlights(now = Date.now()): MapHighlight[] {
+  placeHighlights(now = this.now()): MapHighlight[] {
     const viewer = this.viewer();
     // NEW is about people I follow: members only.
     const following = viewer

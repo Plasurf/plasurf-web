@@ -95,14 +95,50 @@ export type Database = {
   reports: StoredReport[];
   /** Released usernames kept from others until the time given (ms). */
   usernameHolds: Record<string, number>;
+  /** Things other members did that notify someone (Mock panel scenarios). */
+  events?: MockEvent[];
+  /** Development settings for the Mock panel. */
+  dev?: DevSettings;
 };
+
+export type MockEvent = {
+  id: string;
+  kind: "followerAdded" | "followRequestApproved";
+  actorId: string;
+  recipientId: string;
+  createdAt: string;
+};
+
+/** A sign-up mail the mock "sent" (nothing leaves the browser). */
+export type OutboxMail = { id: string; to: string; code: string; sentAt: number; expiresAt: number };
+
+export type FailureKind = "invalid" | "unauthenticated" | "forbidden" | "notFound" | "conflict" | "unavailable";
+
+export type DevSettings = {
+  /** Added to the real clock (ms): moves the store's time forward. */
+  clockOffset: number;
+  /** Delay before each data call (ms). */
+  latency: number;
+  /** Every data call fails as unavailable. */
+  failAll: boolean;
+  /** Data calls that fail, keyed "area.method". */
+  failures: Record<string, FailureKind>;
+  photoFailure: boolean;
+  storageFull: boolean;
+  outbox: OutboxMail[];
+};
+
+export const DEFAULT_LATENCY = 80;
+export const initialDevSettings = (): DevSettings => ({
+  clockOffset: 0, latency: DEFAULT_LATENCY, failAll: false, failures: {}, photoFailure: false, storageFull: false, outbox: [],
+});
 export type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
-export const expires = () => new Date(Date.now() + 86_400_000).toISOString();
-export const memberSession = (id: string, profileId: string): Session => ({
+export const expires = (now = Date.now()) => new Date(now + 86_400_000).toISOString();
+export const memberSession = (id: string, profileId: string, now = Date.now()): Session => ({
   state: "authenticated",
   accountId: id,
   profileId,
-  expiresAt: expires(),
+  expiresAt: expires(now),
 });
 export const initial = (): Database => ({
   version: 1,
@@ -126,4 +162,6 @@ export const initial = (): Database => ({
   followRequests: seedFollowRequests(),
   reports: [],
   usernameHolds: {},
+  events: [],
+  dev: initialDevSettings(),
 });

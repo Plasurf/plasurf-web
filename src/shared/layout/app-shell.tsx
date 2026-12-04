@@ -10,11 +10,9 @@ import { useNotifications } from "@/features/notifications/queries";
 import { CreateMenu } from "@/features/posts/components/create-menu";
 import { useMyProfile } from "@/features/profiles/queries";
 import { accounts } from "@/lib/data/accounts";
-import { demoControls } from "@/lib/demo";
 import { Loading } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
 import styles from "./app-shell.module.css";
-import { DemoGuide } from "./demo-guide";
 import { GuestShell } from "./guest-shell";
 import { MoreMenu } from "./more-menu";
 import { SearchDrawer } from "./search-drawer";
@@ -34,8 +32,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setUtility = useUIStore((state) => state.setUtility);
   const creating = useUIStore((state) => state.creating);
   const setCreating = useUIStore((state) => state.setCreating);
-  const flowOpen = useUIStore((state) => state.flowOpen);
-  const setFlowOpen = useUIStore((state) => state.setFlowOpen);
   const notices = useNotifications();
   const unreadCount = notices.data?.unreadCount ?? 0;
   const [placeSearch, setPlaceSearch] = useState("");
@@ -62,13 +58,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     } catch (e) {
       notify((e as Error).message, true);
     }
-  }
-  async function startSignup() {
-    await demoControls.selectIdentity("new");
-    setUtility(null);
-    await refresh();
-    setFlowOpen(false);
-    router.push("/login?new=1");
   }
   function openNotifications() {
     setUtility("notifications");
@@ -148,12 +137,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Menu size={26} strokeWidth={1.7} />
             <span>더 보기</span>
           </button>
-          <button
-            className="shell-guide-link"
-            onClick={() => setFlowOpen(true)}
-          >
-            Plasurf 화면 미리보기
-          </button>
         </div>
       </aside>
       <div className="main-shell">
@@ -189,7 +172,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <footer className="footer">
           <span>© 2026 PLASURF</span>
           <span>장소를 모으다, 취향을 찾다.</span>
-          <button onClick={() => setFlowOpen(true)}>화면과 이용 흐름</button>
         </footer>
       </div>
       <MobileNav path={path} profile={profile} />
@@ -203,18 +185,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
       {utility === "notifications" && <NotificationsPanel onClose={() => setUtility(null)} />}
       {utility === "more" && (
-        <MoreMenu
-          onClose={() => setUtility(null)}
-          onOpenGuide={() => {
-            setUtility(null);
-            setFlowOpen(true);
-          }}
-          onStartSignup={startSignup}
-          onLogout={logout}
-        />
+        <MoreMenu onClose={() => setUtility(null)} onLogout={logout} />
       )}
       {creating && <CreateMenu onClose={() => setCreating(false)} />}
-      {flowOpen && <DemoGuide onClose={() => setFlowOpen(false)} onStartSignup={startSignup} onLogout={logout} />}
     </div>
   );
 }

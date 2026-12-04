@@ -54,7 +54,8 @@ await page.evaluate(() => window.__plasurfStore!.updatePlaceRecord("p1", { memo:
 await page.reload();
 ```
 
-- 실패 화면은 `window.__plasurfFailures`로 함수 하나만 실패시켜 확인한다.
+- 실패 화면은 `window.__plasurfFailures`나 `store.setFailure("영역.함수", kind)`로 함수 하나만 실패시켜 확인한다.
+- 가입·다른 회원의 행동·노출 제한·시간처럼 Mock 패널로 만드는 상황은 같은 저장소 메서드(`startNewSignup`, `receiveFollow`, `setRestriction`, `shiftClock` 등)를 불러 준비한다. 패널 자체는 빌드 결과(e2e)에 나타나지 않는다.
 - 저장소 호출에는 80ms 지연이 있다. 저장이 끝났는지 확인해야 하면(예: 새로고침 직전) 저장소 상태를 `waitForFunction`으로 기다린다.
 - 요소는 역할·이름(`getByRole`, `getByLabel`)으로 찾는다. 클래스 이름은 레이아웃 확인처럼 꼭 필요할 때만 쓴다.
 

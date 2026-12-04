@@ -25,9 +25,6 @@ export function AuthFrame({ children }: { children: ReactNode }) {
           <img src="/brand/logo.svg" alt="Plasurf" />
         </Link>
         {children}
-        <p className="auth-preview-label">
-          Plasurf 화면 체험 · 이 브라우저에만 저장되는 데모
-        </p>
       </main>
     </div>
   );

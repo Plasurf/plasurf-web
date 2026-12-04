@@ -233,13 +233,6 @@
 :global(.sidebar-bottom):where(.root, .root *) {
   padding-top: 24px;
 }
-:global(.shell-guide-link):where(.root, .root *) {
-  display: block;
-  font-size: 0.75rem;
-  color: var(--muted);
-  padding: 12px 13px 0;
-  text-align: left;
-}
 :global(.topbar):where(.root, .root *) {
   display: none;
 }
@@ -300,11 +293,6 @@
 @media (max-width: 1150px) {
   :global(.desktop-nav):where(.root, .root *) {
     gap: 9px;
-  }
-}
-@media (max-width: 1150px) {
-  :global(.shell-guide-link):where(.root, .root *) {
-    display: none;
   }
 }
 @media (max-width: 1150px) {

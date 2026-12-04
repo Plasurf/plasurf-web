@@ -14,7 +14,7 @@ src/lib/data       데이터 계층. 정책 용어로 정한 타입과 영역별
 src/lib/mock       지금의 구현. 브라우저 안의 모의 저장소(MockEngine).
 ```
 
-- 화면은 `lib/mock`을 직접 가져오지 않는다. 예외는 체험 도구(`lib/demo.ts`)와 테스트뿐이다.
+- 화면은 `lib/mock`을 직접 가져오지 않는다. 예외는 개발용 Mock 패널(`src/dev/`)과 가입 화면의 체험용 인증 코드 안내(`lib/mock/demo-code.ts`), 테스트뿐이다.
 - 데이터 계층 함수의 목록과 규칙은 [데이터 계층 계약](data-layer.md), 모의 저장소는 [모의 저장소와 데모 데이터](mock-store.md)를 본다.
 - 운영 API가 정해지면 `lib/data`의 각 클라이언트 구현만 바꾼다. 함수 목록과 타입, 화면 코드는 그대로 둔다. 배경은 [결정 0001](decisions/0001-data-layer.md).
 
@@ -34,14 +34,14 @@ src/features/
   relationships/         팔로우·요청·친한 친구·차단·신고
   reviews/               대표 리뷰 작성기, 임시저장, 리뷰 보기
 src/shared/
-  layout/                앱 셸(사이드바·상단 도구·모바일 내비게이션), 비회원 셸, 체험 안내
+  layout/                앱 셸(사이드바·상단 도구·모바일 내비게이션), 비회원 셸
   query/                 QueryClient, 쿼리 키와 갱신 묶음
   styles/                디자인 토큰 (docs/design/foundations.md)
   ui/                    공용 컴포넌트(모달·탭·아바타 등), UI store, 형식 함수
+src/dev/                 개발용 Mock 패널 (docs/mock-store.md#mock-패널)
 src/lib/
   data/                  데이터 계층
   mock/                  모의 저장소, fixture, 사진 변환
-  demo.ts                체험 도구(신규 가입 체험, 데모 초기화)
   kakao-maps.ts          카카오 지도 SDK 로더
 ```
 
@@ -52,7 +52,7 @@ src/lib/
 | 상태 | 도구 | 위치 |
 |---|---|---|
 | 서버(지금은 모의 저장소) 데이터 | TanStack Query | 각 기능의 `queries.ts` |
-| 화면 사이를 오가는 UI 상태(검색·알림·더 보기 패널, 작성 메뉴, 체험 안내, 토스트) | Zustand | `shared/ui/store.ts` |
+| 화면 사이를 오가는 UI 상태(검색·알림·더 보기 패널, 작성 메뉴, 토스트) | Zustand | `shared/ui/store.ts` |
 | 링크로 복원할 상태(검색어, 필터, 사진/지도 보기, 탭) | URL | 각 화면 |
 | 입력 폼(가입, 프로필 편집) | React Hook Form + Zod | `features/auth/forms.ts`, `features/profiles/forms.ts` |
 | 작성 중인 리뷰 | 컴포넌트 상태 + `localStorage` 임시저장 | `features/reviews/` |

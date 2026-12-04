@@ -5,7 +5,7 @@ import type { MyProfile, NewAccount, SignupCode, SignupContext } from "../../dat
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
 import { SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
-import { DEMO_CODE } from "../../demo";
+import { DEMO_CODE } from "../demo-code";
 import { consents, expires, memberSession, otherProfiles } from "./database";
 import { StoreCore } from "./core";
 
@@ -32,7 +32,7 @@ export abstract class AccountsStore extends StoreCore {
   signupContext(): SignupContext {
     this.signup();
     return {
-      expiresAt: this.db.session.state !== "anonymous" ? this.db.session.expiresAt : expires(),
+      expiresAt: this.db.session.state !== "anonymous" ? this.db.session.expiresAt : expires(this.now()),
       requiredConsents: consents,
       verifiedEmail: this.db.verifiedEmail,
     };
@@ -50,7 +50,7 @@ export abstract class AccountsStore extends StoreCore {
       throw new DataError("EMAIL_INVALID", "이메일 주소를 확인해 주세요.", "invalid");
     if (this.emailTaken(email))
       throw new DataError("EMAIL_UNAVAILABLE", "이미 가입된 이메일이에요.", "conflict");
-    const now = Date.now();
+    const now = this.now();
     const key = email.toLowerCase();
     this.db.signupSends ??= {};
     const recent = (this.db.signupSends[key] ?? []).filter((at) => now - at < SIGNUP_CODE_MINUTES * 60_000);
@@ -60,6 +60,8 @@ export abstract class AccountsStore extends StoreCore {
     // A new code replaces the previous one.
     this.db.challenge = { email, expiresAt: now + SIGNUP_CODE_MINUTES * 60_000, attempts: 0 };
     this.db.verifiedEmail = null;
+    // Nothing is sent: the Mock panel's mailbox shows the mail instead.
+    this.db.dev?.outbox.push({ id: `mail-${crypto.randomUUID()}`, to: email, code: DEMO_CODE, sentAt: now, expiresAt: this.db.challenge.expiresAt });
     this.persist();
     return {
       expiresAt: new Date(this.db.challenge.expiresAt).toISOString(),
@@ -70,7 +72,7 @@ export abstract class AccountsStore extends StoreCore {
   verifySignupCode(input: string, code: string) {
     this.signup();
     const challenge = this.db.challenge;
-    if (!challenge || challenge.expiresAt <= Date.now() || challenge.email.toLowerCase() !== input.trim().toLowerCase())
+    if (!challenge || challenge.expiresAt <= this.now() || challenge.email.toLowerCase() !== input.trim().toLowerCase())
       throw new DataError("CODE_EXPIRED", "인증 코드가 만료되었어요. 코드를 다시 받아 주세요.", "invalid");
     const attempts = challenge.attempts ?? 0;
     if (attempts >= SIGNUP_CODE_ATTEMPTS)
@@ -103,7 +105,7 @@ export abstract class AccountsStore extends StoreCore {
     if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
     const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
       .some((profile) => profile.username === username);
-    if (taken || (this.db.usernameHolds[username] ?? 0) > Date.now())
+    if (taken || (this.db.usernameHolds[username] ?? 0) > this.now())
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
     const nickname = normalizeText(form.nickname ?? "");
     if (textLength(nickname) > 20)
@@ -129,7 +131,7 @@ export abstract class AccountsStore extends StoreCore {
       blockedIds: [],
       removedFollowerIds: [],
     };
-    this.db.session = memberSession(this.db.identity, profile.id);
+    this.db.session = memberSession(this.db.identity, profile.id, this.now());
     this.db.challenge = null;
     this.db.verifiedEmail = null;
     this.persist();

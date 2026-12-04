@@ -6,7 +6,8 @@
 
 ```text
 src/lib/mock/
-  engine.ts          MockEngine: 아래 영역 클래스를 이은 최종 저장소
+  engine.ts          MockEngine: 아래 영역 클래스와 dev를 이은 최종 저장소
+  demo-code.ts       가입 인증 코드(항상 같은 값)
   instance.ts        브라우저용 단일 인스턴스, 테스트용 setMockEngine
   store/
     database.ts      저장 형태(Database, Account 등)와 초기 데이터
@@ -20,6 +21,7 @@ src/lib/mock/
     relationships.ts │
     safety.ts        │
     media.ts         ┘
+    dev.ts           Mock 패널의 시나리오(계정 전환, 다른 회원의 행동, 장애, 시간 이동)
   catalog.ts         예시 장소·카테고리·소개
   data.ts            데모 계정, 지인, 데모 기록, 피드 예시
   connections.ts     팔로워·팔로잉 페이지를 위한 배경 회원
@@ -28,9 +30,11 @@ src/lib/mock/
   highlights.ts      NEW·OPEN·HOT 계산과 예시
   convert.ts         사진 형식 판별과 표시용 변환
 src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소 연결
+src/dev/mock-panel.tsx  Mock 패널 화면
 ```
 
-- `runMock`은 호출마다 80ms 지연을 두고, 결과를 복사해 돌려주며, 예외를 `DataError`로 바꾼다. `unauthenticated`면 `plasurf:session-expired` 이벤트를 보낸다.
+- `runMock`은 호출마다 지연(기본 80ms, Mock 패널에서 조절)을 두고, Mock 패널이 정한 장애를 적용하고, 결과를 복사해 돌려주며, 예외를 `DataError`로 바꾼다. `unauthenticated`면 `plasurf:session-expired` 이벤트를 보낸다.
+- 저장소의 시각은 `now()` 하나로 읽는다. Mock 패널의 시간 이동이 이 시계를 앞당긴다.
 - 여러 영역이 쓰는 판정은 `core.ts`에 둔다. 한 영역에서만 쓰는 메서드는 그 영역 파일에 둔다.
 - 새 영역을 추가할 때는 `store/<영역>.ts` 클래스를 만들어 상속 순서에 끼우고 `engine.ts`가 마지막 클래스를 잇게 한다.
 
@@ -38,7 +42,7 @@ src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소
 
 | 키 | 저장소 | 내용 |
 |---|---|---|
-| `plasurf.prototype.v1` | `localStorage` | 계정·세션·기록·게시글·관계·신고·사진(data URL) 전체 |
+| `plasurf.prototype.v1` | `localStorage` | 계정·세션·기록·게시글·관계·신고·사진(data URL), Mock 패널 설정(장애·지연·시계·메일함) |
 | `plasurf.review-draft.v1:{프로필}:{장소}` | `localStorage` | 리뷰 임시 글 |
 | `plasurf.returnTo` | `sessionStorage` | 비회원이 로그인하러 떠난 화면 |
 
@@ -60,13 +64,26 @@ src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소
 
 장소 이름·주소·사진은 화면 검토용 예시이며 실제 업소가 아니다. 사진·글꼴 출처는 [ASSETS.md](../ASSETS.md).
 
-## 체험 도구
+## Mock 패널
 
-**더 보기 → 화면과 이용 흐름**(또는 사이드바 하단 **Plasurf 화면 미리보기**)에서 쓴다. 구현은 [lib/demo.ts](../src/lib/demo.ts)와 [demo-guide.tsx](../src/shared/layout/demo-guide.tsx).
+개발 중 특정 상황을 만들어 화면을 확인하는 도구다. 화면 오른쪽 아래 **Mock** 버튼으로 연다(모바일은 하단 메뉴 위). 배경은 [결정 0008](decisions/0008-mock-panel.md).
 
-- **신규 가입 체험**: 새 사람으로 바꿔 로그인 화면으로 간다. 카카오 인증은 저장소 안에서 모의 처리된다.
-- **로그아웃**: 세션만 끝낸다. 다시 로그인하면 같은 계정의 데이터가 그대로다.
-- **데모 데이터 초기화**: 저장소와 리뷰 임시 글을 모두 지우고 처음 상태로 돌린다.
+- **보이는 때**: `pnpm dev`(개발 서버)에서는 항상, 빌드 결과에서는 `NEXT_PUBLIC_MOCK_PANEL=1`로 빌드했을 때만. 배포한 데모에서는 숨겨진다.
+- **동작**: 패널은 저장소의 개발용 메서드([store/dev.ts](../src/lib/mock/store/dev.ts))를 부르고, 앱이 데이터를 다시 읽게 한다. 설정은 저장소에 함께 저장되어 새로고침해도 유지된다.
+
+| 섹션 | 할 수 있는 것 |
+|---|---|
+| 현재 세션 | 누구로 로그인했는지 확인, 세션 강제 만료, 로그아웃 |
+| 계정 | 데모 계정으로 로그인, 새 사람으로 가입 시작, 내 프로필 공개/비공개 전환 |
+| 관계·알림 | 다른 회원이 나를 팔로우(비공개면 요청, 공개면 새 팔로워 알림), 내가 보낸 팔로우 요청을 상대가 승인·거절 |
+| 운영 조치 | 내 프로필·내 리뷰 노출 제한/해제(운영자 조치 대신) |
+| 메일함 | 보낸 것으로 처리된 가입 인증 메일과 코드, 코드 만료시키기, 발송 한도 초기화 |
+| 장애 주입 | 모든 요청 실패, 특정 함수(`영역.함수`)만 실패(종류 선택), 사진 변환 실패, 저장 공간 가득 참, 응답 속도(80ms·1초·3초) |
+| 시간 이동 | 저장소 시계를 +1일·+7일·+30일 앞당기기, 되돌리기. 로그인 세션은 유지된다 |
+| 데이터 | 데모 데이터와 리뷰 임시 글 초기화 |
+
+- 시간 이동은 저장소의 판단(NEW 7일, OPEN 30일, 인증 코드 10분, 사용자명 보호 30일, 세션 만료)에 적용된다. 화면의 "며칠 전" 같은 표시는 실제 시각을 쓰므로 어긋날 수 있다.
+- "특정 함수만 실패"는 `MOCK_FAILURE` 코드와 고른 종류의 `DataError`를 낸다. 화면의 오류·재시도 처리를 종류별로 확인할 때 쓴다.
 
 ## 테스트 훅
 
@@ -75,7 +92,7 @@ src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소
 | `setMockEngine(engine)` | 단위 테스트 | 데이터 클라이언트가 쓸 저장소를 지정(메모리 저장소로 격리) |
 | `window.__plasurfStore` | e2e, 브라우저 확인 | 저장소 메서드를 직접 불러 데이터를 준비 |
 | `window.__plasurfFailures` | e2e | `{ "records.mine": { code, message, kind? } }`처럼 `영역.함수` 이름으로 실패를 주입 |
-| `store.setRestriction(target, on)` | e2e, 시연 | 운영자의 노출 제한을 대신해 내 프로필·리뷰를 제한하거나 해제 |
+| Mock 패널의 저장소 메서드 | e2e | `store.startNewSignup()`, `store.setRestriction(...)`, `store.receiveFollow()`, `store.setFailure(...)`, `store.shiftClock(...)` 등 패널과 같은 시나리오를 코드로 준비 |
 
 ## 정책과 정확히 맞출 수 없는 것
 
@@ -83,6 +100,6 @@ src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소
 
 - 장소의 저장 수(정책: 볼 수 있는 프로필만 센 값), HOT 순위(정책: 같은 시·군·구의 최근 7일 공개 저장, 최소 5개 프로필), OPEN의 실제 개업일
 - HEIC 변환은 그 사진을 해석할 수 있는 브라우저(Safari 등)에서만 된다. 그 밖에서는 `IMAGE_CONVERSION_FAILED`로 안내한다.
-- 인증 메일 발송, 로그인 실패 제한, 세션 쿠키·토큰, 이미지 서명 URL의 5분 유효기간은 없다.
+- 인증 메일은 실제로 보내지 않고 Mock 패널 메일함에만 남는다. 로그인 실패 제한, 세션 쿠키·토큰, 이미지 서명 URL의 5분 유효기간은 없다.
 
 정책과의 남은 차이 전체는 `plasurf-docs`의 [정책 재사용 검토](../../plasurf-docs/policies/policy-review.md)에서 관리한다.

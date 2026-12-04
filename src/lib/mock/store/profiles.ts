@@ -27,7 +27,7 @@ export abstract class ProfilesStore extends AccountsStore {
       if (name !== next.username) {
         const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
           .some((profile) => profile.username === name);
-        if (taken || (this.db.usernameHolds[name] ?? 0) > Date.now())
+        if (taken || (this.db.usernameHolds[name] ?? 0) > this.now())
           throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
         released = next.username;
         next.username = name;
@@ -61,7 +61,7 @@ export abstract class ProfilesStore extends AccountsStore {
     const previousRequests = structuredClone(this.db.followRequests);
     account.profile = next;
     // The released name stays unavailable to others for 30 days.
-    if (released) this.db.usernameHolds[released] = Date.now() + USERNAME_HOLD_DAYS * 86_400_000;
+    if (released) this.db.usernameHolds[released] = this.now() + USERNAME_HOLD_DAYS * 86_400_000;
     // Turning public approves every waiting request (no new-follower notice).
     if (previous.visibility === "private" && next.visibility === "public")
       for (const request of this.db.followRequests)

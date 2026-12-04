@@ -27,7 +27,14 @@ export abstract class NotificationsStore extends PlacesStore {
       { id: "n1", kind: "followerAdded", createdAt: "2026-11-30T04:00:00Z", actor: profileSummary(friends[0]), followRequestId: null },
       { id: "n2", kind: "followRequestApproved", createdAt: "2026-11-29T08:00:00Z", actor: profileSummary(friends[1]), followRequestId: null },
     ];
-    return [...requests, ...samples]
+    // Follows and approvals other members made (Mock panel scenarios).
+    const events = (this.db.events ?? [])
+      .filter((event) => event.recipientId === account.profile.id)
+      .flatMap((event): Omit<Notification, "read">[] => {
+        const actor = this.summaryOf(event.actorId);
+        return actor ? [{ id: event.id, kind: event.kind, createdAt: event.createdAt, actor, followRequestId: null }] : [];
+      });
+    return [...requests, ...events, ...samples]
       .filter((item) => !this.blocked(account, item.actor.id))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
   }
