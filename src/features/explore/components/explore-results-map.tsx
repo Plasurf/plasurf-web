@@ -68,8 +68,8 @@ export function ExploreResultsMap({
   const [now] = useState(Date.now);
   // Only the highlight reasons (HOT/OPEN) apply to search results.
   const curated = useMemo(
-    () => buildHomeMap([], [], highlights.data ?? [], "all", now).reasons,
-    [highlights.data, now],
+    () => buildHomeMap([], (highlights.data ?? []).filter(({ kind }) => kind !== "new"), "all").reasons,
+    [highlights.data],
   );
 
   const revealRequest: RevealRequest | undefined = revealSeq && preview

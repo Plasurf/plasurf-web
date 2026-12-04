@@ -1,6 +1,7 @@
 "use client";
 
-import { RECENT_DAYS, REASON_BADGE, homeMapFilterParam, type HomeMapFilter } from "../map-places";
+import { NEW_DAYS } from "@/lib/data/places";
+import { REASON_BADGE, homeMapFilterParam, type HomeMapFilter } from "../map-places";
 import styles from "./home.module.css";
 
 // The parts of the home map around the canvas: the filter chips above it and
@@ -56,7 +57,7 @@ export function MapFilters({
 
 export const EMPTY: Record<HomeMapFilter, string> = {
   all: "이 지역에는 표시할 장소가 없어요. 지도를 옮겨 보세요.",
-  review: `최근 ${RECENT_DAYS}일 동안 지인이 남긴 새 기록이 없어요.`,
+  review: `최근 ${NEW_DAYS}일 동안 지인이 남긴 새 기록이 없어요.`,
   trending: "지금 인기 있는 장소가 없어요.",
   opened: "최근 새로 문을 연 장소가 없어요.",
 };
@@ -99,7 +100,7 @@ export function MapStatus({
         </p>
       ) : legend ? (
         <p className={`${styles.feedback} ${styles.legend}`}>
-          <span><b>NEW</b> 최근 {RECENT_DAYS}일 지인 리뷰</span>
+          <span><b>NEW</b> 최근 {NEW_DAYS}일 지인 리뷰</span>
           <span><b>HOT</b> 이번 주 인기</span>
           <span><b>OPEN</b> 최근 문을 연 곳</span>
         </p>

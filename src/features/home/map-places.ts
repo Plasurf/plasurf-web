@@ -23,11 +23,6 @@ export const REASON_BADGE: Partial<Record<MapReasonKind, string>> = {
   opened: "OPEN",
 };
 
-/** A following review this recent makes a place NEW. */
-export const RECENT_DAYS = 7;
-/** A place opened this recently is OPEN. */
-export const OPENED_DAYS = 30;
-
 export type HomeMapFilter = "all" | "review" | "trending" | "opened";
 
 const FILTER_PARAM: Record<string, HomeMapFilter> = { new: "review", hot: "trending", open: "opened" };
@@ -38,21 +33,6 @@ export function parseHomeMapFilter(value: string | null): HomeMapFilter {
 
 export function homeMapFilterParam(filter: HomeMapFilter): string | null {
   return Object.entries(FILTER_PARAM).find(([, value]) => value === filter)?.[0] ?? null;
-}
-
-/** Following reviews from the last RECENT_DAYS, newest first. */
-/**
- * NEW: reviews first written in the last 7 days by profiles I follow
- * (policy: an edit does not renew it), newest change first.
- */
-export function recentReviews(entries: ReviewEntry[], now: number): ReviewEntry[] {
-  const cutoff = now - RECENT_DAYS * 86_400_000;
-  return entries
-    .filter(({ record }) => {
-      const time = Date.parse(record.writtenAt);
-      return Number.isFinite(time) && time >= cutoff && time <= now;
-    })
-    .sort((a, b) => Date.parse(b.record.updatedAt) - Date.parse(a.record.updatedAt));
 }
 
 /** Reasons for a place the map knows nothing special about. */
@@ -81,10 +61,8 @@ export type HomeMapPlaces = {
 // `keep` (the selected or open place) is always drawn.
 export function buildHomeMap(
   areaPlaces: Place[],
-  reviews: ReviewEntry[],
   highlights: MapHighlight[],
   filter: HomeMapFilter,
-  now: number,
   { area, keep = [], maxPins = MAX_PINS }: { area?: MapArea; keep?: (string | undefined)[]; maxPins?: number } = {},
 ): HomeMapPlaces {
   const byId = new Map<string, Place>();
@@ -96,17 +74,11 @@ export function buildHomeMap(
     reasons.set(place.id, list);
   };
 
-  const reviewsByPlace = new Map<string, ReviewEntry[]>();
-  for (const entry of reviews) {
-    reviewsByPlace.set(entry.place.id, [...(reviewsByPlace.get(entry.place.id) ?? []), entry]);
-  }
-  for (const entries of reviewsByPlace.values()) add(entries[0].place, { kind: "review", entries });
-
-  const openedCutoff = now - OPENED_DAYS * 86_400_000;
+  // NEW and the OPEN window are decided by the data layer (places.highlights).
   for (const highlight of highlights) {
-    if (highlight.kind === "opened") {
-      if (Date.parse(highlight.openedAt) >= openedCutoff) add(highlight.place, { kind: "opened", openedAt: highlight.openedAt });
-    } else {
+    if (highlight.kind === "new") add(highlight.place, { kind: "review", entries: highlight.reviews });
+    else if (highlight.kind === "opened") add(highlight.place, { kind: "opened", openedAt: highlight.openedAt });
+    else {
       const { weeklySaves, rank, rankScope } = highlight;
       add(highlight.place, { kind: "trending", weeklySaves, rank, rankScope });
     }

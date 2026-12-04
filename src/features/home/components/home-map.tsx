@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
-import { useFollowingReviewFeed } from "@/features/feed/queries";
 import { MapCanvas, type RevealRequest } from "@/features/places/components/map-canvas";
 import { useAreaPlaces, usePlace, type MapArea } from "@/features/places/queries";
 import { Loading } from "@/shared/ui/components";
@@ -15,7 +14,6 @@ import {
   distanceMeters,
   parseCenter,
   parseHomeMapFilter,
-  recentReviews,
   summaryFromDetail,
 } from "../map-places";
 import { useMapHighlights } from "../queries";
@@ -44,7 +42,6 @@ export function HomeMap({
   const filter = parseHomeMapFilter(params.get("layer"));
   // `at`: open around a place (place detail "이 근처 둘러보기").
   const startAt = parseCenter(params.get("at"));
-  const feed = useFollowingReviewFeed();
   const highlights = useMapHighlights();
   const location = useCurrentLocation();
   const mobile = useMobileViewport();
@@ -67,15 +64,13 @@ export function HomeMap({
   const map = useMemo(
     () => buildHomeMap(
       areaPlaces.data?.items ?? [],
-      recentReviews(feed.data?.items ?? [], now),
       highlights.data ?? [],
       filter,
-      now,
       // Requests use a widened, snapped area for caching; pins, counts and
       // the cap follow what is actually on screen.
       { area, keep: [previewId, placeFeedId, panelId] },
     ),
-    [areaPlaces.data, feed.data, highlights.data, filter, now, area, previewId, placeFeedId, panelId],
+    [areaPlaces.data, highlights.data, filter, area, previewId, placeFeedId, panelId],
   );
   const lookup = (id?: string) => (id ? map.all.find((place) => place.id === id) : undefined);
   const preview = lookup(previewId);
@@ -132,16 +127,16 @@ export function HomeMap({
     </div>
   );
 
-  const load: MapLoadState = feed.isError || areaPlaces.isError
+  const load: MapLoadState = highlights.isError || areaPlaces.isError
       ? {
           kind: "failed",
-          retrying: feed.isFetching || areaPlaces.isFetching,
+          retrying: highlights.isFetching || areaPlaces.isFetching,
           onRetry: () => {
-            if (feed.isError) void feed.refetch();
+            if (highlights.isError) void highlights.refetch();
             if (areaPlaces.isError) void areaPlaces.refetch();
           },
         }
-      : feed.isPending || (filter === "all" && areaPlaces.isPending)
+      : highlights.isPending || (filter === "all" && areaPlaces.isPending)
         ? { kind: "loading" }
         : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated };
 
@@ -171,7 +166,7 @@ export function HomeMap({
               }}
               // A link `at` a place keeps that view; otherwise fit the first
               // curated pins once.
-              fit={startAt ? false : feed.isPending || highlights.isPending ? false : "once"}
+              fit={startAt ? false : highlights.isPending ? false : "once"}
               initialCenter={startAt}
               compactFromLevel={COMPACT_LEVEL}
               reveal={revealRequest}

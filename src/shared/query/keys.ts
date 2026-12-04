@@ -94,7 +94,7 @@ export const AFFECTED_BY = {
   relationship: [
     SCOPE.myProfile, SCOPE.person, SCOPE.relationship, SCOPE.connections, SCOPE.notifications, SCOPE.closeFriends,
     SCOPE.blocked, SCOPE.reviewFeed, SCOPE.posts, SCOPE.friendReviews, SCOPE.savers, SCOPE.explore,
-    SCOPE.profileSearch, SCOPE.suggestedProfiles, SCOPE.profileCards, SCOPE.profileRecord,
+    SCOPE.profileSearch, SCOPE.suggestedProfiles, SCOPE.profileCards, SCOPE.profileRecord, SCOPE.mapHighlights,
   ],
   /** Content that can be reported, reloaded to show its latest version. */
   reportableContent: [

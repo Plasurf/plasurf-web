@@ -119,6 +119,8 @@ export type PlaceDetail = {
 
 /** Editorial highlights for the home map (NEW·OPEN·HOT). */
 export type MapHighlight =
+  /** Reviews by profiles I follow first written in the last NEW_DAYS (newest change first). */
+  | { kind: "new"; place: Place; reviews: ReviewEntry[] }
   | { kind: "opened"; place: Place; openedAt: string }
   | { kind: "trending"; place: Place; weeklySaves: number; rank: number; rankScope: string };
 

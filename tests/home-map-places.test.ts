@@ -7,36 +7,35 @@ import {
   nearbyMapHref,
   parseCenter,
   parseHomeMapFilter,
-  recentReviews,
   relativeDays,
   summaryFromDetail,
 } from "../src/features/home/map-places";
 import { feed, places } from "../src/lib/mock/data";
-import { mapHighlights } from "../src/lib/mock/highlights";
-import type { Place, PlaceDetail } from "../src/lib/data/types";
+import { isOpenNow, mapHighlights, newReviews } from "../src/lib/mock/highlights";
+import type { PlaceDetail } from "../src/lib/data/types";
 
 const now = Date.parse("2026-12-02T09:00:00Z");
 const place = (id: string) => places.find((p) => p.id === id)!;
 
-test("recent reviews keep the last seven days, newest first", () => {
-  const recent = recentReviews(feed, now);
+test("NEW reviews keep the last seven days, newest first", () => {
+  const recent = newReviews(feed, now);
   assert.deepEqual(recent.map(({ record }) => record.id), ["r8", "r1", "r2", "r3", "r5", "r6"]);
 });
 
-test("recent reviews skip future and unparseable dates", () => {
+test("NEW reviews skip future and unparseable dates", () => {
   const future = { ...feed[0], record: { ...feed[0].record, id: "future", writtenAt: "2026-12-03T00:00:00Z" } };
   const invalid = { ...feed[0], record: { ...feed[0].record, id: "invalid", writtenAt: "not a date" } };
-  const ids = recentReviews([future, invalid, ...feed], now).map(({ record }) => record.id);
+  const ids = newReviews([future, invalid, ...feed], now).map(({ record }) => record.id);
   assert.ok(!ids.includes("future") && !ids.includes("invalid"));
 });
 
 test("NEW counts from when a review was first written; an edit does not renew it", () => {
   const edited = { ...feed[0], record: { ...feed[0].record, id: "edited", writtenAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-29T00:00:00Z" } };
-  assert.ok(!recentReviews([edited], now).some(({ record }) => record.id === "edited"));
+  assert.ok(!newReviews([edited], now).some(({ record }) => record.id === "edited"));
 });
 
 test("reasons follow priority and places are ordered by their strongest reason", () => {
-  const map = buildHomeMap([place("p2"), place("p6")], recentReviews(feed, now), mapHighlights(now), "all", now);
+  const map = buildHomeMap([place("p2"), place("p6")], mapHighlights(now, feed), "all");
   // p5 has a new review and is trending: the review wins, HOT stays as a secondary reason.
   assert.deepEqual(map.reasons.get("p5")!.map((r) => r.kind), ["review", "trending", "saved"]);
   // p2 is saved by people I follow and trending: HOT leads.
@@ -50,29 +49,30 @@ test("reasons follow priority and places are ordered by their strongest reason",
 });
 
 test("filters keep places with that reason and counts cover every filter", () => {
-  const args = [[] as Place[], recentReviews(feed, now), mapHighlights(now)] as const;
-  const opened = buildHomeMap(...args, "opened", now);
+  const opened = buildHomeMap([], mapHighlights(now, feed), "opened");
   assert.deepEqual(opened.places.map((p) => p.id), ["p13", "p9", "p10"]);
   assert.deepEqual(opened.counts, { all: 10, review: 4, trending: 4, opened: 3 });
   assert.equal(opened.all.length, 10);
-  // p10 opened 9 days ago: 22 days later it is past the 30-day OPEN window.
-  const later = buildHomeMap([], [], mapHighlights(now), "opened", now + 22 * 86_400_000);
-  assert.deepEqual(later.places.map((p) => p.id), ["p13", "p9"], "openings older than 30 days drop off");
+  // OPEN lasts 30 days from the opening date.
+  const day = 86_400_000;
+  assert.equal(isOpenNow(new Date(now - 29 * day).toISOString(), now), true);
+  assert.equal(isOpenNow(new Date(now - 31 * day).toISOString(), now), false, "openings older than 30 days drop off");
+  assert.equal(isOpenNow(new Date(now + day).toISOString(), now), false);
 });
 
 test("an area keeps highlights inside it, counts describe it, and the cap keeps the strongest", () => {
   const area = { bounds: { south: 37.544, west: 127.04, north: 37.55, east: 127.05 }, center: { latitude: 37.547, longitude: 127.045 } };
-  const inside = buildHomeMap([], recentReviews(feed, now), mapHighlights(now), "all", now, { area });
+  const inside = buildHomeMap([], mapHighlights(now, feed), "all", { area });
   assert.ok(inside.all.every(({ position: p }) => p.latitude >= 37.544 && p.latitude <= 37.55 && p.longitude >= 127.04 && p.longitude <= 127.05));
   assert.ok(!inside.all.some((p) => p.id === "p11"), "trending p11 lies south of the area");
   assert.equal(inside.counts.all, inside.all.length);
 
-  const capped = buildHomeMap([], recentReviews(feed, now), mapHighlights(now), "all", now, { maxPins: 3 });
+  const capped = buildHomeMap([], mapHighlights(now, feed), "all", { maxPins: 3 });
   assert.equal(capped.places.length, 3);
   assert.equal(capped.hidden, capped.counts.all - 3);
   assert.deepEqual(capped.places.map((p) => capped.reasons.get(p.id)![0].kind), ["review", "review", "review"]);
 
-  const kept = buildHomeMap([], recentReviews(feed, now), mapHighlights(now), "all", now, { area, maxPins: 3, keep: ["p11"] });
+  const kept = buildHomeMap([], mapHighlights(now, feed), "all", { area, maxPins: 3, keep: ["p11"] });
   assert.ok(kept.places.some((p) => p.id === "p11"), "the selected place stays drawn outside the area and cap");
 });
 

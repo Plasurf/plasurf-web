@@ -791,7 +791,11 @@ export class MockEngine {
 
   placeHighlights(now = Date.now()): MapHighlight[] {
     const viewer = this.viewer();
-    return mapHighlights(now).map((item) => ({ ...item, place: this.placeFor(item.place, viewer) }));
+    // NEW is about people I follow: members only.
+    const following = viewer
+      ? this.followingReviews(viewer).map((entry) => ({ ...entry, place: this.summary(entry.place, viewer) }))
+      : [];
+    return mapHighlights(now, following).map((item) => item.kind === "new" ? item : { ...item, place: this.placeFor(item.place, viewer) });
   }
 
   /** Places to suggest: not closed and not already saved by the viewer. */

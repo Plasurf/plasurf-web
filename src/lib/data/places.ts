@@ -23,11 +23,20 @@ export type PlacesClient = {
   options(): Promise<PlaceOptions>;
   /** Editorial introduction shown on the place page. */
   description(placeId: string): Promise<string>;
-  /** NEW·OPEN·HOT candidates for the home map. */
+  /**
+   * NEW·OPEN·HOT for the home map (policy: NEW·OPEN·HOT과 추천): NEW are
+   * reviews of profiles I follow first written in the last NEW_DAYS (an edit
+   * does not renew them; members only), OPEN places opened in the last
+   * OPEN_DAYS, HOT the area's most saved places this week.
+   */
   highlights(): Promise<MapHighlight[]>;
   /** Places to suggest beside the feed. */
   recommended(): Promise<Place[]>;
 };
+
+/** Policy windows, also used in the map's explanations. */
+export const NEW_DAYS = 7;
+export const OPEN_DAYS = 30;
 
 export const places = mockClient<PlacesClient>("places", {
   search: (store, query) => store.searchPlaces(query),

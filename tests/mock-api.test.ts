@@ -932,3 +932,13 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
     "authenticated",
   );
 });
+
+test("home map highlights: NEW from followed profiles' recent reviews for members, none for guests", () => {
+  const { engine } = setup();
+  const now = Date.parse("2026-12-02T09:00:00Z");
+  const fresh = engine.placeHighlights(now).filter((item) => item.kind === "new");
+  assert.ok(fresh.length > 0);
+  assert.ok(fresh.every((item) => item.kind === "new" && item.reviews.length > 0));
+  engine.logout();
+  assert.equal(engine.placeHighlights(now).filter((item) => item.kind === "new").length, 0);
+});
