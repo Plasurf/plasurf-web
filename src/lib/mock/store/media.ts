@@ -11,7 +11,8 @@ export class MediaStore extends SafetyStore {
     return this.db.media[id]?.url;
   }
 
-  async uploadMedia(file: Blob & { name?: string }): Promise<MediaRef> {
+  /** Checks, converts and keeps an image; `id` is the one the upload was issued under. */
+  async uploadMedia(file: Blob & { name?: string }, id = `media-${crypto.randomUUID()}`): Promise<MediaRef> {
     const account = this.account();
     if (!file?.size) throw new DataError("IMAGE_INVALID", "사진 파일을 확인해 주세요.", "invalid");
     const problem = imageProblem({ type: file.type, name: file.name, size: file.size });
@@ -27,7 +28,6 @@ export class MediaStore extends SafetyStore {
     const url = this.db.dev?.photoFailure ? null : await convertForDisplay(bytes, sniffed.type);
     if (!url)
       throw new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다른 사진을 선택해 주세요.", "unavailable");
-    const id = `media-${crypto.randomUUID()}`;
     this.db.media[id] = { profileId: account.profile.id, url };
     this.persist();
     return { id, url };

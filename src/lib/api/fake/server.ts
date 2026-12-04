@@ -2,6 +2,7 @@ import { DataError } from "../../data/errors";
 import { mockEngine } from "../../mock/instance";
 import { routes, type Redirect, type WithStatus } from "./router";
 import "./routes";
+import { FAKE_STORAGE, receiveUpload } from "./media";
 
 // The fake member API: answers requests in the OpenAPI shape from the mock
 // store, in the same JS context as the app (decision 0009). Data clients
@@ -39,6 +40,7 @@ export async function fakeFetch(request: Request): Promise<Response> {
   const path = url.pathname.replace(/^\/api\/v1/, "");
   const engine = mockEngine();
   await new Promise((resolve) => setTimeout(resolve, engine.settings().latency));
+  if (request.url.startsWith(FAKE_STORAGE)) return receiveUpload(engine, request);
 
   for (const candidate of routes) {
     if (candidate.method !== request.method) continue;

@@ -52,8 +52,14 @@ test("data clients keep uploaded media, report error kinds and end the session o
     const uploaded = await media.upload(
       new File([bytes], "photo.png", { type: "image/png" }),
     );
+    // A declared GIF is refused when the upload is issued (API: IMAGE_INVALID)…
     await assert.rejects(
       media.upload(new File([Buffer.from("GIF89a")], "moving.gif", { type: "image/gif" })),
+      { code: "IMAGE_INVALID", kind: "invalid" },
+    );
+    // …one named PNG fails after the server reads its real format.
+    await assert.rejects(
+      media.upload(new File([Buffer.from("GIF89a")], "named.png", { type: "image/png" })),
       { code: "IMAGE_TYPE_UNSUPPORTED", kind: "invalid" },
     );
     const profile = await profiles.updateMe({ photoId: uploaded.id });

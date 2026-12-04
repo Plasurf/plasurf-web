@@ -17,7 +17,11 @@ const configuredBase = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "");
 export const usesFakeServer = !configuredBase;
 export const API_BASE_URL = configuredBase ?? "https://fake.plasurf.test/api/v1";
 
-async function send(request: Request): Promise<Response> {
+/**
+ * Sends a request: to the fake server while it answers (API paths and its
+ * stand-in object storage), otherwise over the network.
+ */
+export async function transport(request: Request): Promise<Response> {
   if (usesFakeServer) {
     const { fakeFetch } = await import("./fake/server");
     return fakeFetch(request);
@@ -25,7 +29,7 @@ async function send(request: Request): Promise<Response> {
   return fetch(request);
 }
 
-export const api = createClient<paths>({ baseUrl: API_BASE_URL, fetch: send });
+export const api = createClient<paths>({ baseUrl: API_BASE_URL, fetch: transport });
 
 const KIND_BY_STATUS: Record<number, DataError["kind"]> = {
   400: "invalid",
