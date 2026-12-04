@@ -32,17 +32,16 @@
 
 ### 장소 — `places`
 
-| 함수 | 하는 일 |
-|---|---|
-| `search(query)` | 이름 검색. 폐업 장소 제외 |
-| `searchArea(area, query)` | 지도 영역 안의 이름 검색(중심에서 가까운 순) |
-| `followingInArea(area)` | 영역 안에서 내가 팔로우하는 사람이 저장한 장소(비회원은 빈 결과) |
-| `get(placeId)` | 장소 상세와 내 기록(비회원은 `myRecord: null`). 폐업 장소도 열림. 순서가 있는 사진 목록, 도로명·지번주소, 행정구역, 방문 안내 포함 |
-| `savers(placeId, cursor?)` | 이 장소를 저장한 지인(페이지) |
-| `options()` | 카테고리와 저장 아이콘 목록 |
-| `description(placeId)` | 장소 소개 문구 |
-| `highlights()` | 홈 지도의 NEW·OPEN·HOT. 비회원에게는 OPEN만 |
-| `recommended()` | 피드 옆 장소 추천(폐업·내가 저장한 곳 제외) |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `search(query, cursor?)` | 이름 검색(페이지). 폐업 장소 제외. 화면은 첫 페이지를 씀 | `GET /places` |
+| `searchArea(area, query)` | 지도 영역 안의 이름 검색(중심에서 가까운 순) | `GET /places/map` |
+| `followingInArea(area)` | 영역 안에서 내가 팔로우하는 사람이 저장한 장소(회원만) | `GET /places/map?scope=following` |
+| `get(placeId)` | 장소 상세와 소개, 내 기록(비회원은 `myRecord: null`, 기록이 없는 회원은 빈 기록). 폐업 장소도 열림. 순서가 있는 사진 목록, 도로명·지번주소, 행정구역, 방문 안내 포함 | `GET /places/{placeId}` |
+| `savers(placeId, cursor?)` | 이 장소를 저장한 지인(페이지) | `GET /places/{placeId}/savers?scope=following` |
+| `options()` | 카테고리와 저장 아이콘 목록 | `GET /place-options` |
+| `highlights()` | 홈 지도의 NEW·OPEN·HOT. 비회원에게는 OPEN만 | 아직 모의 저장소(2단계) |
+| `recommended()` | 피드 옆 장소 추천(폐업·내가 저장한 곳 제외) | 아직 모의 저장소(2단계) |
 
 위치: 장소 요약의 `address`는 도로명주소이며 없으면 `null`이다. 상세 화면은 도로명 → 지번 → 확인된 행정구역 순으로 위치를 보여주고, 주소가 있을 때만 복사할 수 있다(`features/places/location.ts`).
 
@@ -50,11 +49,13 @@
 
 ### 내 장소 기록 — `records`
 
-| 함수 | 하는 일 |
-|---|---|
-| `mine("saved" \| "recorded")` | 내가 저장한 장소 / 기록을 남긴 장소 |
-| `update(placeId, patch)` | 저장·메모·방문 상태·공개 범위·저장 아이콘·대표 리뷰 중 보낸 항목만 변경 |
-| `friendsReviews(placeId)` | 이 장소에 대한 지인의 대표 리뷰 |
+| 함수 | 하는 일 | 회원 API |
+|---|---|---|
+| `mine("saved" \| "recorded")` | 내가 저장한 장소 / 기록을 남긴 장소. 화면이 목록에서 장소를 찾으므로 모든 페이지를 이어 읽음 | `GET /me/place-records` |
+| `update(placeId, patch)` | 저장·메모·방문 상태·공개 범위·저장 아이콘·대표 리뷰 중 보낸 항목만 변경 | `PATCH /me/place-records/{placeId}` |
+| `friendsReviews(placeId, cursor?)` | 이 장소에 대한 지인의 대표 리뷰(페이지) | `GET /places/{placeId}/representative-reviews?scope=following` |
+
+리뷰 버전: 대표 리뷰는 내용이 바뀔 때마다 `version`이 바뀐다. 리뷰를 쓰거나 고치거나 지울 때는 화면에서 본 리뷰를 `expectedReview`로 함께 보낸다(새 리뷰는 `null`, `reviewVersion(review)`). 그사이 다른 곳에서 바뀌었으면 `REVIEW_CHANGED`(conflict)이고, 화면은 쓰던 내용을 그대로 두고 최신 기록을 다시 읽는다. 리뷰를 바꾸지 않는 요청(저장·메모 등)에는 보내지 않는다.
 
 규칙: 각 항목은 독립이다. 공개 범위는 전체 공개·친한 친구·나만 보기이고, 친한 친구 기록은 작성자가 친한 친구로 지정한 프로필만(비공개 프로필이면 그중 승인된 팔로워만) 본다. 저장을 해제하면 저장 아이콘만 지워지고 나머지는 남는다. 기록을 처음 만들면 공개 범위는 전체 공개로 시작하고 이후 유지된다. 빈 새 리뷰는 거절하고(`REVIEW_EMPTY`), 기존 리뷰를 모두 비우면 삭제한다. 고쳐도 리뷰 ID와 최초 작성 시각은 유지되고, 삭제 후 다시 쓰면 새 ID다. 노출 제한은 고쳐도 풀리지 않는다. 한도: 메모 500자(`MAX_MEMO`), 리뷰 2,000자(`MAX_REVIEW_TEXT`), 사진 10장(`MAX_REVIEW_PHOTOS`), 별점 1~5점 0.5점 단위.
 
@@ -126,12 +127,12 @@
 
 | kind | code |
 |---|---|
-| `invalid` | `EMAIL_INVALID` `EMAIL_SEND_LIMIT_REACHED` `CODE_INVALID` `CODE_EXPIRED` `CODE_ATTEMPTS_EXCEEDED` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `CURSOR_INVALID` `VALIDATION_FAILED` |
+| `invalid` | `EMAIL_INVALID` `EMAIL_SEND_LIMIT_REACHED` `CODE_INVALID` `CODE_EXPIRED` `CODE_ATTEMPTS_EXCEEDED` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `INVALID_CURSOR` `VALIDATION_FAILED` |
 | `unauthenticated` | `AUTHENTICATION_REQUIRED` |
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
 | `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
-| `conflict` | `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
-| `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UNEXPECTED_ERROR` |
+| `conflict` | `REVIEW_CHANGED` `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
+| `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
 
