@@ -1,7 +1,7 @@
 import { DataError } from "../../data/errors";
 import type { MockEngine } from "../../mock/engine";
 import { invalid, requireMember } from "./params";
-import { route } from "./router";
+import { route, withStatus } from "./router";
 import { issueToken } from "./tokens";
 
 // Sessions, OAuth start and sign-up (member/authentication.yaml, member/signup.yaml).
@@ -39,29 +39,69 @@ route("delete", "/auth/session", ({ engine }) => {
   engine.logout();
 }, { auth: "cookie" });
 
+route("post", "/auth/session", ({ engine, body }) => {
+  if (typeof body?.email !== "string" || typeof body.password !== "string") throw invalid();
+  engine.signInWithPassword(body.email, body.password);
+  const { accessToken, expiresAt, profileId } = accessSession(engine);
+  return { accessToken, expiresAt, profileId };
+}, { auth: "cookie" });
+
 route("get", "/me/account", ({ engine }) => {
   requireMember(engine);
   const info = engine.accountInfo()!;
+  const methods = engine.signInMethods();
   return {
     id: info.accountId,
     email: info.email,
     defaultProfileId: info.profileId,
     profileId: info.profileId,
-    // The mock signs members in with Kakao only.
-    linkedProviders: ["kakao" as const],
-    hasPassword: false,
+    linkedProviders: methods.providers,
+    hasPassword: methods.hasPassword,
   };
 });
 
-// The provider round trip is simulated: the session changes at once and the
-// result page reads it (the real API redirects through the provider and its callback).
-route("post", "/auth/oauth/{provider}/login", ({ engine }) => engine.startSocialLogin(), { auth: "cookie" });
+// The provider round trip is simulated: the answer comes at once as the
+// result page's address (the real API redirects through the provider and
+// its callback, GET /auth/oauth/{provider}/callback).
+route("post", "/auth/oauth/{provider}/login", ({ engine, params }) => engine.startSocialLogin(params.provider), { auth: "cookie" });
+
+route("post", "/auth/oauth/{provider}/link", ({ engine, params }) => {
+  requireMember(engine);
+  return engine.startOAuthLink(params.provider);
+});
+
+route("post", "/signup-sessions", ({ engine }) => engine.startEmailSignup(), { status: 201, auth: "cookie" });
+
+// Members (profile edits) and sign-ups may check a name.
+route("post", "/profile-username-checks", ({ engine, body }) => {
+  if (typeof body?.username !== "string") throw invalid();
+  return engine.checkUsername(body.username);
+}, { auth: "cookie" });
+
+// ---- Password links (member/account-recovery.yaml) ----
+
+// The same 202 whether or not a link was sent.
+route("post", "/auth/password-reset-requests", ({ engine, body }) => {
+  if (typeof body?.email !== "string" || !body.email.includes("@")) throw invalid("이메일 주소를 확인해 주세요.");
+  engine.requestPasswordReset(body.email);
+  return withStatus(202, undefined);
+}, { auth: "cookie" });
+
+route("post", "/auth/link-validations", ({ engine, body }) => {
+  if (typeof body?.token !== "string") throw invalid();
+  return engine.validateResetLink(body.token);
+}, { auth: "cookie" });
+
+route("post", "/auth/password-resets", ({ engine, body }) => {
+  if (typeof body?.token !== "string" || typeof body.password !== "string") throw invalid();
+  engine.resetPassword(body.token, body.password);
+}, { auth: "cookie" });
 
 route("get", "/signup-sessions/current", ({ engine }) => inSignup(() => {
   const status = engine.signupStatus();
   return {
     expiresAt: status.expiresAt,
-    signupMethod: "social" as const,
+    signupMethod: engine.signupMethod(),
     email: status.email,
     emailVerified: status.emailVerified,
     challenge: status.challenge,
@@ -87,6 +127,7 @@ route("post", "/signup-sessions/current/complete", ({ engine, body }) => inSignu
     username: body.username,
     nickname: body.nickname ?? null,
     acceptedConsents: body.consents.map(({ code, version }) => ({ key: code as never, version })),
+    ...(body.password !== undefined ? { password: body.password } : {}),
   });
   return accessSession(engine);
 }), { status: 201, auth: "cookie" });

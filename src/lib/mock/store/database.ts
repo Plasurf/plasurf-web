@@ -34,6 +34,10 @@ export const consents: ConsentItem[] = [
 ];
 export type Account = {
   email: string;
+  /** Set when the account signs in with email and password (NFC, spaces kept). */
+  password?: string;
+  /** Social sign-ins linked to the account; accounts saved before this field signed up with Kakao. */
+  providers?: OAuthProvider[];
   /** Withdrawal scheduled: hidden, signed out, recoverable until the deadline (policy: 계정 탈퇴와 복구). */
   withdrawal?: { requestedAt: string; recoveryDeadline: string };
   profile: MyProfile;
@@ -100,6 +104,10 @@ export type Database = {
    * may take its withdrawal back until `expiresAt` (ms).
    */
   withdrawalRecovery?: { accountId: string; expiresAt: number } | null;
+  /** How the sign-up in progress started (email needs a password at the end). */
+  signupMethod?: { kind: "email" } | { kind: "social"; provider: OAuthProvider } | null;
+  /** Password links by token: one use, until `expiresAt` (ms). */
+  resetLinks?: Record<string, { accountId: string; expiresAt: number; used: boolean; sentAt: number }>;
   /** Withdrawal code sends per account, for the 10-minute limit. */
   withdrawalSends?: Record<string, number[]>;
   /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
@@ -129,8 +137,14 @@ export type MockEvent = {
 
 /** A sign-up mail the mock "sent" (nothing leaves the browser). */
 /** What a mailed code is for; sign-up when absent (older saved mail). */
-export type MailPurpose = "signup" | "withdrawal";
-export type OutboxMail = { id: string; to: string; code: string; sentAt: number; expiresAt: number; purpose?: MailPurpose };
+export type MailPurpose = "signup" | "withdrawal" | "passwordReset";
+export type OutboxMail = {
+  id: string; to: string; code: string; sentAt: number; expiresAt: number; purpose?: MailPurpose;
+  /** A link mail (password reset): the in-app path it opens. */
+  link?: string;
+};
+
+export type OAuthProvider = "kakao" | "naver" | "google";
 /** A code for an account action (withdrawal). */
 export type StoredChallenge = { id: string; accountId: string; email: string; expiresAt: number; attempts: number };
 
@@ -147,6 +161,8 @@ export type DevSettings = {
   failures: Record<string, FailureKind>;
   photoFailure: boolean;
   storageFull: boolean;
+  /** The next social account linking conflicts (it belongs to another account). */
+  linkConflict?: boolean;
   outbox: OutboxMail[];
 };
 

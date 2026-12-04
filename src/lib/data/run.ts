@@ -35,8 +35,8 @@ async function panelFailures() {
   return mockEngine().settings();
 }
 
-/** 401s about a sign-up or withdrawal-recovery sign-in, not the member session. */
-const OTHER_SESSIONS = new Set(["SIGNUP_SESSION_UNAVAILABLE", "WITHDRAWAL_RECOVERY_UNAVAILABLE"]);
+/** 401s about signing in, a sign-up or a withdrawal-recovery sign-in, not the member session. */
+const OTHER_SESSIONS = new Set(["INVALID_CREDENTIALS", "SIGNUP_SESSION_UNAVAILABLE", "WITHDRAWAL_RECOVERY_UNAVAILABLE"]);
 
 export async function runData<T>(name: string, run: () => Promise<T>): Promise<T> {
   try {

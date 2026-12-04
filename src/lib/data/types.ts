@@ -338,7 +338,14 @@ export type ConsentKey = "termsOfService" | "privacy" | "locationInformation";
 export type ConsentItem = { key: ConsentKey; version: string; title: string; url: string; required: true };
 export type ConsentAcceptance = { key: ConsentKey; version: string };
 
+export type OAuthProvider = "kakao" | "naver" | "google";
+
+/** The signed-in account as its owner sees it in account settings. */
+export type AccountInfo = { email: string; providers: OAuthProvider[]; hasPassword: boolean };
+
 export type SignupContext = {
+  /** Email sign-ups set a password; social ones sign in with the provider. */
+  method: "email" | "social";
   expiresAt: string;
   /** Current versions; signing up records the ones accepted. */
   requiredConsents: ConsentItem[];
@@ -351,6 +358,8 @@ export type SignupCode = { challengeId: string; expiresAt: string };
 
 export type NewAccount = {
   email: string;
+  /** Email sign-ups only (10–128 code points, spaces kept). */
+  password?: string;
   username: string;
   nickname: string | null;
   acceptedConsents: ConsentAcceptance[];

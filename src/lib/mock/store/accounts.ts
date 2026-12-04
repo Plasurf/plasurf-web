@@ -4,11 +4,12 @@ import { DataError } from "../../data/errors";
 import type { MyProfile, NewAccount, SignupCode, SignupContext } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
-import { RECOVERY_DAYS, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
+import { RECOVERY_DAYS, RECOVERY_SESSION_MINUTES, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 import { DEMO_CODE } from "../demo-code";
-import { consents, expires, memberSession, otherProfiles, type MailPurpose, type StoredChallenge } from "./database";
-import { StoreCore, tooLong } from "./core";
+import { consents, expires, memberSession, otherProfiles, type MailPurpose, type OAuthProvider, type StoredChallenge } from "./database";
+import { providersOf, StoreCore, tooLong } from "./core";
 import { MAX_NICKNAME } from "../../data/profiles";
+import { passwordProblem } from "../../data/password";
 
 /** Accounts (lib/data/accounts.ts): session, sign-in and sign-up. */
 export abstract class AccountsStore extends StoreCore {
@@ -32,11 +33,150 @@ export abstract class AccountsStore extends StoreCore {
     this.persist();
   }
 
-  /** The provider round trip is simulated: the result page reads the session. */
-  startSocialLogin() {
-    const result = this.simulateOAuthRedirect();
-    return { authorizationUrl: result === "signedIn" || result === "signupRequired" ? "/auth/result" : `/auth/result?result=${result}` };
+  /** The provider round trip is simulated: the result page gets the answer at once. */
+  startSocialLogin(provider: OAuthProvider = "kakao") {
+    const result = this.simulateOAuthRedirect(provider);
+    return { authorizationUrl: oauthResultPath(provider, result) };
   }
+
+  /**
+   * Links another social sign-in to my account (policy: 로그인 수단 연결):
+   * one per provider; unlinking is not offered yet. The Mock panel can make
+   * the next one conflict (the social account belongs to someone else).
+   */
+  startOAuthLink(provider: OAuthProvider) {
+    const account = this.account();
+    const providers = providersOf(account);
+    let result: "linked" | "linkConflict" = "linked";
+    if (!providers.includes(provider)) {
+      if (this.db.dev?.linkConflict) {
+        this.db.dev.linkConflict = false;
+        result = "linkConflict";
+      } else {
+        account.providers = [...providers, provider];
+      }
+      this.persist();
+    }
+    return { authorizationUrl: oauthResultPath(provider, result) };
+  }
+
+  /** Email and password sign-in; a pending withdrawal gets the recovery cookie instead (409). */
+  signInWithPassword(input: string, password: string) {
+    const email = input.trim().toLowerCase();
+    const entry = Object.entries(this.db.accounts).find(([, item]) => item.email.toLowerCase() === email);
+    const [key, account] = entry ?? [];
+    const wrong = () => new DataError("INVALID_CREDENTIALS", "이메일 또는 비밀번호가 맞지 않아요.", "unauthenticated");
+    if (!key || !account?.password || account.password !== password.normalize("NFC")) throw wrong();
+    this.db.identity = key;
+    this.db.withdrawalRecovery = null;
+    if (account.withdrawal) {
+      if (Date.parse(account.withdrawal.recoveryDeadline) <= this.now()) throw wrong();
+      this.db.session = { state: "anonymous" };
+      this.db.withdrawalRecovery = { accountId: key, expiresAt: this.now() + RECOVERY_SESSION_MINUTES * 60_000 };
+      this.persist();
+      throw new DataError("WITHDRAWAL_PENDING", "탈퇴가 예약된 계정이에요.", "conflict");
+    }
+    this.db.session = memberSession(key, account.profile.id, this.now());
+    this.persist();
+    return this.db.session;
+  }
+
+  /** A new person starts signing up with email (POST /signup-sessions). */
+  startEmailSignup() {
+    this.db.identity = `surfer-${Date.now()}`;
+    this.db.session = { state: "signupRequired", expiresAt: expires(this.now()) };
+    this.db.signupMethod = { kind: "email" };
+    this.db.challenge = null;
+    this.db.verifiedEmail = null;
+    this.persist();
+    return { expiresAt: this.db.session.expiresAt };
+  }
+
+  /** How the sign-up in progress started. */
+  signupMethod(): "email" | "social" {
+    this.signup();
+    return this.db.signupMethod?.kind ?? "social";
+  }
+
+  /** Whether a username could be used now; checking doesn't hold it (members or sign-up). */
+  checkUsername(input: string) {
+    const session = this.session();
+    if (session.state === "anonymous")
+      throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
+    const normalizedUsername = normalizeUsername(input);
+    const mine = session.state === "authenticated" && this.db.accounts[session.accountId]?.profile.username === normalizedUsername;
+    const available = mine || (!usernameProblem(normalizedUsername) && !this.usernameTaken(normalizedUsername));
+    return { normalizedUsername, available };
+  }
+
+  /** Someone has the name, or it was let go less than USERNAME_HOLD_DAYS ago. */
+  protected usernameTaken(name: string) {
+    const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
+      .some((profile) => profile.username === name);
+    return taken || (this.db.usernameHolds[name] ?? 0) > this.now();
+  }
+
+  // ---- Password links (policy: 비밀번호 재설정) ----
+
+  /**
+   * Mails a password link when the address belongs to an active account or a
+   * withdrawal before its deadline; at most RESET_PER_HOUR per address. The
+   * answer is the same either way.
+   */
+  requestPasswordReset(input: string) {
+    const email = input.trim().toLowerCase();
+    const now = this.now();
+    const entry = Object.entries(this.db.accounts).find(([, account]) => account.email.toLowerCase() === email);
+    if (!entry) return;
+    const [accountId, account] = entry;
+    const deadline = account.withdrawal ? Date.parse(account.withdrawal.recoveryDeadline) : Infinity;
+    if (deadline <= now) return;
+    this.db.resetLinks ??= {};
+    const recent = Object.values(this.db.resetLinks).filter((link) => link.accountId === accountId && now - link.sentAt < 60 * 60_000);
+    if (recent.length >= RESET_PER_HOUR) return;
+    const token = `reset-${crypto.randomUUID()}`;
+    const expiresAt = Math.min(now + RESET_LINK_MINUTES * 60_000, deadline);
+    this.db.resetLinks[token] = { accountId, expiresAt, used: false, sentAt: now };
+    this.db.dev?.outbox.push({ id: `mail-${crypto.randomUUID()}`, to: account.email, code: "", sentAt: now, expiresAt, purpose: "passwordReset", link: `/password/reset?token=${token}` });
+    this.persist();
+  }
+
+  /** A password link that can still be used: its expiry (LINK_INVALID otherwise). */
+  validateResetLink(token: string) {
+    return { expiresAt: new Date(this.usableLink(token).link.expiresAt).toISOString() };
+  }
+
+  /**
+   * Sets the password from a link and ends every session of the account;
+   * the member signs in again with it.
+   */
+  resetPassword(token: string, password: string) {
+    const { link, account } = this.usableLink(token);
+    const problem = passwordProblem(password);
+    if (problem) throw new DataError("PASSWORD_INVALID", problem, "invalid");
+    account.password = password.normalize("NFC");
+    link.used = true;
+    const session = this.db.session;
+    if (session.state === "authenticated" && session.accountId === link.accountId) this.db.session = { state: "anonymous" };
+    if (this.db.withdrawalRecovery?.accountId === link.accountId) this.db.withdrawalRecovery = null;
+    this.persist();
+  }
+
+  private usableLink(token: string) {
+    const link = this.db.resetLinks?.[token];
+    const account = link && this.db.accounts[link.accountId];
+    const deadline = account?.withdrawal ? Date.parse(account.withdrawal.recoveryDeadline) : Infinity;
+    if (!link || !account || link.used || link.expiresAt <= this.now() || deadline <= this.now())
+      throw new DataError("LINK_INVALID", "이 링크는 더 쓸 수 없어요. 새 링크를 요청해 주세요.", "notFound");
+    return { link, account };
+  }
+
+  /** The signed-in account's sign-in methods (GET /me/account). */
+  signInMethods() {
+    const account = this.account();
+    return { providers: providersOf(account), hasPassword: !!account.password };
+  }
+
 
   signupContext(): SignupContext {
     this.signup();
@@ -44,6 +184,7 @@ export abstract class AccountsStore extends StoreCore {
       expiresAt: this.db.session.state !== "anonymous" ? this.db.session.expiresAt : expires(this.now()),
       requiredConsents: consents,
       verifiedEmail: this.db.verifiedEmail,
+      method: this.db.signupMethod?.kind ?? "social",
     };
   }
 
@@ -124,12 +265,16 @@ export abstract class AccountsStore extends StoreCore {
     const username = normalizeUsername(form.username);
     const problem = usernameProblem(username);
     if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
-    const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
-      .some((profile) => profile.username === username);
-    if (taken || (this.db.usernameHolds[username] ?? 0) > this.now())
+    if (this.usernameTaken(username))
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
     const nickname = normalizeText(form.nickname ?? "");
     if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
+    // Email sign-ups sign in with a password; social ones with the provider.
+    const method = this.db.signupMethod ?? { kind: "social" as const, provider: "kakao" as const };
+    if (method.kind === "email") {
+      const problem = passwordProblem(form.password ?? "");
+      if (problem) throw new DataError("PASSWORD_INVALID", problem, "invalid");
+    }
     const accepted = form.acceptedConsents;
     if (!consents.every((c) => accepted.some((a) => a.key === c.key && a.version === c.version)))
       throw new DataError("SIGNUP_CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");
@@ -144,6 +289,7 @@ export abstract class AccountsStore extends StoreCore {
     };
     this.db.accounts[this.db.identity] = {
       email,
+      ...(method.kind === "email" ? { password: (form.password ?? "").normalize("NFC"), providers: [] } : { providers: [method.provider] }),
       profile,
       records: {},
       followingIds: [],
@@ -154,6 +300,7 @@ export abstract class AccountsStore extends StoreCore {
     this.db.session = memberSession(this.db.identity, profile.id, this.now());
     this.db.challenge = null;
     this.db.verifiedEmail = null;
+    this.db.signupMethod = null;
     this.persist();
     return this.db.session;
   }
@@ -247,4 +394,9 @@ export abstract class AccountsStore extends StoreCore {
     if (session.state !== "authenticated") throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
     return session.accountId;
   }
+}
+
+/** Where the provider sends the browser back (GET /auth/oauth/{provider}/callback → 303). */
+function oauthResultPath(provider: OAuthProvider, result: string) {
+  return `/auth/oauth/result?provider=${provider}&result=${result}`;
 }

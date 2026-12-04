@@ -5,6 +5,8 @@ import { DEFAULT_LATENCY, initialDevSettings, memberSession, type DevSettings, t
 import { MediaStore } from "./media";
 
 const DAY = 86_400_000;
+/** The password the Mock panel gives the demo account. */
+export const DEMO_PASSWORD = "plasurf-demo";
 
 /** What the Mock panel shows; rebuilt only when the store changes. */
 export type DevSnapshot = {
@@ -85,6 +87,12 @@ export abstract class DevStore extends MediaStore {
         : [],
       outbox: [...outbox].reverse().map((mail, index, newestFirst) => {
         const purpose = mail.purpose ?? "signup";
+        // Password links each stand alone: used, expired or still usable.
+        if (purpose === "passwordReset") {
+          const link = this.db.resetLinks?.[new URLSearchParams(mail.link?.split("?")[1]).get("token") ?? ""];
+          const status = !link ? "만료" : link.used ? "사용됨" : link.expiresAt > now ? "유효" : "만료";
+          return { ...mail, purpose, status };
+        }
         // The newest mail of its purpose may still be usable; older ones were replaced.
         const latest = newestFirst.findIndex((item) => (item.purpose ?? "signup") === purpose) === index;
         const current = purpose === "signup" ? challenge : this.db.withdrawalChallenge;
@@ -129,6 +137,23 @@ export abstract class DevStore extends MediaStore {
   loginAs(profileId: string) {
     this.db.identity = this.accountKey(profileId);
     return this.simulateOAuthRedirect();
+  }
+
+  // ---- Sign-in methods (policy: 로그인 수단 연결) ----
+
+  /** Give the demo account a password, to try email sign-in without the mail link. */
+  setDemoPassword() {
+    const demo = this.db.accounts.demo;
+    if (!demo) throw new DataError("NOT_FOUND", "데모 계정이 없어요.", "notFound");
+    demo.password = DEMO_PASSWORD;
+    this.write();
+    return DEMO_PASSWORD;
+  }
+
+  /** The next social account linking answers linkConflict (it belongs to someone else). */
+  setLinkConflict(on: boolean) {
+    this.settings().linkConflict = on;
+    this.write();
   }
 
   // ---- Withdrawal (policy: 계정 탈퇴와 복구) ----

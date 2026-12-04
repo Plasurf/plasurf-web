@@ -28,7 +28,7 @@ const DAY = 86_400_000;
 test("withdrawal needs the mailed code and ends the session", async () => {
   const engine = useEngine();
   await accounts.session();
-  assert.equal(await accounts.email(), "surfer@example.com");
+  assert.equal((await accounts.account()).email, "surfer@example.com");
   const sent = await accounts.sendWithdrawalCode();
   await assert.rejects(accounts.scheduleWithdrawal(sent.challengeId, "000000"), fails("EMAIL_CODE_INVALID"));
   await assert.rejects(accounts.scheduleWithdrawal("other", DEMO_CODE), fails("EMAIL_CHALLENGE_UNAVAILABLE"));
@@ -65,7 +65,7 @@ test("signing in again offers the withdrawal back; one step cancels it and signs
   const { recoveryDeadline } = await accounts.scheduleWithdrawal(sent.challengeId, DEMO_CODE);
 
   const { authorizationUrl } = await accounts.startSocialLogin("kakao");
-  assert.equal(authorizationUrl, "/auth/result?result=withdrawalPending");
+  assert.equal(authorizationUrl, "/auth/oauth/result?provider=kakao&result=withdrawalPending");
   assert.equal((await accounts.session()).state, "anonymous", "no member session while pending");
   assert.deepEqual(await accounts.withdrawalRecovery(), { recoveryDeadline });
 
@@ -82,7 +82,7 @@ test("past the deadline signing in is refused and nothing can be recovered", asy
   const sent = await accounts.sendWithdrawalCode();
   await accounts.scheduleWithdrawal(sent.challengeId, DEMO_CODE);
   engine.shiftClock(31);
-  assert.equal((await accounts.startSocialLogin("kakao")).authorizationUrl, "/auth/result?result=accountUnavailable");
+  assert.equal((await accounts.startSocialLogin("kakao")).authorizationUrl, "/auth/oauth/result?provider=kakao&result=accountUnavailable");
   await assert.rejects(accounts.cancelWithdrawal(), fails("WITHDRAWAL_RECOVERY_UNAVAILABLE"));
   setMockEngine(undefined);
 });

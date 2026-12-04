@@ -2,7 +2,7 @@ import { api, ok } from "../api/client";
 import { clearAccess, refreshAccess, setAccess } from "../api/session";
 import { DataError } from "./errors";
 import { dataClient } from "./run";
-import type { ConsentKey, NewAccount, Session, SignupCode, SignupContext } from "./types";
+import type { AccountInfo, ConsentKey, NewAccount, OAuthProvider, Session, SignupCode, SignupContext } from "./types";
 
 /** Codes are 6 digits, valid 10 minutes, 10 tries each (policy: 이메일 본인 확인). */
 export const SIGNUP_CODE_MINUTES = 10;
@@ -11,6 +11,10 @@ export const SIGNUP_CODE_ATTEMPTS = 10;
 export const SIGNUP_SENDS_PER_10_MINUTES = 5;
 /** A scheduled withdrawal can be taken back for this many days (policy: 계정 탈퇴와 복구). */
 export const RECOVERY_DAYS = 30;
+/** A password link works this long after it was sent (policy: 비밀번호 재설정). */
+export const RESET_LINK_MINUTES = 30;
+/** Password links per address in the last hour. */
+export const RESET_PER_HOUR = 3;
 /** Signing in to a pending withdrawal allows taking it back for this long. */
 export const RECOVERY_SESSION_MINUTES = 30;
 
@@ -21,8 +25,16 @@ export type AccountsClient = {
   session(): Promise<Session>;
   /** Ends this login session. */
   logout(): Promise<void>;
-  /** Social sign-in; continue at the returned address. */
-  startSocialLogin(provider: "kakao"): Promise<{ authorizationUrl: string }>;
+  /**
+   * Email and password. A pending withdrawal fails with WITHDRAWAL_PENDING
+   * (409) and may then be cancelled (withdrawalRecovery); a wrong pair is
+   * INVALID_CREDENTIALS.
+   */
+  login(email: string, password: string): Promise<Session>;
+  /** Social sign-in; continue at the returned address (the result page). */
+  startSocialLogin(provider: OAuthProvider): Promise<{ authorizationUrl: string }>;
+  /** Starts an email sign-up (the social one starts from a first social sign-in). */
+  startEmailSignup(): Promise<void>;
   signupContext(): Promise<SignupContext>;
   /**
    * Sends a new code (the previous one stops working). Emails are compared
@@ -31,10 +43,20 @@ export type AccountsClient = {
   sendSignupCode(email: string): Promise<SignupCode>;
   /** A code works once; after 10 wrong tries a new one is needed. */
   verifySignupCode(email: string, code: string): Promise<{ verifiedEmail: string }>;
-  /** Account, first profile and accepted consents, all at once. */
+  /** Account, first profile and accepted consents, all at once. Email sign-ups send a password. */
   completeSignup(account: NewAccount): Promise<Session>;
-  /** The signed-in account's registered email (where account codes go). */
-  email(): Promise<string>;
+  /** Whether a username could be used now (members and sign-ups); it isn't held. */
+  checkUsername(username: string): Promise<{ normalizedUsername: string; available: boolean }>;
+  /** The signed-in account: registered email (where account mail goes) and sign-in methods. */
+  account(): Promise<AccountInfo>;
+  /** Links another social sign-in; continue at the returned address. */
+  linkProvider(provider: OAuthProvider): Promise<{ authorizationUrl: string }>;
+  /** Mails a password link; the answer never says whether the account exists. */
+  requestPasswordReset(email: string): Promise<void>;
+  /** A password link that can still be used: until when (LINK_INVALID otherwise). */
+  validateResetLink(token: string): Promise<{ expiresAt: string }>;
+  /** Sets the password from the link and ends every session; sign in again after. */
+  resetPassword(token: string, password: string): Promise<void>;
   /** Mails a withdrawal code to the registered email. */
   sendWithdrawalCode(): Promise<SignupCode>;
   /**
@@ -89,7 +111,15 @@ export const accounts = dataClient<AccountsClient>("accounts", {
       clearAccess();
     }
   },
+  async login(email, password) {
+    const access = await ok(api.POST("/auth/session", { params: { header: origin() }, body: { email, password } }));
+    setAccess(access);
+    return memberSession(access.expiresAt);
+  },
   startSocialLogin: (provider) => ok(api.POST("/auth/oauth/{provider}/login", { params: { path: { provider }, header: origin() }, body: {} })),
+  async startEmailSignup() {
+    await ok(api.POST("/signup-sessions", { params: { header: origin() } }));
+  },
   async signupContext() {
     const signup = await ok(api.GET("/signup-sessions/current"));
     return {
@@ -102,6 +132,7 @@ export const accounts = dataClient<AccountsClient>("accounts", {
         required: true as const,
       })),
       verifiedEmail: signup.emailVerified ? signup.email : null,
+      method: signup.signupMethod,
     };
   },
   sendSignupCode: (email) => ok(api.POST("/signup-sessions/current/email-challenges", { params: { header: origin() }, body: { email } })),
@@ -122,13 +153,27 @@ export const accounts = dataClient<AccountsClient>("accounts", {
       body: {
         username: account.username,
         ...(account.nickname ? { nickname: account.nickname } : {}),
+        ...(account.password !== undefined ? { password: account.password } : {}),
         consents: account.acceptedConsents.map(({ key, version }) => ({ code: key, version })),
       },
     }));
     setAccess(result);
     return { state: "authenticated", accountId: result.accountId, profileId: result.profileId, expiresAt: result.expiresAt };
   },
-  email: async () => (await ok(api.GET("/me/account"))).email,
+  checkUsername: (username) => ok(api.POST("/profile-username-checks", { body: { username } })),
+  async account() {
+    const account = await ok(api.GET("/me/account"));
+    return { email: account.email, providers: account.linkedProviders, hasPassword: account.hasPassword };
+  },
+  linkProvider: (provider) => ok(api.POST("/auth/oauth/{provider}/link", { params: { path: { provider }, header: origin() }, body: {} })),
+  async requestPasswordReset(email) {
+    await ok(api.POST("/auth/password-reset-requests", { body: { email } }));
+  },
+  validateResetLink: (token) => ok(api.POST("/auth/link-validations", { body: { token } })),
+  async resetPassword(token, password) {
+    await ok(api.POST("/auth/password-resets", { body: { token, password } }));
+    clearAccess();
+  },
   sendWithdrawalCode: () => ok(api.POST("/me/account/withdrawal/email-challenges")),
   async scheduleWithdrawal(challengeId, code) {
     const result = await ok(api.POST("/me/account/withdrawal", { body: { challengeId, code } }));

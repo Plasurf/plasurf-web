@@ -22,11 +22,12 @@ import { dataFunctionNames } from "@/lib/data/run";
 import type { FailureKind } from "@/lib/mock/engine";
 import { mockEngine } from "@/lib/mock/instance";
 import { DEMO_CODE } from "@/lib/mock/demo-code";
+import { DEMO_PASSWORD } from "@/lib/mock/store/dev";
 import { clearAllReviewDrafts } from "@/features/reviews/review-draft";
 import { formatDate } from "@/shared/ui/format";
 import { useUIStore } from "@/shared/ui/provider";
 
-const MAIL_PURPOSE = { signup: "가입", withdrawal: "탈퇴" } as const;
+const MAIL_PURPOSE = { signup: "가입", withdrawal: "탈퇴", passwordReset: "비밀번호" } as const;
 
 /** Where a simulated sign-in lands, like the real login result page. */
 const loginResultPath = (result: unknown) =>
@@ -205,16 +206,32 @@ export function MockPanel() {
           {signedIn && state.myReviews.length === 0 && <p className={styles.note}>남긴 리뷰가 없어요.</p>}
         </Section>
 
+        <Section title="로그인 수단">
+          <Action onClick={() => act(() => store.setDemoPassword(), "데모 계정 비밀번호를 정했어요")}>
+            데모 계정에 비밀번호 설정
+          </Action>
+          <p className={styles.note}>surfer@example.com / {DEMO_PASSWORD} 로 이메일 로그인할 수 있어요.</p>
+          <label className={styles.toggle}>
+            <input type="checkbox" checked={!!state.settings.linkConflict} onChange={(event) => act(() => store.setLinkConflict(event.target.checked))} />
+            다음 소셜 연결은 충돌 (다른 계정에 연결된 소셜 계정)
+          </label>
+          <p className={styles.note}>데모 계정은 카카오만 연결돼 있어요. 로그인 화면에서 네이버·구글을 누르면 연결이 필요하다는 결과가 나와요.</p>
+        </Section>
+
         <Section title="메일함">
-          <p className={styles.note}>실제로 보내지 않는 인증 메일(가입·탈퇴)이에요. 코드는 항상 {DEMO_CODE}.</p>
+          <p className={styles.note}>실제로 보내지 않는 메일(가입·탈퇴 코드, 비밀번호 링크)이에요. 코드는 항상 {DEMO_CODE}.</p>
           {state.outbox.length === 0 && <p className={styles.note}>받은 메일 없음</p>}
           {state.outbox.slice(0, 5).map((mail) => (
             <div key={mail.id} className={styles.item}>
               <span>
-                {MAIL_PURPOSE[mail.purpose]} · {mail.to} · <b>{mail.code}</b>
+                {MAIL_PURPOSE[mail.purpose]} · {mail.to}{mail.code && <> · <b>{mail.code}</b></>}
                 <small>{new Date(mail.sentAt).toLocaleTimeString("ko-KR")} 발송</small>
               </span>
-              <span className={mail.status === "유효" ? styles.ok : styles.off}>{mail.status}</span>
+              {mail.link && mail.status === "유효" ? (
+                <Action onClick={() => { setOpen(false); router.push(mail.link!); }}>링크 열기</Action>
+              ) : (
+                <span className={mail.status === "유효" ? styles.ok : styles.off}>{mail.status}</span>
+              )}
             </div>
           ))}
           <div className={styles.row}>

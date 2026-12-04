@@ -27,9 +27,7 @@ export abstract class ProfilesStore extends AccountsStore {
       const problem = usernameProblem(name);
       if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
       if (name !== next.username) {
-        const taken = [...otherProfiles, ...Object.values(this.db.accounts).map(({ profile }) => profile)]
-          .some((profile) => profile.username === name);
-        if (taken || (this.db.usernameHolds[name] ?? 0) > this.now())
+        if (this.usernameTaken(name))
           throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
         released = next.username;
         next.username = name;

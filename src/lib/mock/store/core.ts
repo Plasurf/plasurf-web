@@ -8,11 +8,16 @@ import { tooLongMessage } from "../../data/text";
 import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
-import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type Storage, type StoredFollowRequest } from "./database";
+import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
 
 /** The error for text over its limit (see tooLongMessage). */
 /** The API's default page size (limit 1–100, default 20). */
 export const DEFAULT_PAGE = 20;
+
+/** Social sign-ins of an account; ones saved before this field signed up with Kakao. */
+export function providersOf(account: Account): OAuthProvider[] {
+  return account.providers ?? ["kakao"];
+}
 
 export function tooLong(code: string, subject: string, max: number) {
   return new DataError(code, tooLongMessage(subject, max), "invalid");
@@ -164,15 +169,24 @@ export abstract class StoreCore {
   }
 
   /**
-   * The provider answered. A pending withdrawal doesn't sign in: within its
-   * deadline it gets the recovery cookie (withdrawalPending), after it nothing
-   * (accountUnavailable).
+   * The provider answered for the person at this browser (`db.identity`).
+   * - an account with this provider linked signs in (a pending withdrawal
+   *   gets the recovery cookie instead: withdrawalPending; past its deadline
+   *   accountUnavailable)
+   * - an account without it: linkRequired (sign in another way, then link)
+   * - nobody yet: signupRequired
    */
-  simulateOAuthRedirect(): "signedIn" | "signupRequired" | "withdrawalPending" | "accountUnavailable" {
+  simulateOAuthRedirect(provider: OAuthProvider = "kakao"): "signedIn" | "signupRequired" | "linkRequired" | "withdrawalPending" | "accountUnavailable" {
     const account = this.db.accounts[this.db.identity];
     this.db.challenge = null;
     this.db.verifiedEmail = null;
     this.db.withdrawalRecovery = null;
+    this.db.signupMethod = null;
+    if (account && !providersOf(account).includes(provider)) {
+      this.db.session = { state: "anonymous" };
+      this.persist();
+      return "linkRequired";
+    }
     if (account?.withdrawal) {
       this.db.session = { state: "anonymous" };
       const pending = Date.parse(account.withdrawal.recoveryDeadline) > this.now();
@@ -180,9 +194,12 @@ export abstract class StoreCore {
       this.persist();
       return pending ? "withdrawalPending" : "accountUnavailable";
     }
-    this.db.session = account
-      ? memberSession(this.db.identity, account.profile.id, this.now())
-      : { state: "signupRequired", expiresAt: expires(this.now()) };
+    if (account) {
+      this.db.session = memberSession(this.db.identity, account.profile.id, this.now());
+    } else {
+      this.db.session = { state: "signupRequired", expiresAt: expires(this.now()) };
+      this.db.signupMethod = { kind: "social", provider };
+    }
     this.persist();
     return account ? "signedIn" : "signupRequired";
   }
