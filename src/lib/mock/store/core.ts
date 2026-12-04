@@ -292,10 +292,17 @@ export abstract class StoreCore {
     });
   }
 
+  /**
+   * Policy: 장소 저장 사실과 대표 리뷰. Public records for any member (approved
+   * followers of a private profile), close-friend records only for profiles
+   * the author named a close friend, private records for nobody else.
+   */
   protected canReadPlaceRecord(viewer: Account, owner: Account, record: PlaceRecord) {
     if (viewer.profile.id === owner.profile.id) return true;
-    return !owner.profile.restricted && record.visibility === "public" &&
-      (owner.profile.visibility !== "private" || viewer.followingIds.includes(owner.profile.id));
+    if (owner.profile.restricted || this.blocked(viewer, owner.profile.id)) return false;
+    if (owner.profile.visibility === "private" && !viewer.followingIds.includes(owner.profile.id)) return false;
+    if (record.visibility === "public") return true;
+    return record.visibility === "closeFriends" && owner.closeFriendIds.includes(viewer.profile.id);
   }
 
   protected profileReviews(viewer: Account, profileId: string, placeId?: string): ReviewEntry[] {

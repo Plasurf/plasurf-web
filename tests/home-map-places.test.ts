@@ -50,9 +50,9 @@ test("reasons follow priority and places are ordered by their strongest reason",
 
 test("filters keep places with that reason and counts cover every filter", () => {
   const opened = buildHomeMap([], mapHighlights(now, feed), "opened");
-  assert.deepEqual(opened.places.map((p) => p.id), ["p13", "p9", "p10"]);
-  assert.deepEqual(opened.counts, { all: 10, review: 4, trending: 4, opened: 3 });
-  assert.equal(opened.all.length, 10);
+  assert.deepEqual(opened.places.map((p) => p.id), ["p13", "p9", "p10", "p15"]);
+  assert.deepEqual(opened.counts, { all: 11, review: 4, trending: 4, opened: 4 });
+  assert.equal(opened.all.length, 11);
   // OPEN lasts 30 days from the opening date.
   const day = 86_400_000;
   assert.equal(isOpenNow(new Date(now - 29 * day).toISOString(), now), true);

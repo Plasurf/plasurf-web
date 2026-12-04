@@ -106,6 +106,13 @@ export function MockPanel() {
             <Action onClick={() => act(() => store.loginAsDemo(), "데모 계정으로 로그인했어요.", "/")}>데모 계정으로 로그인</Action>
             <Action onClick={() => act(() => store.startNewSignup(), "새 사람으로 가입을 시작해요.", "/signup")}>새 사람으로 가입 시작</Action>
           </div>
+          {state.accounts.length > 1 && <p className={styles.label}>이 브라우저의 계정 (다른 회원 입장에서 보기)</p>}
+          {state.accounts.length > 1 && state.accounts.map((item) => (
+            <div key={item.profileId} className={styles.item}>
+              <span>@{item.username}{item.current ? " · 현재" : ""}</span>
+              <Action onClick={() => act(() => store.loginAs(item.profileId), `@${item.username}로 로그인했어요.`, "/")} disabled={item.current}>로그인</Action>
+            </div>
+          ))}
           {signedIn && (
             <label className={styles.toggle}>
               <input

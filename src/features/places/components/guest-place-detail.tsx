@@ -6,11 +6,12 @@ import { ArrowLeft, PenLine } from "lucide-react";
 import { LoginPrompt } from "@/features/auth/components/login-prompt";
 import { SaveButton } from "@/features/places/components/save-button";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
-import { PlaceImage } from "@/shared/ui/place-image";
 import { usePlace, usePlaceDescription } from "../queries";
 import { BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
 import { AddressCopyButton } from "./address-copy-button";
+import { PlacePhotos } from "./place-photos";
+import { regionName } from "../location";
 import { PlaceLocation } from "./place-location";
 
 /**
@@ -41,15 +42,18 @@ export function GuestPlaceDetail({ id }: { id: string }) {
         장소 둘러보기
       </Link>
       <div className="place-introduction">
-        <div className="place-cover">
-          <PlaceImage src={place.photo?.url} alt={`${place.name} 공간 예시`} />
-        </div>
+        <PlacePhotos place={place} />
         <section className="place-overview">
           <div className="place-topline">
             <span className="place-category">
               <b>{place.primaryType.name}</b>
-              <i />
-              서울, 성수
+              {/* With no address, the area shows in the location line instead. */}
+              {(place.address ?? place.lotAddress) && regionName(place.region) && (
+                <>
+                  <i />
+                  {regionName(place.region)}
+                </>
+              )}
               <BusinessStatusBadge status={place.businessStatus} />
             </span>
           </div>
@@ -61,7 +65,7 @@ export function GuestPlaceDetail({ id }: { id: string }) {
             <SaveButton id={id} className="place-save-icon" />
           </div>
           {description && <p className="place-overview-description">{description}</p>}
-          <AddressCopyButton address={place.address} />
+          <AddressCopyButton place={place} />
           <button type="button" className="place-write-link" aria-haspopup="dialog" onClick={() => setAsking(true)}>
             <PenLine size={16} />
             리뷰 쓰기

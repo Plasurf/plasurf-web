@@ -37,10 +37,12 @@ export function ExplorePlaceCard({ place }: { place: Place }) {
           </span>
         </div>
         <div className={styles.footer}>
-          <p className={styles.address}>
-            <MapPin size={14} aria-hidden="true" />
-            <span>{place.address}</span>
-          </p>
+          {place.address && (
+            <p className={styles.address}>
+              <MapPin size={14} aria-hidden="true" />
+              <span>{place.address}</span>
+            </p>
+          )}
           {savedCount !== null && (
             <span className={styles.savedCount}>
               <UsersRound size={14} aria-hidden="true" />

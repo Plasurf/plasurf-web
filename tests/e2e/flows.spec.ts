@@ -375,14 +375,14 @@ test("a place is chosen before publishing posts, and each place shows its own po
   await expect(page.getByRole("tabpanel").getByRole("article", { name: "게시글", exact: true })).toHaveCount(3);
   await expect(page.getByRole("link", { name: "리뷰 쓰기", exact: true })).toBeVisible();
 
+  // The home feed shows the profiles I follow, not my own posts (scenario: 홈 피드).
   await page.getByRole("link", { name: "홈", exact: true }).click();
-  await expect(simple).toBeVisible();
-  await expect(attached).toBeVisible();
   const reviews = page.getByRole("article", { name: "장소 리뷰", exact: true });
   await expect(reviews).toHaveCount(8);
   await expect(reviews.first().getByTitle("장소 리뷰")).toBeVisible();
   await expect(reviews.first().getByText("장소 리뷰", { exact: true })).toHaveCount(0);
-  await expect(attached.getByTitle("장소 리뷰")).toHaveCount(0);
+  await expect(simple).toHaveCount(0);
+  await expect(attached).toHaveCount(0);
 });
 
 test("profile photo preview, cancel and persisted save keep the centered design", async ({

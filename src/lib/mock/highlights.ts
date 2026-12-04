@@ -41,7 +41,7 @@ export function mapHighlights(now = Date.now(), followingReviews: ReviewEntry[] 
     place: place(id),
     openedAt: new Date(now - daysAgo * DAY).toISOString(),
   });
-  const openings = [opened("p9", 4), opened("p10", 9), opened("p13", 2)]
+  const openings = [opened("p9", 4), opened("p10", 9), opened("p13", 2), opened("p15", 10)]
     .filter((item) => item.kind === "opened" && isOpenNow(item.openedAt, now));
   return [
     ...fresh,

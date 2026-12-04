@@ -74,8 +74,8 @@ export type BusinessStatus = "operating" | "suspended" | "closed";
 export type Place = {
   id: string;
   name: string;
-  /** Full road address (목록에서는 축약할 수 있다). */
-  address: string;
+  /** Road address (도로명주소); null when the place has none. */
+  address: string | null;
   position: Position;
   /** The representative category. */
   primaryType: Category;
@@ -91,10 +91,19 @@ export type Place = {
 
 /** The public information on a place's own page. */
 export type PlaceInfo = Omit<Place, "savedByMe" | "savedByFollowing" | "savedMemberCount"> & {
-  /** Floor, unit or entrance (최대 100자), shown apart from the address. */
+  /** Lot-number address (지번주소), shown when there is no road address. */
+  lotAddress: string | null;
+  /** Floor, unit or entrance (방문 안내, 최대 100자), shown apart from the address. */
   locationDetail: string | null;
+  /** The confirmed administrative area; null when none was confirmed. */
+  region: Region | null;
+  /** Public photos in the order an operator set; the first is the card photo. */
+  photos: { url: string }[];
   additionalTypes: Category[];
 };
+
+/** Administrative area names; a level that wasn't confirmed is null. */
+export type Region = { sido: string | null; sigungu: string | null; eupmyeondong: string | null };
 
 export type SavedPlaceIconOption = { code: string; label: string };
 

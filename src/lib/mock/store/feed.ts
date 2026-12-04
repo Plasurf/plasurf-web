@@ -16,8 +16,8 @@ export abstract class FeedStore extends ProfilesStore {
 
   homeFeed(): FeedItem[] {
     const account = this.account();
-    // Posts of profiles I follow (and mine), as in the feed's review rule.
-    const following = new Set([account.profile.id, ...account.followingIds]);
+    // Posts of profiles I follow, as in the feed's review rule (policy: 홈 피드).
+    const following = new Set(account.followingIds);
     const items: FeedItem[] = [
       ...this.feedReviews().map((entry): FeedItem => ({ kind: "review", entry })),
       ...this.visiblePosts(account).filter((post) => following.has(post.author.id)).map((post): FeedItem => ({ kind: "post", post })),

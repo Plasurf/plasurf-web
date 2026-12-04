@@ -1,4 +1,4 @@
-import type { Category, Place } from "../data/types";
+import type { Category, Place, PlaceInfo, Region } from "../data/types";
 
 export const types: Category[] = [
   { code: "cafe", name: "카페", iconCode: "coffee" },
@@ -97,9 +97,14 @@ const samples = [
   ["p12", "뚝섬 피크닉 마당", "서울 성동구 뚝섬로 290", 37.5408, 127.0425, "park", null, 152],
   ["p13", "갤러리 소소", "서울 성동구 성수일로8길 30", 37.5469, 127.0538, "culture", null, 37],
   ["p14", "골목 끝 바", "서울 성동구 성수이로14길 6", 37.5451, 127.0559, "bar", null, 22],
+  // Edge cases shared with the admin console's catalog (places 15~18).
+  ["p15", "북촌 한옥 찻집", null, 37.5852, 126.9818, "cafe", null, 6],
+  ["p16", "망원 한강 쉼터", null, 37.556, 126.895, "park", null, 11],
+  ["p17", "탑동 바다 서점", "제주특별자치도 제주시 탑동로 2", 33.5156, 126.5219, "bookstore", null, 3],
+  ["p18", "신사 와인 셀러", "서울 강남구 압구정로10길 5", 37.5243, 127.0227, "bar", null, 19],
 ] as const;
 
-export const places: Place[] = samples.map(
+export const places: Place[] = (samples as readonly (readonly [string, string, string | null, number, number, string, string | null, number])[]).map(
   ([id, name, address, latitude, longitude, type, photo, count]) => ({
     id,
     name,
@@ -130,4 +135,54 @@ export const descriptions: Record<string, string> = {
   p12: "돗자리를 펴고 쉬기 좋은 강변 잔디밭. 주말 오후에는 작은 플리마켓이 열려요.",
   p13: "젊은 작가의 작은 전시가 2주마다 바뀌는 공간. 창밖으로 성수 골목이 보여요.",
   p14: "늦은 저녁 조용히 한 잔 하기 좋은 작은 바. 계절 칵테일과 가벼운 안주가 있어요.",
+  p15: "한옥 마당이 보이는 작은 찻집. 계절 차와 다식을 천천히 즐겨요.",
+  p16: "강바람이 시원한 잔디 쉼터. 해 질 무렵 산책하기 좋아요.",
 };
+
+// Place details beyond the summary (policy: 공용 장소 정보). Regions follow
+// the admin console's mock reverse geocoding: the dong when close to a known
+// centre, only the district a little further, nothing otherwise.
+const DONG_CENTERS = [
+  { sido: "서울특별시", sigungu: "성동구", eupmyeondong: "성수1가1동", latitude: 37.5468, longitude: 127.043 },
+  { sido: "서울특별시", sigungu: "성동구", eupmyeondong: "성수1가2동", latitude: 37.544, longitude: 127.051 },
+  { sido: "서울특별시", sigungu: "성동구", eupmyeondong: "성수2가1동", latitude: 37.543, longitude: 127.056 },
+  { sido: "서울특별시", sigungu: "성동구", eupmyeondong: "성수2가3동", latitude: 37.547, longitude: 127.056 },
+  { sido: "서울특별시", sigungu: "마포구", eupmyeondong: "서교동", latitude: 37.5555, longitude: 126.919 },
+  { sido: "서울특별시", sigungu: "종로구", eupmyeondong: "삼청동", latitude: 37.585, longitude: 126.982 },
+  { sido: "서울특별시", sigungu: "강남구", eupmyeondong: "신사동", latitude: 37.524, longitude: 127.023 },
+];
+
+function regionOf({ latitude, longitude }: Place["position"]): Region | null {
+  const km = (c: (typeof DONG_CENTERS)[number]) => {
+    const rad = Math.PI / 180;
+    const h = Math.sin(((c.latitude - latitude) * rad) / 2) ** 2 +
+      Math.cos(latitude * rad) * Math.cos(c.latitude * rad) * Math.sin(((c.longitude - longitude) * rad) / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(h));
+  };
+  const nearest = DONG_CENTERS.map((c) => ({ c, d: km(c) })).sort((a, b) => a.d - b.d)[0];
+  if (nearest.d > 4) return null;
+  const { sido, sigungu, eupmyeondong } = nearest.c;
+  return { sido, sigungu, eupmyeondong: nearest.d <= 0.8 ? eupmyeondong : null };
+}
+
+const extra: Record<string, { lotAddress?: string; locationDetail?: string; photos?: string[] }> = {
+  p1: { photos: ["cafe-1.jpg", "coffee.jpg"] },
+  p3: { photos: ["books.jpg", "gallery.jpg"] },
+  p11: { photos: ["table.jpg", "restaurant.jpg"] },
+  p15: { lotAddress: "서울 종로구 삼청동 35-1", locationDetail: "골목 안쪽 파란 대문" },
+  p18: { locationDetail: "지하 1층" },
+};
+
+/** The full public information of a place. */
+export function placeInfo(place: Place): Omit<PlaceInfo, "additionalTypes"> {
+  const { savedByMe: _saved, savedByFollowing: _following, savedMemberCount: _count, ...summary } = place;
+  const more = extra[place.id] ?? {};
+  const photos = more.photos?.map((file) => ({ url: `/images/${file}` })) ?? (place.photo ? [{ url: place.photo.url }] : []);
+  return {
+    ...summary,
+    lotAddress: more.lotAddress ?? null,
+    locationDetail: more.locationDetail ?? null,
+    region: regionOf(place.position),
+    photos,
+  };
+}

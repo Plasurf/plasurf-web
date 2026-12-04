@@ -1,4 +1,5 @@
 "use client";
+import { placeLocationText } from "@/features/places/location";
 import { IMAGE_ACCEPT } from "@/lib/data/media";
 import { MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
@@ -194,7 +195,7 @@ export function ReviewEditor({ id }: { id: string }) {
             <MapPin size={20} strokeWidth={1.6} />
             <div>
               <strong>{detail.place.name}</strong>
-              <span>{detail.place.address}</span>
+              <span>{placeLocationText(detail.place)?.text}</span>
             </div>
             <Check size={17} />
           </div>

@@ -58,7 +58,7 @@ export function HomePlaceFeed({
               <ChevronRight size={17} aria-hidden="true" />
             </Link>
           </h2>
-          <p>{place.address}</p>
+          {place.address && <p>{place.address}</p>}
           <Link
             href={nearbyMapHref(place.position)}
             className={`text-link ${styles.nearbyLink}`}

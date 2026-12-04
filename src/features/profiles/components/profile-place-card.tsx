@@ -1,4 +1,5 @@
 "use client";
+import { typeAndAddress } from "@/features/places/location";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
 
@@ -80,11 +81,15 @@ export function ProfilePlaceCard({
           </Link>
           <p
             className={styles.location}
-            title={`${place.primaryType.name} · ${place.address}`}
+            title={typeAndAddress(place.primaryType.name, place.address)}
           >
             <span>{place.primaryType.name}</span>
-            <span aria-hidden="true"> · </span>
-            {place.address}
+            {place.address && (
+              <>
+                <span aria-hidden="true"> · </span>
+                {place.address}
+              </>
+            )}
           </p>
         </div>
         <div className={styles.record}>

@@ -20,8 +20,9 @@ import { usePlaceRecordEditor } from "../use-place-record-editor";
 import { usePlaceDescription } from "../queries";
 import { Avatar, EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 
-import { PlaceImage } from "@/shared/ui/place-image";
 import { AddressCopyButton } from "./address-copy-button";
+import { PlacePhotos } from "./place-photos";
+import { regionName } from "../location";
 import { FriendReviewsTab } from "./friend-reviews-tab";
 import { MyReviewSummary } from "./my-review-summary";
 import { PlaceLocation } from "./place-location";
@@ -98,15 +99,18 @@ function MemberPlaceDetail({
         장소 둘러보기
       </Link>
       <div className="place-introduction">
-        <div className="place-cover">
-          <PlaceImage src={place.photo?.url} alt={`${place.name} 공간 예시`} />
-        </div>
+        <PlacePhotos place={place} />
         <section className="place-overview">
           <div className="place-topline">
             <span className="place-category">
               <b>{place.primaryType.name}</b>
-              <i />
-              서울, 성수
+              {/* With no address, the area shows in the location line instead. */}
+              {(place.address ?? place.lotAddress) && regionName(place.region) && (
+                <>
+                  <i />
+                  {regionName(place.region)}
+                </>
+              )}
               <BusinessStatusBadge status={place.businessStatus} />
             </span>
             <button
@@ -137,8 +141,8 @@ function MemberPlaceDetail({
             <h1>{place.name}</h1>
             <SaveButton id={id} className="place-save-icon" />
           </div>
-          <p className="place-overview-description">{description}</p>
-          <AddressCopyButton address={place.address} />
+          {description && <p className="place-overview-description">{description}</p>}
+          <AddressCopyButton place={place} />
           {record.memo ? (
             <PlaceMemoNote
               key={record.memo}

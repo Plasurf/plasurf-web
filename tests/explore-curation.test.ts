@@ -26,6 +26,6 @@ test("type shelves count places and fall back past photo-less covers", () => {
 });
 
 test("places of a type are ordered by how many people saved them", () => {
-  assert.deepEqual(placesOfType(places, "cafe").map((p) => p.id), ["p1", "p2", "p6", "p9"]);
+  assert.deepEqual(placesOfType(places, "cafe").map((p) => p.id), ["p1", "p2", "p6", "p9", "p15"]);
   assert.deepEqual(placesOfType(places, "unknown"), []);
 });

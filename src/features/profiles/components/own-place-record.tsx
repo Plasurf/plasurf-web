@@ -1,4 +1,5 @@
 "use client";
+import { typeAndAddress } from "@/features/places/location";
 
 import type { MyPlaceEntry } from "@/lib/data/types";
 import { useState } from "react";
@@ -34,7 +35,7 @@ export function OwnPlaceRecord({
             {place.name}
           </Link>
         </h3>
-        <p>{place.primaryType.name} · {place.address}</p>
+        <p>{typeAndAddress(place.primaryType.name, place.address)}</p>
       </div>
       {review && (
         <section className={styles.review} aria-label="내 리뷰">

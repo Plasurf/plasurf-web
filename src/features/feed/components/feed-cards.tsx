@@ -288,7 +288,7 @@ function PlaceReviewCard({
           <div className="feed-share-place">
             <PlaceImage src={place.photo?.url} />
             <h3>{place.name}</h3>
-            <p>{place.address}</p>
+            {place.address && <p>{place.address}</p>}
           </div>
           <button className="button full-width" onClick={copy}>
             장소 링크 복사

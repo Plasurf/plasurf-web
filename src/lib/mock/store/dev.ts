@@ -14,6 +14,8 @@ export type DevSnapshot = {
   session:
     | { state: "anonymous" | "signupRequired" }
     | { state: "authenticated"; username: string; visibility: "public" | "private"; restricted: boolean };
+  /** Accounts made in this browser (the demo and signed-up ones). */
+  accounts: { profileId: string; username: string; current: boolean }[];
   myReviews: { placeId: string; placeName: string; restricted: boolean }[];
   sentRequests: { id: string; username: string }[];
   outbox: (OutboxMail & { status: "유효" | "만료" | "사용됨" | "교체됨" })[];
@@ -49,6 +51,9 @@ export abstract class DevStore extends MediaStore {
       session: account
         ? { state: "authenticated", username: account.profile.username, visibility: account.profile.visibility, restricted: account.profile.restricted }
         : { state: session.state === "signupRequired" && new Date(session.expiresAt).getTime() > now ? "signupRequired" : "anonymous" },
+      accounts: Object.values(this.db.accounts).map(({ profile }) => ({
+        profileId: profile.id, username: profile.username, current: profile.id === account?.profile.id,
+      })),
       myReviews: account
         ? Object.values(account.records).flatMap((record) => record.representativeRecord ? [{
           placeId: record.placeId,
@@ -96,6 +101,14 @@ export abstract class DevStore extends MediaStore {
   /** Sign in as the seeded demo account. */
   loginAsDemo() {
     this.db.identity = "demo";
+    this.simulateOAuthRedirect();
+  }
+
+  /** Sign in as another account made in this browser, to see things from its side. */
+  loginAs(profileId: string) {
+    const key = Object.keys(this.db.accounts).find((id) => this.db.accounts[id].profile.id === profileId);
+    if (!key) throw new DataError("NOT_FOUND", "그 계정이 없어요.", "notFound");
+    this.db.identity = key;
     this.simulateOAuthRedirect();
   }
 

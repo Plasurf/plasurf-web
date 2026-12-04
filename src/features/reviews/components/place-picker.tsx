@@ -78,7 +78,7 @@ export function PlacePicker({ onClose, onSelect, forPost = false }: {
               <PlaceImage src={p.photo?.url} />
               <span>
                 <strong>{p.name}</strong>
-                <small>{p.address}</small>
+                {p.address && <small>{p.address}</small>}
               </span>
             </button>
           ))}

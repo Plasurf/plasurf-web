@@ -1,4 +1,5 @@
 "use client";
+import { typeAndAddress } from "@/features/places/location";
 
 import type { ProfileView } from "@/lib/data/types";
 import Link from "next/link";
@@ -83,7 +84,7 @@ export function ProfilePreview({
           <PlaceImage src={place.photo?.url} />
           <span>
             <strong>{place.name}</strong>
-            <small>{place.primaryType.name} · {place.address}</small>
+            <small>{typeAndAddress(place.primaryType.name, place.address)}</small>
           </span>
         </Link>
       ))}

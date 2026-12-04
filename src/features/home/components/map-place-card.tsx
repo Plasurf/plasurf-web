@@ -108,7 +108,7 @@ function ReasonBody({ reason, place, now }: { reason: MapReason; place: Place; n
   if (reason.kind === "search")
     return (
       <div className={styles.body}>
-        <p className={styles.address}><MapPin size={13} aria-hidden="true" />{place.address}</p>
+        {place.address && <p className={styles.address}><MapPin size={13} aria-hidden="true" />{place.address}</p>}
         {place.savedMemberCount !== null && (
           <p className={styles.muted}>{place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
         )}

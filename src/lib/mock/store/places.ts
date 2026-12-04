@@ -3,7 +3,7 @@ import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import type { AreaPlaces, AreaQuery, MapHighlight, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
-import { descriptions } from "../catalog";
+import { descriptions, placeInfo } from "../catalog";
 import { suggestedProfiles } from "../suggestions";
 import { normalizeText, textLength } from "../../data/text";
 import { otherProfiles } from "./database";
@@ -47,9 +47,8 @@ export abstract class PlacesStore extends RecordsStore {
     const viewer = this.viewer();
     const place = places.find((item) => item.id === id);
     if (!place) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
-    const { savedByMe: _saved, savedByFollowing: _following, savedMemberCount: _count, ...info } = place;
     return {
-      place: { ...info, locationDetail: null, additionalTypes: [] },
+      place: { ...placeInfo(place), additionalTypes: [] },
       savedMemberCount: viewer ? this.summary(place, viewer).savedMemberCount : null,
       myRecord: viewer ? viewer.records[place.id] ?? emptyRecord(place.id) : null,
     };
@@ -90,7 +89,10 @@ export abstract class PlacesStore extends RecordsStore {
     const following = viewer
       ? this.followingReviews(viewer).map((entry) => ({ ...entry, place: this.summary(entry.place, viewer) }))
       : [];
-    return mapHighlights(now, following).map((item) => item.kind === "new" ? item : { ...item, place: this.placeFor(item.place, viewer) });
+    // Guests get OPEN only (scenario: 지도 하이라이트); NEW and HOT are member views.
+    return mapHighlights(now, following)
+      .filter((item) => viewer || item.kind === "opened")
+      .map((item) => item.kind === "new" ? item : { ...item, place: this.placeFor(item.place, viewer) });
   }
 
   /** Places to suggest: not closed and not already saved by the viewer. */

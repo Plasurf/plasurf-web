@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MockEngine } from "../src/lib/mock/engine";
+import { consents, DEMO_CODE, MockEngine } from "../src/lib/mock/engine";
 import { DataError } from "../src/lib/data/errors";
 import { textLength } from "../src/lib/data/text";
 import type { ProfilePatch } from "../src/lib/data/types";
@@ -154,4 +154,45 @@ test("a review seen on a public profile I don't follow can be reported", async (
   const target = { kind: "review" as const, reviewId: review.id };
   const receipt = store.report({ target, version: store.reportSnapshot(target).version, reason: "spam" });
   assert.equal(receipt.alreadyReported, false);
+});
+
+test("close-friend records: only profiles the author named close friends (policy: 장소 저장 사실과 대표 리뷰)", () => {
+  const store = setup();
+  // A second member signs up; then the demo account writes a close-friends record.
+  store.startNewSignup();
+  store.sendSignupCode("reader@example.com");
+  store.verifySignupCode("reader@example.com", DEMO_CODE);
+  store.completeSignup({ email: "reader@example.com", username: "reader", nickname: null,
+    acceptedConsents: consents.map(({ key, version }) => ({ key, version })) });
+  const reader = store.myProfile().id;
+  store.loginAsDemo();
+  const demo = store.myProfile().id;
+  store.updatePlaceRecord("p13", { saved: true, visibility: "closeFriends", representativeRecord: { review: "친한 친구에게만" } });
+  store.follow(reader);
+  const readerSeesIt = () => {
+    store.loginAs(reader);
+    try {
+      return store.profileSavedPlaces(demo).some((place) => place.id === "p13");
+    } finally {
+      store.loginAsDemo();
+    }
+  };
+  assert.equal(readerSeesIt(), false, "not a close friend yet");
+  store.setCloseFriend(reader, true);
+  assert.equal(readerSeesIt(), true, "visible to a named close friend");
+  store.updatePlaceRecord("p13", { visibility: "private" });
+  assert.equal(readerSeesIt(), false, "private records stay hidden");
+});
+
+test("the home feed shows the profiles I follow, not my own posts (policy: 홈 피드)", () => {
+  const store = setup();
+  const mine = store.createPost({ placeId: "p1", text: "내가 쓴 글", photoIds: [] });
+  assert.ok(!store.homeFeed().some((item) => item.kind === "post" && item.post.id === mine.id));
+});
+
+test("guests see OPEN only among map highlights", () => {
+  const store = setup();
+  store.logout();
+  const kinds = new Set(store.placeHighlights().map((item) => item.kind));
+  assert.deepEqual([...kinds], ["opened"]);
 });

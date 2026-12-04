@@ -7,6 +7,7 @@ import composerStyles from "@/features/reviews/components/review-composer.module
 import { Avatar, EmptyState, Loading } from "@/shared/ui/components";
 import { ComposerMedia } from "@/shared/ui/composer-media";
 import { usePostComposer } from "../use-post-composer";
+import { placeLocationText } from "@/features/places/location";
 export function PostEditor({ placeId }: { placeId: string }) {
   const { router, profile, placeQuery, place, placeHref, text, setText, photos, error, busy, media, textCount, tooLong, hasContent, publish } =
     usePostComposer(placeId);
@@ -61,7 +62,7 @@ export function PostEditor({ placeId }: { placeId: string }) {
           </div>
           <div className="post-location">
             <MapPin size={20} aria-hidden="true" />
-            <div><strong>{place.name}</strong><span>{place.address}</span></div>
+            <div><strong>{place.name}</strong><span>{placeLocationText(place)?.text}</span></div>
           </div>
           <textarea
             ref={captionRef}
