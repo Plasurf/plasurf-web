@@ -6,16 +6,18 @@ import { imageProblem, media } from "@/lib/data/media";
 
 type Photo = MediaRef;
 
-export function useComposerMedia({ photos, maxPhotos, onPhotosChange, busy, onError }: {
+export function useComposerMedia({ photos, maxPhotos, onPhotosChange, busy, onError, startTextOnly = false }: {
   photos: Photo[];
   /** The content's photo limit (policy: 10 for reviews and posts). */
   maxPhotos: number;
   onPhotosChange: (photos: Photo[]) => void;
   busy: boolean;
   onError: (message: string) => void;
+  /** Open without the photo area (editing something that has no photos). */
+  startTextOnly?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
-  const [textOnly, setTextOnly] = useState(false);
+  const [textOnly, setTextOnly] = useState(startTextOnly);
   const [dragging, setDragging] = useState(false);
   const [activePhoto, setActivePhoto] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);

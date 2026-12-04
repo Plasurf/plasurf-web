@@ -64,6 +64,7 @@ export const keys = {
   homeFeed: (a: string | null) => scoped(a, SCOPE.reviewFeed, "home"),
   posts: (a: string | null) => scoped(a, SCOPE.posts),
   placePosts: (a: string | null, placeId: string) => scoped(a, SCOPE.posts, placeId),
+  post: (a: string | null, postId: string) => scoped(a, SCOPE.posts, "post", postId),
 
   // People
   person: (a: string | null, id: string) => scoped(a, SCOPE.person, id),

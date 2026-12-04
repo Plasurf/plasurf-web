@@ -6,6 +6,9 @@ import { friends, profileSummary } from "./data";
 export type StoredPost = Pick<Post, "id" | "text" | "photos" | "createdAt"> & {
   profileId: string;
   placeId: string | null;
+  /** Set on the first edit (older saved posts have neither). */
+  updatedAt?: string;
+  version?: number;
 };
 
 export const samplePosts: StoredPost[] = [
@@ -36,9 +39,11 @@ export const samplePosts: StoredPost[] = [
 ];
 
 export function postSummary(post: StoredPost, author: ProfileInfo, place: Place): Post {
-  const { profileId: _profileId, placeId: _placeId, ...content } = post;
+  const { profileId: _profileId, placeId: _placeId, updatedAt, version, ...content } = post;
   return {
     ...content,
+    updatedAt: updatedAt ?? post.createdAt,
+    version: version ?? 1,
     author: profileSummary(author),
     place: { id: place.id, name: place.name, address: place.address },
   };

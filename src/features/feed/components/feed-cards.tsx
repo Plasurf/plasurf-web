@@ -7,6 +7,7 @@ import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
 import { useMyProfile } from "@/features/profiles/queries";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
+import { useDeletePost } from "@/features/posts/queries";
 import type { Post, ProfileRef, ReviewEntry } from "@/lib/data/types";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
@@ -39,9 +40,46 @@ export function FeedCards({
   );
 }
 
-function FeedAuthor({ author, date, review = false, index, onAuthor }: {
+/** Edited after it was posted; shown as 수정됨 (policy: 게시글). */
+function isEdited(post: Post) {
+  return post.version > 1;
+}
+
+function DeletePostDialog({ postId, onClose }: { postId: string; onClose: () => void }) {
+  const deletePost = useDeletePost();
+  const notify = useUIStore((state) => state.notify);
+  const [error, setError] = useState("");
+  return (
+    <Modal title="게시글을 삭제할까요?" onClose={() => !deletePost.isPending && onClose()}>
+      <p className="muted">글과 사진이 모두 삭제되고 되돌릴 수 없어요.</p>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <div className="modal-actions">
+        <button className="button secondary" disabled={deletePost.isPending} onClick={onClose}>취소</button>
+        <button
+          className="button"
+          disabled={deletePost.isPending}
+          onClick={async () => {
+            setError("");
+            try {
+              await deletePost.mutateAsync(postId);
+              notify("게시글을 삭제했어요.");
+              onClose();
+            } catch (e) {
+              setError((e as Error).message);
+            }
+          }}
+        >
+          {deletePost.isPending ? "삭제하는 중…" : "삭제"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function FeedAuthor({ author, date, edited = false, review = false, index, onAuthor }: {
   author: ProfileRef;
   date: string;
+  edited?: boolean;
   review?: boolean;
   index: number;
   onAuthor: () => void;
@@ -55,6 +93,7 @@ function FeedAuthor({ author, date, review = false, index, onAuthor }: {
         <strong>{author.username}</strong>
         <span className={layoutStyles.entryMeta}>
           <time className="feed-card-date" dateTime={date}>{formatMonthDay(date)}</time>
+          {edited && <span className={layoutStyles.editedMark}><span aria-hidden="true">·</span>수정됨</span>}
           {review && (
             <span className={layoutStyles.reviewMark} title="장소 리뷰" aria-hidden="true">
               <Star size={12} strokeWidth={1.5} />
@@ -90,17 +129,19 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
   const [active, setActive] = useState(0);
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const viewer = useMyProfile().data;
   const photo = post.photos[active];
   const count = post.photos.length;
-  const others = !!viewer && viewer.id !== post.author.id;
+  const mine = !!viewer && viewer.id === post.author.id;
+  const placeHref = `/places/${encodeURIComponent(post.place.id)}`;
   return (
     <article className="feed-card" aria-label="게시글">
       <header className="feed-card-header">
-        <FeedAuthor author={post.author} date={post.createdAt} index={index} onAuthor={onAuthor} />
+        <FeedAuthor author={post.author} date={post.createdAt} edited={isEdited(post)} index={index} onAuthor={onAuthor} />
         <FeedPlaceLink place={post.place} />
-        {others && (
-          <button className="icon-button" aria-label={`${post.author.username}의 게시글 메뉴`} onClick={() => setMenu(true)}>
+        {viewer && (
+          <button className="icon-button" aria-label={mine ? "내 게시글 메뉴" : `${post.author.username}의 게시글 메뉴`} onClick={() => setMenu(true)}>
             <MoreHorizontal size={23} />
           </button>
         )}
@@ -108,22 +149,38 @@ function PostCard({ post, index, onAuthor }: { post: Post; index: number; onAuth
       {menu && (
         <Modal title="게시글 메뉴" onClose={() => setMenu(false)}>
           <div className="action-list">
-            <Link href={`/places/${post.place.id}`} onClick={() => setMenu(false)}>
-              장소 정보 보기
-            </Link>
-            <button
-              className="action-danger"
-              onClick={() => {
-                setMenu(false);
-                setReporting(true);
-              }}
-            >
-              게시글 신고
-            </button>
+            {mine ? <>
+              <Link href={`${placeHref}/posts/${encodeURIComponent(post.id)}/edit`} onClick={() => setMenu(false)}>
+                수정
+              </Link>
+              <button
+                className="action-danger"
+                onClick={() => {
+                  setMenu(false);
+                  setDeleting(true);
+                }}
+              >
+                삭제
+              </button>
+            </> : <>
+              <Link href={placeHref} onClick={() => setMenu(false)}>
+                장소 정보 보기
+              </Link>
+              <button
+                className="action-danger"
+                onClick={() => {
+                  setMenu(false);
+                  setReporting(true);
+                }}
+              >
+                게시글 신고
+              </button>
+            </>}
             <button onClick={() => setMenu(false)}>취소</button>
           </div>
         </Modal>
       )}
+      {deleting && <DeletePostDialog postId={post.id} onClose={() => setDeleting(false)} />}
       {reporting && (
         <ReportDialog
           target={{ kind: "post", postId: post.id }}

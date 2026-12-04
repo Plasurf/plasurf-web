@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountId } from "@/features/auth/queries";
 import { posts } from "@/lib/data/posts";
+import type { PostChange } from "@/lib/data/types";
 import { isCurrentAccount } from "@/shared/query/account";
 import { keys } from "@/shared/query/keys";
 
@@ -30,4 +31,40 @@ export function useCreatePost() {
       ]);
     },
   });
+}
+
+/** One post, for its edit screen. */
+export function usePost(postId: string) {
+  const accountId = useAccountId();
+  return useQuery({
+    queryKey: keys.post(accountId, postId),
+    queryFn: () => posts.get(postId),
+    enabled: !!accountId && !!postId,
+  });
+}
+
+/** After an edit or delete: the place's posts, the feed and the post itself. */
+function useRefreshPosts() {
+  const accountId = useAccountId();
+  const client = useQueryClient();
+  return async () => {
+    if (!isCurrentAccount(client, accountId)) return;
+    await Promise.all([
+      client.invalidateQueries({ queryKey: keys.posts(accountId) }),
+      client.invalidateQueries({ queryKey: keys.reviewFeed(accountId) }),
+    ]);
+  };
+}
+
+export function useUpdatePost() {
+  const refresh = useRefreshPosts();
+  return useMutation({
+    mutationFn: ({ postId, change }: { postId: string; change: PostChange }) => posts.update(postId, change),
+    onSuccess: refresh,
+  });
+}
+
+export function useDeletePost() {
+  const refresh = useRefreshPosts();
+  return useMutation({ mutationFn: posts.delete, onSuccess: refresh });
 }

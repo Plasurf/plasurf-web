@@ -6,11 +6,31 @@ import { ArrowLeft, ImagePlus, MapPin } from "lucide-react";
 import composerStyles from "@/features/reviews/components/review-composer.module.css";
 import { Avatar, EmptyState, Loading } from "@/shared/ui/components";
 import { ComposerMedia } from "@/shared/ui/composer-media";
+import type { Post } from "@/lib/data/types";
+import { usePost } from "../queries";
 import { usePostComposer } from "../use-post-composer";
 import { placeLocationText } from "@/features/places/location";
-export function PostEditor({ placeId }: { placeId: string }) {
+/** Edit my post: loads it, then opens the editor filled in. */
+export function PostEditScreen({ placeId, postId }: { placeId: string; postId: string }) {
+  const { data: post, error } = usePost(postId);
+  const placeHref = `/places/${encodeURIComponent(placeId)}?tab=posts`;
+  if (post && post.place.id === placeId) return <PostEditor key={`${post.id}:${post.version}`} placeId={placeId} editing={post} />;
+  return (
+    <div className={`post-page post-loading ${composerStyles.root}`}>
+      {error || post ? (
+        <EmptyState
+          title="게시글을 찾을 수 없어요"
+          description="삭제됐거나 볼 수 없는 게시글이에요."
+          action={<Link href={placeHref} className="button secondary">장소로 돌아가기</Link>}
+        />
+      ) : <Loading text="게시글을 불러오는 중…" />}
+    </div>
+  );
+}
+
+export function PostEditor({ placeId, editing }: { placeId: string; editing?: Post }) {
   const { router, profile, placeQuery, place, placeHref, text, setText, photos, error, busy, media, textCount, tooLong, hasContent, publish } =
-    usePostComposer(placeId);
+    usePostComposer(placeId, editing);
   const { inputRef, captionRef, uploading, textOnly, addPhotos } = media;
 
   if (!place) {
@@ -30,13 +50,13 @@ export function PostEditor({ placeId }: { placeId: string }) {
   return (
     <div className={`post-page ${composerStyles.root}`}>
       <header className="post-topbar">
-        <button type="button" className="post-back" disabled={busy || uploading} onClick={() => router.replace(placeHref)} aria-label="작성을 닫고 장소로 돌아가기">
+        <button type="button" className="post-back" disabled={busy || uploading} onClick={() => router.replace(placeHref)} aria-label={editing ? "수정을 닫고 장소로 돌아가기" : "작성을 닫고 장소로 돌아가기"}>
           <ArrowLeft size={23} />
           <span>닫기</span>
         </button>
-        <h1>새 게시글</h1>
+        <h1>{editing ? "게시글 수정" : "새 게시글"}</h1>
         <button type="submit" form="feed-post-form" className="post-publish" disabled={busy || uploading || !hasContent || tooLong}>
-          {busy ? "올리는 중…" : "공유하기"}
+          {editing ? (busy ? "저장하는 중…" : "저장") : busy ? "올리는 중…" : "공유하기"}
         </button>
       </header>
       <input

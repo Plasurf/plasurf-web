@@ -7,7 +7,7 @@ import { feed } from "../src/lib/mock/data";
 const author = feed[0].record.author;
 const place = { id: "p1", name: "오후의 여백", address: "서울" };
 const post = (id: string, createdAt: string): FeedItem =>
-  ({ kind: "post", post: { id, author, place, text: id, photos: [], createdAt } });
+  ({ kind: "post", post: { id, author, place, text: id, photos: [], createdAt, updatedAt: createdAt, version: 1 } });
 const review = (id: string, updatedAt: string): FeedItem =>
   ({ kind: "review", entry: { ...feed[0], record: { ...feed[0].record, id, updatedAt, writtenAt: updatedAt } } });
 

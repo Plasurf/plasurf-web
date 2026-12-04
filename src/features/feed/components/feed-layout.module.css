@@ -488,6 +488,19 @@
   min-width: 0;
 }
 
+/*
+ * "12월 4일 · 수정됨": same type and line as the date beside it
+ * (.feed-card-author .feed-card-date); the dot sits 4px from each side.
+ */
+.editedMark {
+  display: flex;
+  gap: 4px;
+  margin-left: -3px;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
 .reviewMark {
   display: inline-flex;
   flex-shrink: 0;

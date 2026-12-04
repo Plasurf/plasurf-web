@@ -385,6 +385,41 @@ test("a place is chosen before publishing posts, and each place shows its own po
   await expect(attached).toHaveCount(0);
 });
 
+test("my post can be edited at the same place, shows 수정됨, and can be deleted", async ({ page }) => {
+  await page.goto("/places/p1/posts/new");
+  await page.getByRole("button", { name: "사진 없이 글 쓰기" }).click();
+  await page.getByRole("textbox", { name: "게시글 내용" }).fill("고치기 전 게시글");
+  await page.getByRole("button", { name: "공유하기", exact: true }).click();
+  await expect(page).toHaveURL(/\/places\/p1\?tab=posts$/);
+  const mine = page.getByRole("article", { name: "게시글", exact: true }).filter({ hasText: "고치기 전 게시글" });
+  await expect(mine.getByText("수정됨")).toHaveCount(0);
+
+  await mine.getByRole("button", { name: "내 게시글 메뉴", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "게시글 메뉴", exact: true });
+  await expect(menu.getByRole("button", { name: "게시글 신고" })).toHaveCount(0);
+  await menu.getByRole("link", { name: "수정", exact: true }).click();
+  await expect(page).toHaveURL(/\/places\/p1\/posts\/[^/]+\/edit$/);
+  await expect(page.getByRole("heading", { name: "게시글 수정", exact: true })).toBeVisible();
+  // The place is fixed: shown, not chosen.
+  await expect(page.getByText("오후의 여백", { exact: true })).toBeVisible();
+  const caption = page.getByRole("textbox", { name: "게시글 내용" });
+  await expect(caption).toHaveValue("고치기 전 게시글");
+  await caption.fill("고친 게시글");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page).toHaveURL(/\/places\/p1\?tab=posts$/);
+  const edited = page.getByRole("article", { name: "게시글", exact: true }).filter({ hasText: "고친 게시글" });
+  await expect(edited.getByText("수정됨")).toBeVisible();
+  await page.reload();
+  await expect(edited.getByText("수정됨")).toBeVisible();
+
+  await edited.getByRole("button", { name: "내 게시글 메뉴", exact: true }).click();
+  await page.getByRole("dialog", { name: "게시글 메뉴", exact: true }).getByRole("button", { name: "삭제", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "게시글을 삭제할까요?", exact: true });
+  await confirm.getByRole("button", { name: "삭제", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(edited).toHaveCount(0);
+});
+
 test("profile photo preview, cancel and persisted save keep the centered design", async ({
   page,
 }) => {

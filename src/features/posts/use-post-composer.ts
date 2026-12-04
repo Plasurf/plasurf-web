@@ -3,15 +3,18 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MAX_POST_PHOTOS, MAX_POST_TEXT } from "@/lib/data/posts";
 import { textLength } from "@/lib/data/text";
-import type { MediaRef } from "@/lib/data/types";
+import type { MediaRef, Post } from "@/lib/data/types";
 import { useMyProfile } from "@/features/profiles/queries";
 import { usePlace } from "@/features/places/queries";
 import { useUIStore } from "@/shared/ui/provider";
 import { useComposerMedia } from "@/shared/ui/use-composer-media";
-import { useCreatePost } from "./queries";
+import { useCreatePost, useUpdatePost } from "./queries";
 
-/** A new post's text, photos and publishing, for the post editor. */
-export function usePostComposer(placeId: string) {
+/**
+ * A post's text, photos and publishing, for the post editor. With `editing`
+ * it starts from that post and saves an edit; the place stays the same.
+ */
+export function usePostComposer(placeId: string, editing?: Post) {
   const router = useRouter();
   const { data: profile } = useMyProfile();
   const placeQuery = usePlace(placeId);
@@ -19,13 +22,14 @@ export function usePostComposer(placeId: string) {
   const placeHref = `/places/${encodeURIComponent(placeId)}?tab=posts`;
   const notify = useUIStore((state) => state.notify);
   const createPost = useCreatePost();
-  const [text, setText] = useState("");
-  const [photos, setPhotos] = useState<MediaRef[]>([]);
+  const updatePost = useUpdatePost();
+  const [text, setText] = useState(editing?.text ?? "");
+  const [photos, setPhotos] = useState<MediaRef[]>(editing?.photos ?? []);
   const [error, setError] = useState("");
   const [published, setPublished] = useState(false);
   const publishLock = useRef(false);
-  const busy = createPost.isPending || published;
-  const media = useComposerMedia({ photos, maxPhotos: MAX_POST_PHOTOS, onPhotosChange: setPhotos, busy, onError: setError });
+  const busy = createPost.isPending || updatePost.isPending || published;
+  const media = useComposerMedia({ photos, maxPhotos: MAX_POST_PHOTOS, onPhotosChange: setPhotos, busy, onError: setError, startTextOnly: !!editing && !editing.photos.length });
   // Counted like the server: trimmed, NFC, code points (공통 입력 기준).
   const textCount = textLength(text);
   const tooLong = textCount > MAX_POST_TEXT;
@@ -36,9 +40,11 @@ export function usePostComposer(placeId: string) {
     publishLock.current = true;
     setError("");
     try {
-      await createPost.mutateAsync({ text: text.trim(), photoIds: photos.map(({ id }) => id), placeId: place.id });
+      const photoIds = photos.map(({ id }) => id);
+      if (editing) await updatePost.mutateAsync({ postId: editing.id, change: { text: text.trim(), photoIds } });
+      else await createPost.mutateAsync({ text: text.trim(), photoIds, placeId: place.id });
       setPublished(true);
-      notify("게시글을 올렸어요.");
+      notify(editing ? "게시글을 고쳤어요." : "게시글을 올렸어요.");
       router.replace(placeHref);
     } catch (error) {
       setError((error as Error).message);

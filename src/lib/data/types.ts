@@ -225,9 +225,16 @@ export type Post = {
   /** Up to 10. */
   photos: MediaRef[];
   createdAt: string;
+  /** Last edit; equals createdAt until the post is edited. */
+  updatedAt: string;
+  /** 1 when written, +1 on every edit. Reports keep the version they saw. */
+  version: number;
 };
 
 export type NewPost = { placeId: string; text: string; photoIds: string[] };
+
+/** An edit: the place stays the same; omitted fields keep their value. */
+export type PostChange = { text?: string; photoIds?: string[] };
 
 /**
  * One home feed item. Order: newest first (posts by creation, reviews by

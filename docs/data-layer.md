@@ -65,8 +65,11 @@
 | `feed.home()` | 팔로우하는 사람의 게시글·대표 리뷰를 정책 순서로 섞은 목록(내 글은 넣지 않음) |
 | `posts.atPlace(placeId)` | 이 장소의 게시글(팔로우한 사람과 공개 프로필) |
 | `posts.create(post)` | 게시글 작성 |
+| `posts.get(postId)` | 게시글 하나(수정 화면용) |
+| `posts.update(postId, change)` | 내 게시글의 본문·사진 수정. 장소는 바꿀 수 없음. 내용이 바뀌면 `updatedAt`·`version`이 오름 |
+| `posts.delete(postId)` | 내 게시글 삭제 |
 
-순서: 시각 내림차순, 같으면 게시글 먼저, 같은 종류면 ID 내림차순([feed-order.ts](../src/lib/data/feed-order.ts)). 게시글은 작성자 프로필의 공개 설정을 따른다. 한도: 2,000자(`MAX_POST_TEXT`), 사진 10장(`MAX_POST_PHOTOS`).
+순서: 시각 내림차순, 같으면 게시글 먼저, 같은 종류면 ID 내림차순([feed-order.ts](../src/lib/data/feed-order.ts)). 게시글은 작성자 프로필의 공개 설정을 따른다. 한도: 2,000자(`MAX_POST_TEXT`), 사진 10장(`MAX_POST_PHOTOS`). 수정은 작성 프로필만 할 수 있고, 비우고 저장하면 `POST_EMPTY`로 거절하고 마지막 저장본을 유지한다. 수정해도 목록 위치는 작성 시각 기준이다. 화면은 `version > 1`이면 `수정됨`을 표시한다.
 
 ### 프로필 — `profiles`
 
@@ -125,8 +128,8 @@
 |---|---|
 | `invalid` | `EMAIL_INVALID` `EMAIL_SEND_LIMIT_REACHED` `CODE_INVALID` `CODE_EXPIRED` `CODE_ATTEMPTS_EXCEEDED` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `CURSOR_INVALID` `VALIDATION_FAILED` |
 | `unauthenticated` | `AUTHENTICATION_REQUIRED` |
-| `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` |
-| `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
+| `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
+| `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
 | `conflict` | `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
 | `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UNEXPECTED_ERROR` |
 

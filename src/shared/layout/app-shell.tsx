@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ["/login", "/signup", "/auth/result"].includes(path) ||
     path.startsWith("/legal/");
   const home = path === "/" || path === "/feed";
-  const editor = path === "/posts/new" || /^\/places\/[^/]+\/(review|posts\/new)$/.test(path);
+  const editor = path === "/posts/new" || /^\/places\/[^/]+\/(review|posts\/new|posts\/[^/]+\/edit)$/.test(path);
   // Guests may browse public pages (explore, a place's page); the rest asks to log in.
   const guest = ready && session.state === "anonymous" && isPublicPath(path);
   useEffect(() => {
