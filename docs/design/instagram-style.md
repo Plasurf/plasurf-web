@@ -1,6 +1,6 @@
 # Instagram 스타일 비교안
 
-커밋 `d0d1e50`의 이전 디자인을 기록한다. 현재 화면은 [Plasurf 디자인 가이드](plasurf.md)를 따른다. 아래 구현 설명과 배치 수치는 당시 비교안에 해당한다.
+커밋 `d0d1e50`의 이전 디자인을 기록한다. 아래 파일 경로는 그 커밋 기준이며 지금 코드에는 없을 수 있다(`git show d0d1e50:<경로>`로 확인). 현재 화면은 [Plasurf 디자인 가이드](plasurf.md)를 따른다. 아래 구현 설명과 배치 수치는 당시 비교안에 해당한다.
 
 Plasurf 웹은 사진 피드에서 장소를 발견하고, 마음에 드는 곳을 저장하며, 자신의 경험을 기록하는 흐름을 중심으로 구성한다. 흰 바탕과 검은 아이콘으로 화면을 정돈하고 장소 사진, 사람의 프로필과 기록을 먼저 보여준다.
 
@@ -197,18 +197,18 @@ Instagram에서 익숙한 배치를 가져오되, 각 조작은 Plasurf의 장�
 
 | 영역 | 구현 위치 |
 | --- | --- |
-| 현재 디자인의 색상·배치·반응형 수치 | [feed-layout.module.css](../../src/features/feed/components/feed-layout.module.css) |
-| 공통 스타일과 기본 반응형 | [globals.css](../../src/app/globals.css), [app-shell.module.css](../../src/shared/layout/app-shell.module.css) |
-| 글꼴과 스타일 적용 순서 | [layout.tsx](../../src/app/layout.tsx) |
-| 메뉴·검색·알림·모바일 탐색 | [shell.tsx](../../src/components/shell.tsx) |
-| 피드·공유·원형 장소 미리보기 | [social-feed.tsx](../../src/components/social-feed.tsx) |
-| 탐색과 검색 결과 | [discover.tsx](../../src/components/discover.tsx) |
-| 저장 목록과 기록 목록 | [saved.tsx](../../src/components/saved.tsx) |
-| 프로필과 원형 필터 | [profile/page.tsx](../../src/app/profile/page.tsx) |
-| 장소 선택과 대표 기록 작성 진입 | [place-picker.tsx](../../src/components/place-picker.tsx) |
-| 장소 상세와 내 기록 | [place-detail.tsx](../../src/components/place-detail.tsx) |
-| 공통 아바타·저장 버튼·대화상자 | [ui.tsx](../../src/components/ui.tsx) |
-| 인증 화면 | [auth.tsx](../../src/components/auth.tsx) |
+| 현재 디자인의 색상·배치·반응형 수치 | `src/features/feed/components/feed-layout.module.css` |
+| 공통 스타일과 기본 반응형 | `src/app/globals.css`, `src/shared/layout/app-shell.module.css` |
+| 글꼴과 스타일 적용 순서 | `src/app/layout.tsx` |
+| 메뉴·검색·알림·모바일 탐색 | `src/components/shell.tsx` |
+| 피드·공유·원형 장소 미리보기 | `src/components/social-feed.tsx` |
+| 탐색과 검색 결과 | `src/components/discover.tsx` |
+| 저장 목록과 기록 목록 | `src/components/saved.tsx` |
+| 프로필과 원형 필터 | `src/app/profile/page.tsx` |
+| 장소 선택과 대표 기록 작성 진입 | `src/components/place-picker.tsx` |
+| 장소 상세와 내 기록 | `src/components/place-detail.tsx` |
+| 공통 아바타·저장 버튼·대화상자 | `src/components/ui.tsx` |
+| 인증 화면 | `src/components/auth.tsx` |
 | API 계약 | [OpenAPI](../../../plasurf-specs/api/openapi.yaml) |
 | 사진·글꼴 출처 | [ASSETS.md](../../ASSETS.md) |
 

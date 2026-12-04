@@ -1,0 +1,140 @@
+# 데이터 계층 계약
+
+화면이 쓰는 데이터 함수의 목록과 규칙이다. 함수와 타입은 [제품 정책](../../plasurf-docs/policies/product-policy.md)의 용어와 규칙으로 정했고, 운영 API 경로나 응답 형태에 묶이지 않는다. 운영 API를 붙일 때 이 문서가 웹 쪽의 요구 사항 목록이 된다.
+
+- 타입: [lib/data/types.ts](../src/lib/data/types.ts)
+- 영역별 클라이언트: `lib/data/<영역>.ts`. 각 파일에 `<영역>Client` 타입(함수 목록)과 현재 구현이 함께 있다.
+- 지금 구현은 `mockClient`로 [모의 저장소](mock-store.md)를 직접 부른다. 배경은 [결정 0001](decisions/0001-data-layer.md), [결정 0002](decisions/0002-no-http-mock.md).
+
+## 공통 규칙
+
+- **행위자**: 모든 함수는 현재 로그인한 프로필로 동작한다. 장소 함수(`places`)만 비회원도 부를 수 있다.
+- **입력 기준**: 글자 수는 앞뒤 공백을 지우고 NFC로 정규화한 뒤 코드 포인트 수로 센다([text.ts](../src/lib/data/text.ts)). 화면의 글자 수 표시와 저장 검증이 같은 함수를 쓴다. 문자열 `length`나 HTML `maxLength`를 쓰지 않는다.
+- **결과는 사본**: 함수 결과는 매번 새 객체다. 받은 값을 고쳐도 저장소에 영향이 없다.
+- **실패**: 모두 `DataError(code, message, kind)`로 던진다([errors.ts](../src/lib/data/errors.ts)). `message`는 화면에 그대로 보여줄 수 있는 문장이다.
+- **열람 권한**: 다른 프로필의 기록은 조회 시점의 공개 범위·팔로우·차단·노출 제한을 적용한 결과만 돌려준다. 볼 수 없는 항목은 목록에서 빠지거나 `forbidden`·`notFound`가 된다.
+
+## 영역별 함수
+
+### 계정 — `accounts`
+
+| 함수 | 하는 일 |
+|---|---|
+| `session()` | 현재 세션: 비회원 / 가입 필요 / 회원 |
+| `logout()` | 이 로그인 세션 종료 |
+| `startSocialLogin("kakao")` | 소셜 로그인 시작, 이어서 갈 주소 반환 |
+| `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 버전, 인증된 이메일 |
+| `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음 |
+| `verifySignupCode(email, code)` | 코드 확인. 성공한 코드는 다시 쓸 수 없음 |
+| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환 |
+
+한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
+
+### 장소 — `places`
+
+| 함수 | 하는 일 |
+|---|---|
+| `search(query)` | 이름 검색. 폐업 장소 제외 |
+| `searchArea(area, query)` | 지도 영역 안의 이름 검색(중심에서 가까운 순) |
+| `followingInArea(area)` | 영역 안에서 내가 팔로우하는 사람이 저장한 장소(비회원은 빈 결과) |
+| `get(placeId)` | 장소 상세와 내 기록(비회원은 `myRecord: null`). 폐업 장소도 열림 |
+| `savers(placeId, cursor?)` | 이 장소를 저장한 지인(페이지) |
+| `options()` | 카테고리와 저장 아이콘 목록 |
+| `description(placeId)` | 장소 소개 문구 |
+| `highlights()` | 홈 지도의 NEW·OPEN·HOT. NEW는 회원만 |
+| `recommended()` | 피드 옆 장소 추천(폐업·내가 저장한 곳 제외) |
+
+기간: NEW는 대표 리뷰 최초 작성 후 7일(`NEW_DAYS`), OPEN은 개업 후 30일(`OPEN_DAYS`). 수정만으로 NEW가 다시 붙지 않는다.
+
+### 내 장소 기록 — `records`
+
+| 함수 | 하는 일 |
+|---|---|
+| `mine("saved" \| "recorded")` | 내가 저장한 장소 / 기록을 남긴 장소 |
+| `update(placeId, patch)` | 저장·메모·방문 상태·공개 범위·저장 아이콘·대표 리뷰 중 보낸 항목만 변경 |
+| `friendsReviews(placeId)` | 이 장소에 대한 지인의 대표 리뷰 |
+
+규칙: 각 항목은 독립이다. 저장을 해제하면 저장 아이콘만 지워지고 나머지는 남는다. 기록을 처음 만들면 공개 범위는 전체 공개로 시작하고 이후 유지된다. 빈 새 리뷰는 거절하고(`REVIEW_EMPTY`), 기존 리뷰를 모두 비우면 삭제한다. 고쳐도 리뷰 ID와 최초 작성 시각은 유지되고, 삭제 후 다시 쓰면 새 ID다. 노출 제한은 고쳐도 풀리지 않는다. 한도: 메모 500자(`MAX_MEMO`), 리뷰 2,000자(`MAX_REVIEW_TEXT`), 사진 10장(`MAX_REVIEW_PHOTOS`), 별점 1~5점 0.5점 단위.
+
+### 피드와 게시글 — `feed`, `posts`
+
+| 함수 | 하는 일 |
+|---|---|
+| `feed.home()` | 팔로우하는 사람(과 나)의 게시글·대표 리뷰를 정책 순서로 섞은 목록 |
+| `posts.atPlace(placeId)` | 이 장소의 게시글(팔로우한 사람과 공개 프로필) |
+| `posts.create(post)` | 게시글 작성 |
+
+순서: 시각 내림차순, 같으면 게시글 먼저, 같은 종류면 ID 내림차순([feed-order.ts](../src/lib/data/feed-order.ts)). 게시글은 작성자 프로필의 공개 설정을 따른다. 한도: 2,000자(`MAX_POST_TEXT`), 사진 10장(`MAX_POST_PHOTOS`).
+
+### 프로필 — `profiles`
+
+| 함수 | 하는 일 |
+|---|---|
+| `me()` / `updateMe(patch)` | 내 프로필 읽기·수정(사용자명·닉네임·소개·사진·공개 여부) |
+| `get(profileId)` | 다른 프로필. 목록을 볼 수 없으면 팔로워·팔로잉 수는 `null` |
+| `search(query, cursor?)` | 사용자명 검색(차단·노출 제한 제외) |
+| `connections(profileId, direction, cursor?)` | 팔로워·팔로잉(페이지) |
+| `savedPlaces(profileId)` | 그 프로필이 공개한 저장 장소 |
+| `review(profileId, placeId)` | 그 프로필의 대표 리뷰 |
+
+한도: 닉네임 20자(`MAX_NICKNAME`), 소개 200자(`MAX_BIO`). 바꾼 사용자명은 30일 동안 다른 사람이 쓸 수 없다.
+
+### 관계 — `relationships`
+
+| 함수 | 하는 일 |
+|---|---|
+| `get(profileId)` | 그 프로필과의 관계(팔로우 상태, 요청 ID, 친한 친구, 차단) |
+| `follow(profileId)` / `unfollow(profileId)` | 공개 프로필은 바로 팔로우, 비공개는 요청 |
+| `requests("received" \| "sent")` | 받은·보낸 팔로우 요청 |
+| `decideRequest(requestId, decision)` | 받은 사람이 승인·거절, 보낸 사람이 취소. 한 번만 |
+| `closeFriends()` / `setCloseFriend(profileId, on)` | 친한 친구 목록·지정(팔로우 중인 사람만) |
+| `blocked()` / `block(profileId)` / `unblock(profileId)` | 차단. 차단하면 양쪽 팔로우·친한 친구·요청 정리, 해제해도 복구 안 함 |
+| `suggestions()` | 팔로우 추천 |
+
+### 신고 — `safety`
+
+| 함수 | 하는 일 |
+|---|---|
+| `snapshot(target)` | 신고 화면을 열 때 대상의 내용 버전 |
+| `report({ target, version, reason, note? })` | 신고 접수. 같은 버전을 다시 신고하면 기존 접수를 돌려줌(`alreadyReported`) |
+
+대상은 프로필·게시글·대표 리뷰다. 화면을 연 뒤 내용이 바뀌었으면 `REPORT_CONTENT_CHANGED`. 설명은 1,000자(`MAX_REPORT_NOTE`).
+
+### 알림 — `notifications`
+
+| 함수 | 하는 일 |
+|---|---|
+| `list()` | 알림 목록과 읽지 않은 수. 목록을 읽어도 읽음이 되지 않음 |
+| `open(id)` | 알림 하나를 읽음으로 처리 |
+
+종류: 팔로우 요청 받음, 보낸 요청 승인됨, 새 팔로워. 처리할 수 있는 요청에만 `followRequestId`가 있다.
+
+### 사진 — `media`
+
+| 함수 | 하는 일 |
+|---|---|
+| `upload(file)` | 실제 형식을 확인하고 표시용으로 변환해 현재 프로필의 사진으로 보관 |
+
+허용: JPEG·PNG·WebP·HEIC, 장당 20MB(`MAX_IMAGE_BYTES`). GIF와 움직이는 이미지는 거절한다. 형식은 파일 이름이 아니라 내용으로 판단한다. 올라간 사진은 같은 프로필의 프로필 사진·리뷰·게시글에 연결할 수 있다. 업로드 전 빠른 확인용으로 `imageProblem(file)`을 쓴다.
+
+## 오류 코드
+
+| kind | code |
+|---|---|
+| `invalid` | `EMAIL_INVALID` `EMAIL_SEND_LIMIT_REACHED` `CODE_INVALID` `CODE_EXPIRED` `CODE_ATTEMPTS_EXCEEDED` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `CURSOR_INVALID` `VALIDATION_FAILED` |
+| `unauthenticated` | `AUTHENTICATION_REQUIRED` |
+| `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` |
+| `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
+| `conflict` | `EMAIL_UNAVAILABLE` `EMAIL_NOT_VERIFIED` `CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
+| `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UNEXPECTED_ERROR` |
+
+화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
+
+## 운영 API를 붙일 때
+
+1. 영역 하나를 골라 `mockClient(...)` 자리에 실제 구현을 둔다. 함수 이름·인자·결과 타입은 바꾸지 않는다.
+2. 서버 응답을 `types.ts`의 타입으로 옮기고, 서버 오류를 위 표의 `kind`·`code`로 바꾼다. 화면은 HTTP 상태를 보지 않는다.
+3. 페이지가 있는 함수(`savers`, `search`, `connections`)는 이미 커서를 받는다. 나머지 목록 함수도 서버가 페이지를 나누면 같은 방식으로 늘린다.
+4. 영역별로 바꿀 수 있다. 바꾼 영역의 단위 테스트는 서버 계약 테스트로 옮기고, e2e는 그대로 쓴다.
+
+`plasurf-docs`에서 작성 중인 API 명세 초안과의 대응표는 API가 확정되면 이 문서에 추가한다.

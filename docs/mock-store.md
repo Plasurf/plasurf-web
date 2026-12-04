@@ -1,0 +1,88 @@
+# 모의 저장소와 데모 데이터
+
+운영 API가 정해지기 전까지 데이터 계층의 모든 함수는 브라우저 안의 모의 저장소(`MockEngine`)가 처리한다. 서버·실제 메일·실제 OAuth는 없다. 배경은 [결정 0002](decisions/0002-no-http-mock.md).
+
+## 구조
+
+```text
+src/lib/mock/
+  engine.ts          MockEngine: 아래 영역 클래스를 이은 최종 저장소
+  instance.ts        브라우저용 단일 인스턴스, 테스트용 setMockEngine
+  store/
+    database.ts      저장 형태(Database, Account 등)와 초기 데이터
+    core.ts          상태·저장·세션, 영역이 함께 쓰는 판정(열람 권한, 차단, 프로필 조회 등)
+    accounts.ts      ┐
+    profiles.ts      │
+    feed.ts          │ lib/data의 같은 이름 영역을 구현
+    records.ts       │ (core → accounts → … → media 순서로 상속)
+    places.ts        │
+    notifications.ts │
+    relationships.ts │
+    safety.ts        │
+    media.ts         ┘
+  catalog.ts         예시 장소·카테고리·소개
+  data.ts            데모 계정, 지인, 데모 기록, 피드 예시
+  connections.ts     팔로워·팔로잉 페이지를 위한 배경 회원
+  suggestions.ts     팔로우 추천 계정과 그 기록
+  posts.ts           예시 게시글
+  highlights.ts      NEW·OPEN·HOT 계산과 예시
+  convert.ts         사진 형식 판별과 표시용 변환
+src/lib/data/mock.ts runMock, mockClient: 데이터 클라이언트와 저장소 연결
+```
+
+- `runMock`은 호출마다 80ms 지연을 두고, 결과를 복사해 돌려주며, 예외를 `DataError`로 바꾼다. `unauthenticated`면 `plasurf:session-expired` 이벤트를 보낸다.
+- 여러 영역이 쓰는 판정은 `core.ts`에 둔다. 한 영역에서만 쓰는 메서드는 그 영역 파일에 둔다.
+- 새 영역을 추가할 때는 `store/<영역>.ts` 클래스를 만들어 상속 순서에 끼우고 `engine.ts`가 마지막 클래스를 잇게 한다.
+
+## 브라우저 저장
+
+| 키 | 저장소 | 내용 |
+|---|---|---|
+| `plasurf.prototype.v1` | `localStorage` | 계정·세션·기록·게시글·관계·신고·사진(data URL) 전체 |
+| `plasurf.review-draft.v1:{프로필}:{장소}` | `localStorage` | 리뷰 임시 글 |
+| `plasurf.returnTo` | `sessionStorage` | 비회원이 로그인하러 떠난 화면 |
+
+저장된 형태를 읽을 수 없으면 초기 데이터로 다시 시작한다. 저장 공간이 가득 차면 `STORAGE_UNAVAILABLE`을 내고 바꾸기 전 상태로 되돌린다.
+
+## 데모 데이터
+
+| 구분 | 내용 |
+|---|---|
+| 데모 계정 | `slow.surfer`(닉네임 서퍼), 공개 프로필. 장소 4곳 저장, 지인 3명 팔로우 |
+| 지인 | `jiyoon.zip`, `min.seoul`, `soom.days`. 피드와 지인 리뷰의 예시 |
+| 추천 계정 | `hana.coffee`, `yujin.pages`, `dana.table`, `taeo.walks`(비공개 프로필 예시) |
+| 배경 회원 | 160명. 팔로워·팔로잉 목록을 여러 페이지로 보여주기 위한 계정 |
+| 팔로우 요청 | `member-61`, `member-74`가 데모 계정에 보낸 요청. 데모 계정을 비공개로 바꾸면 알림에 나오고, 공개로 돌리면 자동 승인 |
+| 알림 | 위 요청 두 건과 새 팔로워·요청 승인 예시 두 건 |
+| 장소 | `p1`~`p14`(성수 일대의 가상 장소). `p8` 테이블 포 투는 폐업, `p12` 뚝섬 피크닉 마당은 휴업, `p14`는 술집 예시 |
+| OPEN·HOT | OPEN `p9`·`p10`·`p13`(개업일은 실행 시점 기준 며칠 전), HOT `p2`·`p5`·`p11`·`p12` |
+| 인증 코드 | 항상 `123456` |
+
+장소 이름·주소·사진은 화면 검토용 예시이며 실제 업소가 아니다. 사진·글꼴 출처는 [ASSETS.md](../ASSETS.md).
+
+## 체험 도구
+
+**더 보기 → 화면과 이용 흐름**(또는 사이드바 하단 **Plasurf 화면 미리보기**)에서 쓴다. 구현은 [lib/demo.ts](../src/lib/demo.ts)와 [demo-guide.tsx](../src/shared/layout/demo-guide.tsx).
+
+- **신규 가입 체험**: 새 사람으로 바꿔 로그인 화면으로 간다. 카카오 인증은 저장소 안에서 모의 처리된다.
+- **로그아웃**: 세션만 끝낸다. 다시 로그인하면 같은 계정의 데이터가 그대로다.
+- **데모 데이터 초기화**: 저장소와 리뷰 임시 글을 모두 지우고 처음 상태로 돌린다.
+
+## 테스트 훅
+
+| 훅 | 쓰는 곳 | 용도 |
+|---|---|---|
+| `setMockEngine(engine)` | 단위 테스트 | 데이터 클라이언트가 쓸 저장소를 지정(메모리 저장소로 격리) |
+| `window.__plasurfStore` | e2e, 브라우저 확인 | 저장소 메서드를 직접 불러 데이터를 준비 |
+| `window.__plasurfFailures` | e2e | `{ "records.mine": { code, message, kind? } }`처럼 `영역.함수` 이름으로 실패를 주입 |
+| `store.setRestriction(target, on)` | e2e, 시연 | 운영자의 노출 제한을 대신해 내 프로필·리뷰를 제한하거나 해제 |
+
+## 정책과 정확히 맞출 수 없는 것
+
+모의 저장소는 정책의 판단 규칙은 따르지만, 서버 집계가 필요한 값은 고정 예시를 쓴다.
+
+- 장소의 저장 수(정책: 볼 수 있는 프로필만 센 값), HOT 순위(정책: 같은 시·군·구의 최근 7일 공개 저장, 최소 5개 프로필), OPEN의 실제 개업일
+- HEIC 변환은 그 사진을 해석할 수 있는 브라우저(Safari 등)에서만 된다. 그 밖에서는 `IMAGE_CONVERSION_FAILED`로 안내한다.
+- 인증 메일 발송, 로그인 실패 제한, 세션 쿠키·토큰, 이미지 서명 URL의 5분 유효기간은 없다.
+
+정책과의 남은 차이 전체는 `plasurf-docs`의 [정책 재사용 검토](../../plasurf-docs/policies/policy-review.md)에서 관리한다.
