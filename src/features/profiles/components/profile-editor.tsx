@@ -2,6 +2,8 @@
 import { MAX_BIO, MAX_NICKNAME } from "@/lib/data/profiles";
 import { textLength } from "@/lib/data/text";
 import { normalizeUsername } from "@/lib/data/username";
+import { useUsernameCheck } from "@/features/auth/use-username-check";
+import { UsernameStatus } from "@/features/auth/components/username-status";
 import { useUIStore } from "@/shared/ui/provider";
 
 import { useEffect, useRef, useState } from "react";
@@ -41,6 +43,7 @@ export function ProfileEditor({
   const bio = useWatch({ control: form.control, name: "bio" });
   const username = useWatch({ control: form.control, name: "username" });
   const usernameChanged = normalizeUsername(username) !== profile.username;
+  const usernameCheck = useUsernameCheck(username, { unchanged: !usernameChanged });
   const errors = form.formState.errors;
   const updateProfile = useUpdateProfile();
   const busy = form.formState.isSubmitting;
@@ -76,6 +79,10 @@ export function ProfileEditor({
   async function save(values: ProfileFormValues) {
     if (processing) return;
     setError("");
+    if (usernameCheck.status === "taken") {
+      setError("이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.");
+      return;
+    }
     try {
       const nextPhoto = photo;
       const nextUsername = normalizeUsername(values.username);
@@ -150,6 +157,8 @@ export function ProfileEditor({
           </span>
           {errors.username ? (
             <small className="field-error" role="alert">{errors.username.message}</small>
+          ) : usernameCheck.status !== "idle" && usernameCheck.status !== "available" ? (
+            <UsernameStatus status={usernameCheck.status} />
           ) : (
             <small>
               {usernameChanged

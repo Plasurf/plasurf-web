@@ -16,6 +16,7 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
             email: email.trim(),
             username: normalizeUsername(username),
             nickname: nickname.trim() || null,
+            ...(signup.method === "email" ? { password: signup.password } : {}),
             acceptedConsents: context.requiredConsents.map((c) => ({
               key: c.key,
               version: c.version,

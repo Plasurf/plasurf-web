@@ -12,5 +12,8 @@ export const signupFormSchema = z.object({
     if (problem) context.addIssue({ code: "custom", message: problem });
   }),
   nickname: z.string().refine((value) => textLength(value) <= MAX_NICKNAME, tooLongMessage("닉네임은", MAX_NICKNAME)),
+  // Email sign-ups only; checked by the profile step when needed.
+  password: z.string(),
+  passwordConfirm: z.string(),
 });
 export type SignupFormValues = z.infer<typeof signupFormSchema>;

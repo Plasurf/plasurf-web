@@ -1,0 +1,40 @@
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.button:disabled {
+  opacity: 0.6;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.kakao {
+  background: #fee500;
+  color: #191600;
+}
+.naver {
+  background: #03c75a;
+  color: white;
+}
+.google {
+  border-color: var(--line-strong);
+  background: white;
+  color: var(--ink);
+}
+.google .mark {
+  color: #4285f4;
+}

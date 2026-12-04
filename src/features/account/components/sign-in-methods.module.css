@@ -1,0 +1,78 @@
+.methods {
+  margin: 18px 0 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.methods h3 {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.methods ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.methods li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.methods li > svg {
+  width: 22px;
+  color: var(--muted);
+}
+.name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+.name small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.kakao {
+  background: #fee500;
+  color: #191600;
+}
+.naver {
+  background: #03c75a;
+  color: white;
+}
+.google {
+  border: 1px solid var(--line-strong);
+  background: white;
+  color: #4285f4;
+}
+.linked {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}

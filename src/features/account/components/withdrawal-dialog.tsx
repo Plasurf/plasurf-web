@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RECOVERY_DAYS, SIGNUP_CODE_MINUTES } from "@/lib/data/accounts";
 import { accounts } from "@/lib/data/accounts";
+import { useAccountId } from "@/features/auth/queries";
+import { keys } from "@/shared/query/keys";
 import { DEMO_CODE } from "@/lib/mock/demo-code";
 import { Modal } from "@/shared/ui/components";
 import { routes } from "@/shared/routes";
@@ -15,7 +17,8 @@ import styles from "./account.module.css";
  * The session ends there; the recovery page says until when it can be undone.
  */
 export function WithdrawalDialog({ onClose }: { onClose: () => void }) {
-  const email = useQuery({ queryKey: ["account-email"], queryFn: () => accounts.email() });
+  const account = useQuery({ queryKey: keys.myAccount(useAccountId()), queryFn: () => accounts.account() });
+  const email = { data: account.data?.email };
   const [challengeId, setChallengeId] = useState<string>();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);

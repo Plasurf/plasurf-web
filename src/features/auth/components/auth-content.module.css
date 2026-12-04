@@ -53,3 +53,10 @@
   min-height: 50px;
   font-size: 0.9375rem;
 }
+.form :global(.form-field) {
+  gap: 6px;
+  margin: 0;
+}
+.form :global(.form-field input) {
+  min-height: 46px;
+}

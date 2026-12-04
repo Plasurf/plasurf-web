@@ -25,7 +25,9 @@ export function ProfileScreen() {
   const params = useSearchParams();
   const collection = useProfileCollection();
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState(false);
+  // `?settings=account` opens settings at the account tab (after linking a sign-in).
+  const settingsTab = params.get("settings") === "account" ? "account" as const : undefined;
+  const [editing, setEditing] = useState(!!settingsTab);
   const [connections, setConnections] = useState<ConnectionDirection>();
   const filter = readProfileFilter(params);
   function showCollection(nextFilter: ProfileFilter) {
@@ -126,7 +128,18 @@ export function ProfileScreen() {
         />
       </div>
       {editing && (
-        <ProfileSettings profile={profile} onClose={() => setEditing(false)} />
+        <ProfileSettings
+          profile={profile}
+          initialTab={settingsTab}
+          onClose={() => {
+            setEditing(false);
+            if (settingsTab) {
+              const next = new URLSearchParams(params.toString());
+              next.delete("settings");
+              router.replace(`/profile${next.size ? `?${next}` : ""}`, { scroll: false });
+            }
+          }}
+        />
       )}
       {connections && (
         <ProfileConnections profileId={profile.id} direction={connections} onClose={() => setConnections(undefined)} />

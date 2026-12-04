@@ -22,12 +22,14 @@ export function useSignup() {
   const [step, setStep] = useState(0);
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
-    defaultValues: { email: "", code: "", username: "", nickname: "" },
+    defaultValues: { email: "", code: "", username: "", nickname: "", password: "", passwordConfirm: "" },
   });
-  const [email, code, username, nickname] = useWatch({
+  const [email, code, username, nickname, password] = useWatch({
     control: form.control,
-    name: ["email", "code", "username", "nickname"],
+    name: ["email", "code", "username", "nickname", "password"],
   });
+  // Email sign-ups choose a password; social ones sign in with the provider.
+  const method = context?.method ?? "social";
   const [sent, setSent] = useState(false);
   const [verifiedHere, setVerified] = useState(false);
   // Verified in this visit, or earlier in the same signup session.
@@ -57,7 +59,7 @@ export function useSignup() {
       setBusy(false);
     }
   }
-  return { setError, refresh, notify, router, context, verifyEmail, step, setStep, form, email, code, username, nickname, sent, setSent, verified, setVerified, accepted, setAccepted, busy, error, setLegal, run, legal };
+  return { setError, refresh, notify, router, context, method, verifyEmail, step, setStep, form, email, code, username, nickname, password, sent, setSent, verified, setVerified, accepted, setAccepted, busy, error, setLegal, run, legal };
 }
 
 export type Signup = ReturnType<typeof useSignup>;

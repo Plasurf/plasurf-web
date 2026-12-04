@@ -36,7 +36,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const unreadCount = notices.data?.unreadCount ?? 0;
   const [placeSearch, setPlaceSearch] = useState("");
   const authPage =
-    ["/login", "/signup", "/auth/result", "/account/recovery"].includes(path) ||
+    ["/login", "/signup", "/auth/result", "/auth/oauth/result", "/account/recovery", "/password/forgot", "/password/reset"].includes(path) ||
     path.startsWith("/legal/");
   const home = path === "/" || path === "/feed";
   const editor = path === "/posts/new" || /^\/places\/[^/]+\/(review|posts\/new|posts\/[^/]+\/edit)$/.test(path);
