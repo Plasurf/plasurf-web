@@ -27,8 +27,15 @@
 | `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음. 가입된 주소인지는 알려주지 않음 | `POST /signup-sessions/current/email-challenges` |
 | `verifySignupCode(email, code)` | 지금 가입 세션의 인증 요청(`challengeId`)에 코드를 확인. 성공한 코드는 다시 쓸 수 없음 | `POST /signup-sessions/current/email-verifications` |
 | `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀 | `POST /signup-sessions/current/complete` |
+| `email()` | 로그인한 계정의 등록 이메일(계정 인증 코드가 가는 곳) | `GET /me/account` |
+| `sendWithdrawalCode()` | 탈퇴 인증 코드를 등록 이메일로 발송. 계정당 10분에 5회 | `POST /me/account/withdrawal/email-challenges` |
+| `scheduleWithdrawal(challengeId, code)` | 탈퇴 예약. 모든 프로필과 콘텐츠가 숨겨지고 세션이 끝남. 복구 마감(`recoveryDeadline`, 30일 뒤) 반환 | `POST /me/account/withdrawal` |
+| `withdrawalRecovery()` | 탈퇴 예약 중인 계정이 다시 로그인한 뒤(복구 전용 쿠키) 취소할 수 있는 마감 시각. 쿠키가 없거나 만료되면 `WITHDRAWAL_RECOVERY_UNAVAILABLE` | `GET /auth/withdrawal-recovery` |
+| `cancelWithdrawal()` | 탈퇴를 취소하고 기본 프로필로 바로 로그인(새 세션) | `POST /auth/withdrawal-recovery` |
 
 한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`, 넘으면 429 `EMAIL_CHALLENGE_RATE_LIMITED`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 이미 가입된 주소는 가입을 마칠 때 `SIGNUP_EMAIL_IN_USE`로 알린다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
+
+탈퇴: 탈퇴 예약 중인 계정이 마감(`RECOVERY_DAYS`) 안에 다시 로그인하면 회원 세션 대신 복구 전용 쿠키를 받는다(OAuth 결과 `withdrawalPending`, 비밀번호 로그인은 409 `WITHDRAWAL_PENDING`). 이 쿠키로 `RECOVERY_SESSION_MINUTES`(30분) 안에 취소할 수 있다. 마감이 지나면 로그인 결과는 `accountUnavailable`이다. 예약 중에는 다른 회원에게 프로필·기록·게시글이 보이지 않는다.
 
 인증 코드 오류: 틀린 코드는 `EMAIL_CODE_INVALID`(같은 코드로 다시 입력), 만료·소진·이미 쓴 코드는 `EMAIL_CHALLENGE_UNAVAILABLE`(새 코드를 받아야 함).
 
@@ -136,7 +143,7 @@
 | kind | code |
 |---|---|
 | `invalid` | `EMAIL_CHALLENGE_RATE_LIMITED` `EMAIL_CODE_INVALID` `USERNAME_INVALID` `NICKNAME_TOO_LONG` `BIO_TOO_LONG` `MEMO_TOO_LONG` `REVIEW_EMPTY` `REVIEW_TOO_LONG` `RATING_INVALID` `POST_EMPTY` `POST_TOO_LONG` `VISIT_STATUS_INVALID` `VISIBILITY_INVALID` `SAVED_PLACE_REQUIRED` `MEDIA_NOT_AVAILABLE` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `REPORT_REASON_REQUIRED` `REPORT_NOTE_TOO_LONG` `REPORT_OWN_CONTENT` `SELF_RELATIONSHIP` `SEARCH_QUERY_REQUIRED` `INVALID_CURSOR` `VALIDATION_FAILED` |
-| `unauthenticated` | `AUTHENTICATION_REQUIRED` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` |
+| `unauthenticated` | `AUTHENTICATION_REQUIRED` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` `WITHDRAWAL_RECOVERY_UNAVAILABLE` |
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
 | `notFound` | `NOT_FOUND` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
 | `conflict` | `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
