@@ -1,16 +1,25 @@
 "use client";
 import { useMyRecordIndex } from "@/features/places/my-records";
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
 import type { Place } from "@/lib/data/types";
 import { revealOffset, type MapArea } from "@/features/places/map-area";
 import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap } from "../use-kakao-map";
+import { groupPoints } from "../map-clusters";
+import { ClusterMarker } from "./cluster-marker";
+import { ClusterPlacesDialog } from "./cluster-places-dialog";
 import { PlaceMarker, type MapPlace } from "./place-marker";
 import styles from "./map-canvas.module.css";
 
 // Keep a revealed pin this far from the edges of the unobstructed area.
 const REVEAL_MARGIN = 48;
+// Pins closer than this on screen (px) are grouped: full pins are larger
+// than zoomed-out dots, so they need more room.
+const PIN_GROUP_RADIUS = 40;
+const DOT_GROUP_RADIUS = 20;
+// Count circles are up to 40px wide: groups closer than this are merged.
+const GROUP_MERGE_RADIUS = 44;
 
 /** Ask the map to bring a position into the unobstructed view. */
 export type RevealRequest = {
@@ -89,6 +98,12 @@ export function MapCanvas<T extends MapPlace>({
     const place = latest.current.places.find((item) => item.id === id);
     if (place) latest.current.onSelect?.(place);
   }, []);
+  // The group whose place list is open, by its places' ids.
+  const [openGroup, setOpenGroup] = useState<string[]>();
+  const pickFromGroup = useCallback((id: string) => {
+    setOpenGroup(undefined);
+    selectPin(id);
+  }, [selectPin]);
   // Selection and saved-state changes must not reset a map the user has moved.
   const coordinates = useMemo(
     () => JSON.stringify(validPlaces.map((place) => [place.position.latitude, place.position.longitude])),
@@ -226,6 +241,26 @@ export function MapCanvas<T extends MapPlace>({
     runtime.map.panBy(offset.dx, offset.dy);
   }, [runtime, revealSeq, surface]);
 
+  const badgeFor = (place: T) => typeof markerBadge === "function" ? markerBadge(place) : markerBadge;
+  // The open group's places as loaded now; none left (the list changed
+  // underneath) closes it.
+  const openPlaces = openGroup ? validPlaces.filter(({ id }) => openGroup.includes(id)) : [];
+  if (openGroup && !openPlaces.length) setOpenGroup(undefined);
+
+  // Group overlapping pins at this zoom level (re-rendered on zoom). The
+  // selected place always stays its own pin.
+  const groups: T[][] = [];
+  if (runtime) {
+    const projection = runtime.map.getProjection();
+    const byId = new Map(validPlaces.map((place) => [place.id, place]));
+    const points = validPlaces.map((place) => ({
+      id: place.id,
+      ...projection.containerPointFromCoords(new runtime.maps.LatLng(place.position.latitude, place.position.longitude)),
+    }));
+    for (const ids of groupPoints(points, compact ? DOT_GROUP_RADIUS : PIN_GROUP_RADIUS, new Set(selected ? [selected] : []), GROUP_MERGE_RADIUS))
+      groups.push(ids.map((id) => byId.get(id)!));
+  }
+
   return (
     <div
       className={`map-canvas ${styles.canvas} ${simple ? "map-simple" : ""}`}
@@ -241,8 +276,18 @@ export function MapCanvas<T extends MapPlace>({
           )}
         </div>
       )}
-      {runtime && validPlaces.map((place) => {
-        const badge = typeof markerBadge === "function" ? markerBadge(place) : markerBadge;
+      {runtime && groups.map((group) => {
+        if (group.length > 1) {
+          const key = group.map(({ id }) => id).join(",");
+          return (
+            <ClusterMarker
+              key={`group:${key}`} runtime={runtime} places={group}
+              onOpen={setOpenGroup}
+            />
+          );
+        }
+        const [place] = group;
+        const badge = badgeFor(place);
         const isSelected = selected === place.id;
         return (
           <PlaceMarker
@@ -256,6 +301,13 @@ export function MapCanvas<T extends MapPlace>({
           />
         );
       })}
+      {openPlaces.length > 0 && (
+        <ClusterPlacesDialog
+          rows={openPlaces.map((place) => ({ place, badge: badgeFor(place), saved: !!records[place.id]?.saved }))}
+          onPick={pickFromGroup}
+          onClose={() => setOpenGroup(undefined)}
+        />
+      )}
       {runtime && !simple && (
         <div className={`map-controls ${styles.controls} ${currentLocation ? styles.locationControls : ""}`}>
           <button type="button" aria-label="지도 확대" disabled={level <= MIN_MAP_LEVEL} onClick={() => runtime.map.setLevel(runtime.map.getLevel() - 1)}><Plus size={19} /></button>

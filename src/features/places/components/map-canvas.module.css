@@ -67,12 +67,8 @@
   transform: translateX(-50%);
   pointer-events: none;
 }
-.markerBadge {
-  position: absolute;
-  z-index: 1;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
+/* The NEW·HOT·OPEN label, on pins and in the cluster's place list. */
+.badgeLabel {
   padding: 2px 5px;
   border: 1px solid white;
   border-radius: var(--radius-md);
@@ -81,6 +77,14 @@
   font-size: 0.625rem;
   font-weight: 700;
   line-height: 1.05;
+}
+.markerBadge {
+  composes: badgeLabel;
+  position: absolute;
+  z-index: 1;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 /*
@@ -121,4 +125,59 @@
 }
 .marker.dot[data-badge]:global(.marker-selected) .dotMark {
   color: white;
+}
+
+/* Someone I follow saved this place: a small badge on the pin's top right. */
+.friendMark {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+  pointer-events: none;
+}
+
+/*
+ * Overlapping places: a count circle in the same colors as the dots, a bit
+ * larger as it holds more. Tapping lists the names beside it.
+ */
+.cluster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.clusterCount {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-full);
+  background: white;
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  box-shadow: 0 1px 4px #0004;
+}
+.clusterMedium {
+  min-width: 34px;
+  height: 34px;
+  font-size: 0.8125rem;
+}
+.clusterLarge {
+  min-width: 40px;
+  height: 40px;
+  font-size: 0.875rem;
 }

@@ -84,15 +84,17 @@
 
 ## 지도 마커
 
-[place-marker.tsx](../../src/features/places/components/place-marker.tsx), [map-canvas.module.css](../../src/features/places/components/map-canvas.module.css)
+[place-marker.tsx](../../src/features/places/components/place-marker.tsx), [cluster-marker.tsx](../../src/features/places/components/cluster-marker.tsx), [map-canvas.module.css](../../src/features/places/components/map-canvas.module.css)
 
 | 마커 | 모양 |
 |---|---|
 | 기본 핀 | 44px 핀 안에 장소 아이콘(대표 카테고리, 프로필 지도에서는 고른 저장 아이콘). 아이콘은 `--accent` |
 | 내가 저장한 장소 | 핀에 작은 북마크 표시 |
+| 지인이 저장한 장소 | 핀 오른쪽 위에 15px 강조색 원과 사람 아이콘. 내 저장과 따로 판정해 함께 보일 수 있음. 축소한 지도의 점·칩에는 없음 |
 | NEW·HOT·OPEN | 핀 위에 이름표 배지 |
 | 축소한 지도 | 11px 흰 원에 강조색 테두리. 배지 있는 장소는 17px 흰 칩에 강조색 테두리와 배지 첫 글자(N·H·O). 지도 위 필터 칩과 같은 글자 |
-| 선택한 장소 | 앞으로 올라오고 강조. 축소한 지도에서는 점·칩 모양을 유지한 채 강조색으로 채우고 조금 커짐 |
+| 선택한 장소 | 앞으로 올라오고 강조. 축소한 지도에서는 점·칩 모양을 유지한 채 강조색으로 채우고 조금 커짐. 묶음에 들어가지 않음 |
+| 묶음 | 화면에서 겹치는 핀(핀 40px, 점 20px 이내)을 흰 원 + 강조색 테두리 + 장소 수 하나로 표시. 10곳 이상, 50곳 이상이면 원이 커짐. 누르면 "이 근처 장소 N곳" 팝업(`ClusterPlacesDialog`)이 뜸. 각 줄은 사진(없으면 장소 아이콘), 이름, NEW·HOT·OPEN, 휴업·폐업, 카테고리·주소, 내 저장·지인 저장. 줄을 고르면 팝업이 닫히고 그 장소가 선택됨 |
 
 ## 사진 선택과 미리보기
 
