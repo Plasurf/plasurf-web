@@ -25,7 +25,7 @@
 | `logout()` | 이 로그인 세션 종료, 토큰을 버림 | `DELETE /auth/session` |
 | `startSocialLogin(provider)` | 카카오·네이버·구글 로그인 시작, 결과 화면 주소 반환 | `POST /auth/oauth/{provider}/login` |
 | `startEmailSignup()` | 이메일 가입 시작(가입 세션) | `POST /signup-sessions` |
-| `checkUsername(username)` | 사용자명을 지금 쓸 수 있는지(회원·가입 중). 선점하지 않음. 내 현재 이름은 쓸 수 있음 | `POST /profile-username-checks` |
+| `checkUsername(username)` | 사용자명을 지금 쓸 수 있는지(회원·가입 중). 선점하지 않음. 이미 쓰이는 이름은 내 것이어도 `false`(프로필 편집은 바꾸지 않은 이름을 확인하지 않음) | `POST /profile-username-checks` |
 | `account()` | 내 계정의 등록 이메일·연결한 소셜 공급자·비밀번호 설정 여부 | `GET /me/account` |
 | `linkProvider(provider)` | 소셜 로그인 수단 연결 시작(공급자마다 하나, 해제는 아직 없음) | `POST /auth/oauth/{provider}/link` |
 | `requestPasswordReset(email)` | 비밀번호 설정 링크 요청. 계정이 있는지와 관계없이 같은 응답. 주소당 1시간 3회, 링크는 30분 | `POST /auth/password-reset-requests` |
@@ -39,6 +39,7 @@
 | `scheduleWithdrawal(challengeId, code)` | 탈퇴 예약. 모든 프로필과 콘텐츠가 숨겨지고 세션이 끝남. 복구 마감(`recoveryDeadline`, 30일 뒤) 반환 | `POST /me/account/withdrawal` |
 | `withdrawalRecovery()` | 탈퇴 예약 중인 계정이 다시 로그인한 뒤(복구 전용 쿠키) 취소할 수 있는 마감 시각. 쿠키가 없거나 만료되면 `WITHDRAWAL_RECOVERY_UNAVAILABLE` | `GET /auth/withdrawal-recovery` |
 | `cancelWithdrawal()` | 탈퇴를 취소하고 기본 프로필로 바로 로그인(새 세션) | `POST /auth/withdrawal-recovery` |
+| `switchProfile(profileId)` | 이 탭이 내 다른 프로필로 활동(다른 탭은 그대로) | `POST /auth/session/profile` |
 
 한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`, 넘으면 429 `EMAIL_CHALLENGE_RATE_LIMITED`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 이미 가입된 주소는 가입을 마칠 때 `SIGNUP_EMAIL_IN_USE`로 알린다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
 
@@ -104,8 +105,15 @@
 | `connections(profileId, direction, cursor?)` | 팔로워·팔로잉(페이지). 이름·사진만(`ProfileRef`) | `GET /profiles/{profileId}/connections` |
 | `savedPlaces(profileId)` | 그 프로필이 공개한 저장 장소. 프로필 지도가 전부 그리므로 모든 페이지를 이어 읽음 | `GET /profiles/{profileId}/saved-places` |
 | `review(profileId, placeId)` | 그 프로필의 대표 리뷰. 없으면 `REVIEW_NOT_FOUND` | `GET /places/{placeId}/representative-reviews?profileId=` |
+| `mine()` | 내 계정의 활성 프로필(기본 프로필 표시) | `GET /me/profiles` |
+| `create({ username, nickname? })` | 프로필 추가(공개로 시작, 비어 있음). 이 탭의 프로필은 그대로. 5개면 `PROFILE_LIMIT_REACHED` | `POST /me/profiles` |
+| `setDefault(profileId)` | 다음 로그인이 시작할 프로필 | `PUT /me/default-profile` |
+| `sendDeletionCode(profileId)` | 프로필 삭제 코드를 등록 이메일로 발송 | `POST /me/profiles/{profileId}/deletion/email-challenges` |
+| `delete(profileId, { challengeId, code, replacementDefaultProfileId? })` | 프로필 삭제. 기본 프로필이면 대신할 프로필을 지정. 마지막 프로필은 `LAST_PROFILE`. 이 탭이 그 프로필이었으면 기본 프로필 토큰으로 갱신 | `POST /me/profiles/{profileId}/deletion` |
 
 한도: 닉네임 20자(`MAX_NICKNAME`), 소개 200자(`MAX_BIO`). 바꾼 사용자명은 30일 동안 다른 사람이 쓸 수 없다.
+
+여러 프로필: 한 계정에 활성 프로필은 기본 프로필을 포함해 5개까지(`MAX_PROFILES`)다. 저장·리뷰·게시글·팔로우·차단·알림은 프로필마다 따로다. 탭마다 다른 프로필을 쓸 수 있다. Access 토큰에 프로필이 담기고, 웹은 탭이 고른 프로필을 `sessionStorage`에 두었다가 갱신할 때 보낸다(그 프로필이 삭제됐으면 기본 프로필로). 화면 캐시는 프로필마다 나뉜다(`sessionScope`). 삭제한 프로필의 콘텐츠·관계는 지워지고 사용자명은 30일 동안 아무도 쓸 수 없다.
 
 ### 관계 — `relationships`
 
@@ -157,7 +165,7 @@
 | `unauthenticated` | `AUTHENTICATION_REQUIRED` `INVALID_CREDENTIALS` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` `WITHDRAWAL_RECOVERY_UNAVAILABLE` |
 | `forbidden` | `PROFILE_PRIVATE` `PROFILE_BLOCKED` `CONNECTIONS_HIDDEN` `FOLLOW_REQUEST_NOT_YOURS` `POST_NOT_YOURS` |
 | `notFound` | `NOT_FOUND` `LINK_INVALID` `REVIEW_NOT_FOUND` `POST_NOT_FOUND` `NOTIFICATION_NOT_FOUND` |
-| `conflict` | `WITHDRAWAL_PENDING` `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
+| `conflict` | `PROFILE_LIMIT_REACHED` `LAST_PROFILE` `PROFILE_UNAVAILABLE` `WITHDRAWAL_PENDING` `REVIEW_CHANGED` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUIRED` `FOLLOW_UNAVAILABLE` `FOLLOW_REQUEST_ALREADY_HANDLED` `REPORT_CONTENT_CHANGED` |
 | `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
