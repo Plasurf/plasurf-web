@@ -16,6 +16,8 @@ export type DevSnapshot = {
   session:
     | { state: "anonymous" | "signupRequired" }
     | { state: "authenticated"; username: string; visibility: "public" | "private"; restricted: boolean };
+  /** The signed-in account's profiles, the acting one marked. */
+  profiles: { id: string; username: string; isDefault: boolean; current: boolean }[];
   /** Accounts made in this browser (the demo and signed-up ones). */
   accounts: {
     profileId: string; username: string; current: boolean;
@@ -49,8 +51,8 @@ export abstract class DevStore extends MediaStore {
     const dev = this.settings();
     const now = this.now();
     const session = this.db.session;
-    const account = session.state === "authenticated" && new Date(session.expiresAt).getTime() > now
-      ? this.db.accounts[session.accountId] : undefined;
+    const actingKey = session.state === "authenticated" && new Date(session.expiresAt).getTime() > now ? this.actingKey() : undefined;
+    const account = actingKey ? this.db.accounts[actingKey] : undefined;
     const challenge = this.db.challenge;
     const { outbox, ...settings } = dev;
     return {
@@ -59,7 +61,13 @@ export abstract class DevStore extends MediaStore {
       session: account
         ? { state: "authenticated", username: account.profile.username, visibility: account.profile.visibility, restricted: account.profile.restricted }
         : { state: session.state === "signupRequired" && new Date(session.expiresAt).getTime() > now ? "signupRequired" : "anonymous" },
-      accounts: Object.values(this.db.accounts).map(({ profile, withdrawal }) => ({
+      profiles: account && session.state === "authenticated"
+        ? this.profileKeys(session.accountId).map((key) => {
+          const { profile } = this.db.accounts[key];
+          return { id: profile.id, username: profile.username, isDefault: profile.id === this.defaultProfileId(session.accountId), current: profile.id === session.profileId };
+        })
+        : [],
+      accounts: Object.values(this.db.accounts).filter((entry) => !entry.ownerId).map(({ profile, withdrawal }) => ({
         profileId: profile.id, username: profile.username, current: profile.id === account?.profile.id,
         ...(withdrawal ? { withdrawal: { recoveryDeadline: withdrawal.recoveryDeadline, past: Date.parse(withdrawal.recoveryDeadline) <= now } } : {}),
       })),
@@ -156,11 +164,24 @@ export abstract class DevStore extends MediaStore {
     this.write();
   }
 
+  // ---- Profiles (policy: 여러 프로필 사용) ----
+
+  /** Add profiles with made-up names up to `count` in all (at most MAX_PROFILES). */
+  addMockProfiles(count: number) {
+    const made: string[] = [];
+    for (let i = 0; i < 20 && this.myProfiles().length < count; i++) {
+      const username = `extra.${Math.random().toString(36).slice(2, 7)}`;
+      if (this.usernameTaken(username)) continue;
+      made.push(this.createProfile({ username }).username);
+    }
+    return made.length ? made.map((name) => `@${name}`).join(", ") : "추가 없음";
+  }
+
   // ---- Withdrawal (policy: 계정 탈퇴와 복구) ----
 
   /** Schedule my withdrawal at once, skipping the mailed code. */
   scheduleMyWithdrawalNow() {
-    const account = this.account();
+    const account = this.ownerOf(this.account());
     const now = this.now();
     account.withdrawal = { requestedAt: new Date(now).toISOString(), recoveryDeadline: new Date(now + 30 * DAY).toISOString() };
     this.db.session = { state: "anonymous" };

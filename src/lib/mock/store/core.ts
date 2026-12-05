@@ -131,14 +131,61 @@ export abstract class StoreCore {
     }
   }
 
+  /**
+   * Runs a request as one profile of the signed-in account (the profile in
+   * its access token). A request that changes the session keeps the change.
+   */
+  asProfile<T>(profileId: string, run: () => T): T {
+    const session = this.db.session;
+    if (session.state !== "authenticated" || session.profileId === profileId) return run();
+    const acting = { ...session, profileId };
+    this.db.session = acting;
+    try {
+      return run();
+    } finally {
+      if (this.db.session === acting) this.db.session = session;
+    }
+  }
+
+  /** Whether a profile is an active profile of the account (an access token's claim). */
+  ownsProfile(accountId: string, profileId: string) {
+    return this.profileKeys(accountId).some((key) => this.db.accounts[key].profile.id === profileId);
+  }
+
+  /** The acting profile's entry: its records, follows and blocks. */
   protected account() {
     this.expireSession();
     if (this.db.session.state !== "authenticated")
       throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
-    const account = this.db.accounts[this.db.session.accountId];
-    if (!account)
+    const key = this.actingKey();
+    if (!key)
       throw new DataError("AUTHENTICATION_REQUIRED", "다시 로그인해 주세요.", "unauthenticated");
-    return account;
+    return this.db.accounts[key];
+  }
+
+  /** The key of the session's acting profile entry, if it still exists. */
+  protected actingKey(): string | undefined {
+    const session = this.db.session;
+    if (session.state !== "authenticated") return undefined;
+    return this.profileKeys(session.accountId).find((key) => this.db.accounts[key].profile.id === session.profileId);
+  }
+
+  /** Every profile entry of an account, its own first (policy: 여러 프로필 사용). */
+  protected profileKeys(accountId: string): string[] {
+    if (!this.db.accounts[accountId]) return [];
+    return [accountId, ...Object.keys(this.db.accounts).filter((key) => this.db.accounts[key].ownerId === accountId)];
+  }
+
+  /** The entry holding an entry's sign-in methods and withdrawal. */
+  protected ownerOf(entry: Account): Account {
+    return entry.ownerId ? this.db.accounts[entry.ownerId] ?? entry : entry;
+  }
+
+  /** The profile a new sign-in of the account starts with. */
+  protected defaultProfileId(accountId: string): string {
+    const owner = this.db.accounts[accountId];
+    const ids = this.profileKeys(accountId).map((key) => this.db.accounts[key].profile.id);
+    return owner.defaultProfileId && ids.includes(owner.defaultProfileId) ? owner.defaultProfileId : owner.profile.id;
   }
 
   protected expireSession() {
@@ -195,7 +242,7 @@ export abstract class StoreCore {
       return pending ? "withdrawalPending" : "accountUnavailable";
     }
     if (account) {
-      this.db.session = memberSession(this.db.identity, account.profile.id, this.now());
+      this.db.session = memberSession(this.db.identity, this.defaultProfileId(this.db.identity), this.now());
     } else {
       this.db.session = { state: "signupRequired", expiresAt: expires(this.now()) };
       this.db.signupMethod = { kind: "social", provider };
@@ -207,7 +254,8 @@ export abstract class StoreCore {
   /** The signed-in account, or undefined for a guest (public places only). */
   protected viewer() {
     this.expireSession();
-    return this.db.session.state === "authenticated" ? this.db.accounts[this.db.session.accountId] : undefined;
+    const key = this.actingKey();
+    return key ? this.db.accounts[key] : undefined;
   }
 
   /** A place as the viewer may see it: guests get no member records. */
@@ -308,7 +356,8 @@ export abstract class StoreCore {
 
   /** A profile whose account scheduled its withdrawal: hidden from everyone. */
   protected withdrawn(profileId: string) {
-    return !!this.accountForProfile(profileId)?.withdrawal;
+    const entry = this.accountForProfile(profileId);
+    return !!entry && !!this.ownerOf(entry).withdrawal;
   }
 
   protected accountForProfile(id: string) {

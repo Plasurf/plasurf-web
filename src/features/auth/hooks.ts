@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSession } from "./queries";
 import { synchronizeSession } from "./session";
 import { keys } from "@/shared/query/keys";
+import { sessionScope } from "@/shared/query/account";
 import { useUIStore } from "@/shared/ui/provider";
 
 export function useAuthState() {
@@ -22,7 +23,7 @@ export function useRefreshSession() {
     const current = await synchronizeSession(client);
     reset();
     if (current.state === "authenticated") {
-      await client.invalidateQueries({ queryKey: keys.account(current.accountId) });
+      await client.invalidateQueries({ queryKey: keys.account(sessionScope(current)) });
     }
     return current;
   }, [client, reset]);

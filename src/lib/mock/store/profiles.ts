@@ -8,7 +8,8 @@ import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../../da
 import { otherProfiles } from "./database";
 import { AccountsStore } from "./accounts";
 import { tooLong } from "./core";
-import { MAX_BIO, MAX_NICKNAME, MAX_USERNAME_QUERY } from "../../data/profiles";
+import { MAX_BIO, MAX_NICKNAME, MAX_PROFILES, MAX_USERNAME_QUERY } from "../../data/profiles";
+import { SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 
 /** Profiles (lib/data/profiles.ts). */
 export abstract class ProfilesStore extends AccountsStore {
@@ -150,4 +151,151 @@ export abstract class ProfilesStore extends AccountsStore {
     return entry.record;
   }
 
+
+  // ---- My profiles (policy: 여러 프로필 사용, 개별 프로필 삭제) ----
+
+  /** The account's active profiles, its default first marked. */
+  myProfiles(): (ProfileRef & { isDefault: boolean })[] {
+    this.account();
+    const accountId = this.accountId();
+    const defaultId = this.defaultProfileId(accountId);
+    return this.profileKeys(accountId).map((key) => ({ ...profileSummary(this.db.accounts[key].profile), isDefault: this.db.accounts[key].profile.id === defaultId }));
+  }
+
+  /** Another profile on the account (public, empty); the acting profile stays. At most MAX_PROFILES. */
+  createProfile(input: { username: string; nickname?: string | null; bio?: string | null }): MyProfile {
+    const owner = this.ownerOf(this.account());
+    const accountId = this.accountId();
+    if (this.profileKeys(accountId).length >= MAX_PROFILES)
+      throw new DataError("PROFILE_LIMIT_REACHED", `프로필은 ${MAX_PROFILES}개까지 만들 수 있어요.`, "conflict");
+    const username = normalizeUsername(input.username);
+    const problem = usernameProblem(username);
+    if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
+    if (this.usernameTaken(username))
+      throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
+    const nickname = normalizeText(input.nickname ?? "");
+    if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
+    const bio = normalizeText(input.bio ?? "");
+    if (textLength(bio) > MAX_BIO) throw tooLong("BIO_TOO_LONG", "소개는", MAX_BIO);
+    const id = crypto.randomUUID();
+    const profile: MyProfile = {
+      id: `profile-${id}`, username, nickname: nickname || null, photo: null, bio: bio || null,
+      followerCount: 0, followingCount: 0, visibility: "public", restricted: false,
+    };
+    this.db.accounts[`${accountId}~${id}`] = {
+      email: owner.email, ownerId: accountId, profile,
+      records: {}, followingIds: [], closeFriendIds: [], blockedIds: [], removedFollowerIds: [],
+    };
+    this.persist();
+    return structuredClone(profile);
+  }
+
+  /** The profile the next sign-in starts with. */
+  setDefaultProfile(profileId: string) {
+    this.account();
+    const accountId = this.accountId();
+    this.ownedKey(accountId, profileId);
+    this.db.accounts[accountId].defaultProfileId = profileId;
+    this.persist();
+  }
+
+  /** Acts as another profile of the account (the API issues a token for it). */
+  switchProfile(profileId: string) {
+    this.account();
+    const session = this.db.session;
+    if (session.state !== "authenticated") throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
+    this.ownedKey(session.accountId, profileId);
+    this.db.session = { ...session, profileId };
+    this.persist();
+  }
+
+  /**
+   * Picks the profile a token is renewed for (POST /auth/session/refresh):
+   * the asked one while it is the account's, the default without one.
+   */
+  selectProfile(profileId?: string) {
+    const session = this.db.session;
+    if (session.state !== "authenticated") return;
+    const chosen = profileId ?? this.defaultProfileId(session.accountId);
+    if (!this.profileKeys(session.accountId).some((key) => this.db.accounts[key].profile.id === chosen))
+      throw new DataError("PROFILE_UNAVAILABLE", "그 프로필은 더 쓸 수 없어요.", "conflict");
+    this.db.session = { ...session, profileId: chosen };
+    this.persist();
+  }
+
+  /** Mails a code to delete one of my profiles (to the account's address). */
+  sendProfileDeletionCode(profileId: string): { challengeId: string; expiresAt: string } {
+    const owner = this.ownerOf(this.account());
+    const accountId = this.accountId();
+    this.ownedKey(accountId, profileId);
+    const now = this.now();
+    this.db.withdrawalSends ??= {};
+    const sendsKey = `profile:${accountId}`;
+    const recent = (this.db.withdrawalSends[sendsKey] ?? []).filter((at) => now - at < SIGNUP_CODE_MINUTES * 60_000);
+    if (recent.length >= SIGNUP_SENDS_PER_10_MINUTES)
+      throw new DataError("EMAIL_CHALLENGE_RATE_LIMITED", "인증 메일은 10분에 5번까지 보낼 수 있어요. 잠시 후 다시 요청해 주세요.", "invalid");
+    this.db.withdrawalSends[sendsKey] = [...recent, now];
+    const challenge = { id: `challenge-${crypto.randomUUID()}`, accountId, email: owner.email, expiresAt: now + SIGNUP_CODE_MINUTES * 60_000, attempts: 0, profileId };
+    this.db.profileDeletionChallenge = challenge;
+    this.mail(owner.email, challenge.expiresAt, "profileDeletion");
+    this.persist();
+    return { challengeId: challenge.id, expiresAt: new Date(challenge.expiresAt).toISOString() };
+  }
+
+  /**
+   * Deletes one of my profiles with the mailed code: its content, relations
+   * and name go (the name is held for USERNAME_HOLD_DAYS). The last profile
+   * can't be deleted; deleting the default one names another as default.
+   */
+  deleteProfile(profileId: string, input: { challengeId: string; code: string; replacementDefaultProfileId?: string }) {
+    this.account();
+    const accountId = this.accountId();
+    const key = this.ownedKey(accountId, profileId);
+    const keys = this.profileKeys(accountId);
+    if (keys.length <= 1)
+      throw new DataError("LAST_PROFILE", "마지막 프로필은 삭제할 수 없어요. 계정 탈퇴를 이용해 주세요.", "conflict");
+    const challenge = this.db.profileDeletionChallenge;
+    if (!challenge || challenge.id !== input.challengeId || challenge.accountId !== accountId || challenge.profileId !== profileId)
+      throw new DataError("EMAIL_CHALLENGE_UNAVAILABLE", "인증 코드를 더 쓸 수 없어요. 코드를 다시 받아 주세요.", "conflict");
+    const isDefault = this.defaultProfileId(accountId) === profileId;
+    const replacement = input.replacementDefaultProfileId;
+    if (isDefault && (!replacement || replacement === profileId || !keys.some((item) => this.db.accounts[item].profile.id === replacement)))
+      throw new DataError("VALIDATION_FAILED", "기본으로 쓸 다른 프로필을 골라 주세요.", "invalid");
+    this.checkCode(challenge, input.code);
+    const removed = this.db.accounts[key];
+    const now = this.now();
+    // The owner entry keeps the sign-in methods: another profile moves into it.
+    if (key === accountId) {
+      const movingKey = keys.find((item) => item !== accountId && this.db.accounts[item].profile.id === (replacement ?? this.db.accounts[item].profile.id))!;
+      const moving = this.db.accounts[movingKey];
+      const { email, password, providers, withdrawal, defaultProfileId } = removed;
+      this.db.accounts[accountId] = { ...moving, ownerId: undefined, email, password, providers, withdrawal, defaultProfileId };
+      delete this.db.accounts[movingKey];
+    } else {
+      delete this.db.accounts[key];
+    }
+    if (isDefault) this.db.accounts[accountId].defaultProfileId = replacement;
+    // Its content, relations and requests go with it.
+    this.db.posts = this.db.posts.filter((post) => post.profileId !== profileId);
+    this.db.followRequests = this.db.followRequests.filter((request) => request.senderId !== profileId && request.recipientId !== profileId);
+    for (const entry of Object.values(this.db.accounts)) {
+      entry.followingIds = entry.followingIds.filter((id) => id !== profileId);
+      entry.closeFriendIds = entry.closeFriendIds.filter((id) => id !== profileId);
+      entry.blockedIds = entry.blockedIds.filter((id) => id !== profileId);
+    }
+    this.db.usernameHolds[removed.profile.username] = now + USERNAME_HOLD_DAYS * 86_400_000;
+    this.db.profileDeletionChallenge = null;
+    // A session acting as it moves to the default profile.
+    const session = this.db.session;
+    if (session.state === "authenticated" && session.profileId === profileId)
+      this.db.session = { ...session, profileId: this.defaultProfileId(accountId) };
+    this.persist();
+  }
+
+  /** The entry of one of the account's profiles (NOT_FOUND for anything else). */
+  private ownedKey(accountId: string, profileId: string) {
+    const key = this.profileKeys(accountId).find((item) => this.db.accounts[item].profile.id === profileId);
+    if (!key) throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+    return key;
+  }
 }

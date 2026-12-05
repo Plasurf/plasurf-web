@@ -13,12 +13,37 @@ type AccessSession = components["schemas"]["AccessSession"];
 const EXPIRY_MARGIN_MS = 30_000;
 
 let access: { token: string; expiresAt: number; profileId: string } | null = null;
+
+/**
+ * The profile this tab acts as (policy: 탭마다 다른 프로필): kept per tab so a
+ * renewal or a new page load stays on it. Unset means the default profile.
+ */
+const TAB_PROFILE = "plasurf.profile";
+export function tabProfileId(): string | null {
+  try {
+    return typeof window !== "undefined" ? window.sessionStorage.getItem(TAB_PROFILE) : memoryProfile;
+  } catch {
+    return memoryProfile;
+  }
+}
+let memoryProfile: string | null = null;
+function rememberTabProfile(profileId: string | null) {
+  memoryProfile = profileId;
+  try {
+    if (typeof window === "undefined") return;
+    if (profileId) window.sessionStorage.setItem(TAB_PROFILE, profileId);
+    else window.sessionStorage.removeItem(TAB_PROFILE);
+  } catch {
+    // Without session storage the tab simply starts on the default profile.
+  }
+}
 /** Whether the refresh cookie was tried since the token was dropped (guests try once). */
 let tried = false;
 let refreshing: Promise<AccessSession | null> | null = null;
 
 export function setAccess(session: AccessSession | null) {
   access = session && { token: session.accessToken, expiresAt: Date.parse(session.expiresAt), profileId: session.profileId };
+  if (session) rememberTabProfile(session.profileId);
   tried = true;
 }
 
@@ -26,20 +51,28 @@ export function setAccess(session: AccessSession | null) {
 export function forgetAccess() {
   access = null;
   tried = false;
+  rememberTabProfile(null);
 }
 
 /** Forget the token (sign-out); the next session check asks the cookie again. */
 export function clearAccess() {
   access = null;
   tried = true;
+  rememberTabProfile(null);
 }
 
 async function requestRefresh(): Promise<AccessSession | null> {
+  const profileId = tabProfileId();
   const response = await transport(new Request(`${API_BASE_URL}/auth/session/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: "{}",
+    body: JSON.stringify(profileId ? { profileId } : {}),
   }));
+  // This tab's profile was deleted: go on with the default profile.
+  if (response.status === 409 && profileId) {
+    rememberTabProfile(null);
+    return requestRefresh();
+  }
   if (response.status === 401 || response.status === 409) return null;
   if (!response.ok) {
     const body = await response.json().catch(() => null);

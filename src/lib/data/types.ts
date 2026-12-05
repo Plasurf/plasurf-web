@@ -303,6 +303,9 @@ export type ProfilePatch = {
   visibility?: ProfileVisibility;
 };
 
+/** One of my account's profiles in the profile switcher. */
+export type AccountProfile = ProfileRef & { isDefault: boolean };
+
 /** A place another profile saved, with the icon that profile chose. */
 export type SavedPlace = Pick<Place, "id" | "name" | "address" | "position" | "primaryType" | "businessStatus" | "photo"> & {
   effectiveIconCode: string;

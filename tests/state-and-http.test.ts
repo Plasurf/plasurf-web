@@ -19,6 +19,9 @@ import { synchronizeSession } from "../src/features/auth/session";
 import { createUIStore } from "../src/shared/ui/store";
 import type { PlaceDetail, Session } from "../src/lib/data/types";
 
+/** The demo account acting as its own profile: the screens' cache scope. */
+const DEMO_SCOPE = "demo/profile-demo";
+
 // Data clients (lib/data) call this store directly, as in the browser.
 function transport() {
   const data = new Map<string, string>();
@@ -82,7 +85,7 @@ test("Query shares concurrent reads and refreshes saved collections without chan
     let calls = 0;
     client.setQueryData(keys.session, await accounts.session());
     const options = {
-      queryKey: keys.place("demo", "p1"),
+      queryKey: keys.place(DEMO_SCOPE, "p1"),
       queryFn: async () => {
         calls++;
         return places.get("p1");
@@ -97,7 +100,7 @@ test("Query shares concurrent reads and refreshes saved collections without chan
     const other = { ...first, savedMemberCount: 999 };
     client.setQueryData(keys.place("other", "p1"), other);
     const savedOptions = {
-      queryKey: keys.records("demo", "saved"),
+      queryKey: keys.records(DEMO_SCOPE, "saved"),
       queryFn: () => records.mine("saved"),
     };
     await client.fetchQuery(savedOptions);
@@ -106,9 +109,9 @@ test("Query shares concurrent reads and refreshes saved collections without chan
       saved: true,
       memo: "남겨 둘 메모",
     });
-    await updateRecordCache(client, "demo", "p1", record);
+    await updateRecordCache(client, DEMO_SCOPE, "p1", record);
     const saved = client.getQueryData<Awaited<ReturnType<typeof records.mine>>>(
-      keys.records("demo", "saved"),
+      keys.records(DEMO_SCOPE, "saved"),
     )!;
     assert.equal(
       saved.items.filter((item) => item.place.id === "p1").length,
@@ -139,18 +142,18 @@ test("follow updates invalidate the current account's feed while preserving unre
   const client = createQueryClient();
   try {
     client.setQueryData(keys.session, await accounts.session());
-    const feedKey = keys.homeFeed("demo");
+    const feedKey = keys.homeFeed(DEMO_SCOPE);
     await client.fetchQuery({ queryKey: feedKey, queryFn: () => feed.home() });
-    client.setQueryData(["account", "demo", "place-options"], { stable: true });
+    client.setQueryData(["account", DEMO_SCOPE, "place-options"], { stable: true });
     client.setQueryData(keys.reviewFeed("other"), { items: [] });
-    const cards = keys.profileCards("demo", "suggested-hana");
-    const record = [...keys.profileRecords("demo", "suggested-hana"), "p6"];
-    const unrelatedRecord = [...keys.profileRecords("demo", "friend-1"), "p1"];
+    const cards = keys.profileCards(DEMO_SCOPE, "suggested-hana");
+    const record = [...keys.profileRecords(DEMO_SCOPE, "suggested-hana"), "p6"];
+    const unrelatedRecord = [...keys.profileRecords(DEMO_SCOPE, "friend-1"), "p1"];
     client.setQueryData(cards, [{ id: "p6" }]);
     client.setQueryData(record, { id: "record-suggested-hana" });
     client.setQueryData(unrelatedRecord, { id: "r1" });
     await relationships.follow("suggested-hana");
-    await refreshRelationships(client, "demo", "suggested-hana");
+    await refreshRelationships(client, DEMO_SCOPE, "suggested-hana");
     assert.equal(client.getQueryState(feedKey)?.isInvalidated, true);
     assert.equal(client.getQueryData(cards), undefined);
     assert.equal(client.getQueryData(record), undefined);
@@ -158,7 +161,7 @@ test("follow updates invalidate the current account's feed while preserving unre
     const refreshed = await client.fetchQuery({ queryKey: feedKey, queryFn: () => feed.home() });
     assert.ok(refreshed.items.some((item) => item.kind === "review" && item.entry.record.author.id === "suggested-hana"));
     assert.equal(
-      client.getQueryState(["account", "demo", "place-options"])?.isInvalidated,
+      client.getQueryState(["account", DEMO_SCOPE, "place-options"])?.isInvalidated,
       false,
     );
     assert.equal(
@@ -177,11 +180,11 @@ test("a session transition removes private caches, including late in-flight resp
   try {
     const session = await accounts.session();
     client.setQueryData<Session>(keys.session, session);
-    client.setQueryData(keys.records("demo", "saved"), { private: true });
+    client.setQueryData(keys.records(DEMO_SCOPE, "saved"), { private: true });
     let resolve!: (value: object) => void;
     const oldRequest = client
       .fetchQuery({
-        queryKey: keys.myProfile("demo"),
+        queryKey: keys.myProfile(DEMO_SCOPE),
         queryFn: () =>
           new Promise<object>((done) => {
             resolve = done;
@@ -227,11 +230,11 @@ test("late mutations cannot recreate private caches after logout", async () => {
   try {
     const detail = await places.get("p1");
     const record = await records.update("p1", { saved: true });
-    client.setQueryData(keys.place("demo", "p1"), detail);
+    client.setQueryData(keys.place(DEMO_SCOPE, "p1"), detail);
     client.setQueryData(keys.session, { state: "anonymous" });
     client.removeQueries({ queryKey: ["account"] });
-    await updateRecordCache(client, "demo", "p1", record);
-    await refreshRelationships(client, "demo", "suggested-hana");
+    await updateRecordCache(client, DEMO_SCOPE, "p1", record);
+    await refreshRelationships(client, DEMO_SCOPE, "suggested-hana");
     assert.equal(
       client.getQueryCache().findAll({ queryKey: ["account"] }).length,
       0,
@@ -244,12 +247,12 @@ test("late mutations cannot recreate private caches after logout", async () => {
 
 test("refreshScopes invalidates only the listed scopes of one account", async () => {
   const client = createQueryClient();
-  client.setQueryData(keys.records("demo", "saved"), { items: [] });
-  client.setQueryData(keys.placeOptions("demo"), { categories: [] });
+  client.setQueryData(keys.records(DEMO_SCOPE, "saved"), { items: [] });
+  client.setQueryData(keys.placeOptions(DEMO_SCOPE), { categories: [] });
   client.setQueryData(keys.records("other", "saved"), { items: [] });
-  await refreshScopes(client, "demo", AFFECTED_BY.myRecord);
-  assert.equal(client.getQueryState(keys.records("demo", "saved"))?.isInvalidated, true);
-  assert.equal(client.getQueryState(keys.placeOptions("demo"))?.isInvalidated, false);
+  await refreshScopes(client, DEMO_SCOPE, AFFECTED_BY.myRecord);
+  assert.equal(client.getQueryState(keys.records(DEMO_SCOPE, "saved"))?.isInvalidated, true);
+  assert.equal(client.getQueryState(keys.placeOptions(DEMO_SCOPE))?.isInvalidated, false);
   assert.equal(client.getQueryState(keys.records("other", "saved"))?.isInvalidated, false);
   client.clear();
 });

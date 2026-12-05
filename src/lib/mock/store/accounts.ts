@@ -23,7 +23,7 @@ export abstract class AccountsStore extends StoreCore {
     const session = this.session();
     if (session.state !== "authenticated") return null;
     const account = this.db.accounts[session.accountId];
-    return account ? { accountId: session.accountId, profileId: session.profileId, email: account.email, expiresAt: session.expiresAt } : null;
+    return account && this.actingKey() ? { accountId: session.accountId, profileId: session.profileId, email: account.email, expiresAt: session.expiresAt } : null;
   }
 
   logout() {
@@ -45,7 +45,7 @@ export abstract class AccountsStore extends StoreCore {
    * the next one conflict (the social account belongs to someone else).
    */
   startOAuthLink(provider: OAuthProvider) {
-    const account = this.account();
+    const account = this.ownerOf(this.account());
     const providers = providersOf(account);
     let result: "linked" | "linkConflict" = "linked";
     if (!providers.includes(provider)) {
@@ -63,7 +63,7 @@ export abstract class AccountsStore extends StoreCore {
   /** Email and password sign-in; a pending withdrawal gets the recovery cookie instead (409). */
   signInWithPassword(input: string, password: string) {
     const email = input.trim().toLowerCase();
-    const entry = Object.entries(this.db.accounts).find(([, item]) => item.email.toLowerCase() === email);
+    const entry = Object.entries(this.db.accounts).find(([, item]) => !item.ownerId && item.email.toLowerCase() === email);
     const [key, account] = entry ?? [];
     const wrong = () => new DataError("INVALID_CREDENTIALS", "이메일 또는 비밀번호가 맞지 않아요.", "unauthenticated");
     if (!key || !account?.password || account.password !== password.normalize("NFC")) throw wrong();
@@ -76,7 +76,7 @@ export abstract class AccountsStore extends StoreCore {
       this.persist();
       throw new DataError("WITHDRAWAL_PENDING", "탈퇴가 예약된 계정이에요.", "conflict");
     }
-    this.db.session = memberSession(key, account.profile.id, this.now());
+    this.db.session = memberSession(key, this.defaultProfileId(key), this.now());
     this.persist();
     return this.db.session;
   }
@@ -104,8 +104,8 @@ export abstract class AccountsStore extends StoreCore {
     if (session.state === "anonymous")
       throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
     const normalizedUsername = normalizeUsername(input);
-    const mine = session.state === "authenticated" && this.db.accounts[session.accountId]?.profile.username === normalizedUsername;
-    const available = mine || (!usernameProblem(normalizedUsername) && !this.usernameTaken(normalizedUsername));
+    // A name in use is unavailable, mine included (the editor doesn't check an unchanged name).
+    const available = !usernameProblem(normalizedUsername) && !this.usernameTaken(normalizedUsername);
     return { normalizedUsername, available };
   }
 
@@ -126,7 +126,7 @@ export abstract class AccountsStore extends StoreCore {
   requestPasswordReset(input: string) {
     const email = input.trim().toLowerCase();
     const now = this.now();
-    const entry = Object.entries(this.db.accounts).find(([, account]) => account.email.toLowerCase() === email);
+    const entry = Object.entries(this.db.accounts).find(([, account]) => !account.ownerId && account.email.toLowerCase() === email);
     if (!entry) return;
     const [accountId, account] = entry;
     const deadline = account.withdrawal ? Date.parse(account.withdrawal.recoveryDeadline) : Infinity;
@@ -173,8 +173,8 @@ export abstract class AccountsStore extends StoreCore {
 
   /** The signed-in account's sign-in methods (GET /me/account). */
   signInMethods() {
-    const account = this.account();
-    return { providers: providersOf(account), hasPassword: !!account.password };
+    const account = this.ownerOf(this.account());
+    return { providers: providersOf(account), hasPassword: !!account.password, defaultProfileId: this.defaultProfileId(this.accountId()) };
   }
 
 
@@ -190,7 +190,7 @@ export abstract class AccountsStore extends StoreCore {
 
   protected emailTaken(email: string) {
     const key = email.toLowerCase();
-    return Object.values(this.db.accounts).some((account) => account.email.toLowerCase() === key);
+    return Object.values(this.db.accounts).some((account) => !account.ownerId && account.email.toLowerCase() === key);
   }
 
   sendSignupCode(input: string): SignupCode {
@@ -329,7 +329,7 @@ export abstract class AccountsStore extends StoreCore {
    * session ends, and the account can be recovered for RECOVERY_DAYS.
    */
   scheduleWithdrawal(challengeId: string, code: string): { recoveryDeadline: string } {
-    const account = this.account();
+    const account = this.ownerOf(this.account());
     const accountId = this.accountId();
     const challenge = this.db.withdrawalChallenge;
     if (!challenge || challenge.id !== challengeId || challenge.accountId !== accountId)
@@ -358,7 +358,7 @@ export abstract class AccountsStore extends StoreCore {
     const accountId = this.db.withdrawalRecovery!.accountId;
     delete account.withdrawal;
     this.db.withdrawalRecovery = null;
-    this.db.session = memberSession(accountId, account.profile.id, this.now());
+    this.db.session = memberSession(accountId, this.defaultProfileId(accountId), this.now());
     this.persist();
     return this.db.session;
   }
@@ -373,7 +373,7 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** A mailed code: 10 tries, valid SIGNUP_CODE_MINUTES (policy: 숫자 코드 기준). */
-  private checkCode(challenge: StoredChallenge, code: string) {
+  protected checkCode(challenge: StoredChallenge, code: string) {
     const unavailable = () => new DataError("EMAIL_CHALLENGE_UNAVAILABLE", "인증 코드를 더 쓸 수 없어요. 코드를 다시 받아 주세요.", "conflict");
     if (challenge.expiresAt <= this.now() || challenge.attempts >= SIGNUP_CODE_ATTEMPTS) throw unavailable();
     if (code === DEMO_CODE) return;
@@ -385,11 +385,11 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** Nothing is sent: the Mock panel's mailbox shows the mail instead. */
-  private mail(to: string, expiresAt: number, purpose: MailPurpose) {
+  protected mail(to: string, expiresAt: number, purpose: MailPurpose) {
     this.db.dev?.outbox.push({ id: `mail-${crypto.randomUUID()}`, to, code: DEMO_CODE, sentAt: this.now(), expiresAt, purpose });
   }
 
-  private accountId() {
+  protected accountId() {
     const session = this.db.session;
     if (session.state !== "authenticated") throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
     return session.accountId;

@@ -80,7 +80,7 @@ test("an email sign-up sets a password and signs in with it later", async () => 
 test("usernames can be checked while signing up or editing; checking holds nothing", async () => {
   const engine = useEngine();
   await accounts.session();
-  assert.deepEqual(await accounts.checkUsername("Slow.Surfer"), { normalizedUsername: "slow.surfer", available: true }, "my own name");
+  assert.deepEqual(await accounts.checkUsername("Slow.Surfer"), { normalizedUsername: "slow.surfer", available: false }, "a name in use, mine included");
   assert.equal((await accounts.checkUsername("jiyoon.zip")).available, false);
   engine.startNewSignup();
   await accounts.session();

@@ -21,13 +21,14 @@ import "@/lib/data/safety";
 import { dataFunctionNames } from "@/lib/data/run";
 import type { FailureKind } from "@/lib/mock/engine";
 import { mockEngine } from "@/lib/mock/instance";
+import { accounts } from "@/lib/data/accounts";
 import { DEMO_CODE } from "@/lib/mock/demo-code";
 import { DEMO_PASSWORD } from "@/lib/mock/store/dev";
 import { clearAllReviewDrafts } from "@/features/reviews/review-draft";
 import { formatDate } from "@/shared/ui/format";
 import { useUIStore } from "@/shared/ui/provider";
 
-const MAIL_PURPOSE = { signup: "가입", withdrawal: "탈퇴", passwordReset: "비밀번호" } as const;
+const MAIL_PURPOSE = { signup: "가입", withdrawal: "탈퇴", passwordReset: "비밀번호", profileDeletion: "프로필 삭제" } as const;
 
 /** Where a simulated sign-in lands, like the real login result page. */
 const loginResultPath = (result: unknown) =>
@@ -64,7 +65,7 @@ export function MockPanel() {
   /** Run a scenario, then let the app read the store again. */
   async function act(run: () => unknown, done?: string, go?: string | ((result: unknown) => string)) {
     try {
-      const result = run();
+      const result = await run();
       await synchronizeSession(client).catch(() => undefined);
       await client.invalidateQueries();
       if (go) router.push(typeof go === "function" ? go(result) : go);
@@ -138,6 +139,23 @@ export function MockPanel() {
               내 프로필 비공개
             </label>
           )}
+        </Section>
+
+        <Section title="프로필">
+          {state.profiles.map((item) => (
+            <div key={item.id} className={styles.item}>
+              <span>
+                @{item.username}
+                <small>{[item.current && "이 탭", item.isDefault && "기본"].filter(Boolean).join(" · ") || "\u00a0"}</small>
+              </span>
+              <Action onClick={() => act(() => accounts.switchProfile(item.id), `@${item.username}로 전환했어요.`, "/profile")} disabled={item.current}>전환</Action>
+            </div>
+          ))}
+          <div className={styles.row}>
+            <Action onClick={() => act(() => store.addMockProfiles(state.profiles.length + 1), "프로필을 추가했어요")} disabled={!signedIn || state.profiles.length >= 5}>프로필 하나 추가</Action>
+            <Action onClick={() => act(() => store.addMockProfiles(5), "프로필을 5개로 채웠어요")} disabled={!signedIn || state.profiles.length >= 5}>5개까지 채우기</Action>
+          </div>
+          <p className={styles.note}>전환은 이 탭에만 적용돼요. 프로필 삭제 코드도 메일함에 와요.</p>
         </Section>
 
         <Section title="탈퇴">

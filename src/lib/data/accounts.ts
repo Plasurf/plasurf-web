@@ -72,6 +72,8 @@ export type AccountsClient = {
   withdrawalRecovery(): Promise<{ recoveryDeadline: string }>;
   /** Takes the withdrawal back and signs in to the default profile at once. */
   cancelWithdrawal(): Promise<Session>;
+  /** This tab acts as another of my profiles from now on (other tabs keep theirs). */
+  switchProfile(profileId: string): Promise<Session>;
 };
 
 /** Titles of the consent documents the API lists by code. */
@@ -180,6 +182,11 @@ export const accounts = dataClient<AccountsClient>("accounts", {
     // Every login of the account ends with it.
     clearAccess();
     return result;
+  },
+  async switchProfile(profileId) {
+    const access = await ok(api.POST("/auth/session/profile", { body: { profileId } }));
+    setAccess(access);
+    return memberSession(access.expiresAt);
   },
   withdrawalRecovery: () => ok(api.GET("/auth/withdrawal-recovery")),
   async cancelWithdrawal() {

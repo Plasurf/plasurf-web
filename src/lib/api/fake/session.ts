@@ -28,12 +28,22 @@ function accessSession(engine: MockEngine) {
   return issued;
 }
 
+// A token for the asked profile (this tab's), or the default one.
 route("post", "/auth/session/refresh", ({ engine, body }) => {
+  if (!engine.accountInfo()) throw sessionUnavailable();
+  engine.selectProfile(body?.profileId);
   const { accessToken, expiresAt, profileId } = accessSession(engine);
-  // One profile per account for now: asking for another one finds nothing.
-  if (body?.profileId && body.profileId !== profileId) throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
   return { accessToken, expiresAt, profileId };
 }, { auth: "cookie" });
+
+// This tab acts as another profile of the account.
+route("post", "/auth/session/profile", ({ engine, body }) => {
+  requireMember(engine);
+  if (typeof body?.profileId !== "string") throw invalid();
+  engine.switchProfile(body.profileId);
+  const { accessToken, expiresAt, profileId } = accessSession(engine);
+  return { accessToken, expiresAt, profileId };
+});
 
 route("delete", "/auth/session", ({ engine }) => {
   engine.logout();
@@ -53,7 +63,7 @@ route("get", "/me/account", ({ engine }) => {
   return {
     id: info.accountId,
     email: info.email,
-    defaultProfileId: info.profileId,
+    defaultProfileId: methods.defaultProfileId,
     profileId: info.profileId,
     linkedProviders: methods.providers,
     hasPassword: methods.hasPassword,

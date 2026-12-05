@@ -17,17 +17,21 @@ export function issueToken(engine: MockEngine) {
   return { accessToken: `fake.${btoa(JSON.stringify(claims))}`, expiresAt: new Date(expiresAt).toISOString(), profileId: info.profileId, accountId: info.accountId };
 }
 
-/** The bearer token of a request: absent, valid for the current session, or not (expired). */
-export function checkToken(engine: MockEngine, authorization: string | null): "none" | "valid" | "expired" {
+/**
+ * The bearer token of a request: absent, valid (with the profile it acts
+ * as), or not (expired). Tokens of one sign-in may act as different profiles
+ * of the account, one per tab (policy: 여러 프로필 사용).
+ */
+export function checkToken(engine: MockEngine, authorization: string | null): { state: "none" } | { state: "expired" } | { state: "valid"; profileId: string } {
   const token = authorization?.match(/^Bearer (.+)$/)?.[1];
-  if (!token) return "none";
+  if (!token) return { state: "none" };
   try {
     const claims = JSON.parse(atob(token.replace(/^fake\./, ""))) as Claims;
     const info = engine.accountInfo();
-    const valid = !!info && claims.accountId === info.accountId && claims.profileId === info.profileId
+    const valid = !!info && claims.accountId === info.accountId && engine.ownsProfile(info.accountId, claims.profileId)
       && claims.expiresAt > engine.currentTime();
-    return valid ? "valid" : "expired";
+    return valid ? { state: "valid", profileId: claims.profileId } : { state: "expired" };
   } catch {
-    return "expired";
+    return { state: "expired" };
   }
 }

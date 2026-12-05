@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { accounts } from "@/lib/data/accounts";
 import { keys } from "../../shared/query/keys";
+import { sessionScope } from "../../shared/query/account";
 
 export const sessionOptions = () =>
   queryOptions({ queryKey: keys.session, queryFn: accounts.session });
@@ -15,7 +16,7 @@ export function useSession() {
 }
 export function useAccountId() {
   const { data } = useSession();
-  return data?.state === "authenticated" ? data.accountId : null;
+  return sessionScope(data);
 }
 /**
  * Public data (places) can load for guests too, once the session is known.

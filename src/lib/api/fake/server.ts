@@ -63,10 +63,12 @@ export async function fakeFetch(request: Request): Promise<Response> {
       const body = text ? JSON.parse(text) : undefined;
       const context = { engine, params, query: url.searchParams, headers: request.headers, body } as never;
       // Bearer routes: no token is a guest; a token for another or ended session is expired.
-      const token = candidate.auth === "bearer" ? checkToken(engine, request.headers.get("Authorization")) : "valid";
-      if (token === "expired")
+      const token = candidate.auth === "bearer" ? checkToken(engine, request.headers.get("Authorization")) : null;
+      if (token?.state === "expired")
         return json(401, { code: "ACCESS_TOKEN_EXPIRED", message: "로그인 정보를 새로 받아야 해요.", requestId }, requestId);
-      const answer = await (token === "none" ? engine.asGuest(() => candidate.handler(context)) : candidate.handler(context));
+      const answer = await (token?.state === "none" ? engine.asGuest(() => candidate.handler(context))
+        : token?.state === "valid" ? engine.asProfile(token.profileId, () => candidate.handler(context))
+        : candidate.handler(context));
       if (isWithStatus(answer))
         return answer.body === undefined
           ? empty(answer.status, requestId)

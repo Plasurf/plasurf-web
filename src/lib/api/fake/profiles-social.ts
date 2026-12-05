@@ -38,8 +38,7 @@ function apiMyProfile(engine: MockEngine, profile: MyProfile): ApiSchemas["MyPro
     followerCount: profile.followerCount,
     followingCount: profile.followingCount,
     version: profileVersion(engine, profile.id),
-    // One profile per account until extra profiles are built.
-    isDefault: true,
+    isDefault: engine.myProfiles().find(({ id }) => id === profile.id)?.isDefault ?? false,
     restricted: profile.restricted,
   };
 }
@@ -60,7 +59,30 @@ function apiNotification(notification: Notification): ApiSchemas["Notification"]
 
 route("get", "/me/profiles", ({ engine }) => {
   requireMember(engine);
-  return { items: [{ ...apiProfileRef(engine.myProfile()), isDefault: true }] };
+  return { items: engine.myProfiles().map((profile) => ({ ...apiProfileRef(profile), isDefault: profile.isDefault })) };
+});
+
+route("post", "/me/profiles", ({ engine, body }) => {
+  requireMember(engine);
+  if (typeof body?.username !== "string") throw invalid();
+  return apiMyProfile(engine, engine.createProfile(body));
+}, { status: 201 });
+
+route("put", "/me/default-profile", ({ engine, body }) => {
+  requireMember(engine);
+  if (typeof body?.profileId !== "string") throw invalid();
+  engine.setDefaultProfile(body.profileId);
+});
+
+route("post", "/me/profiles/{profileId}/deletion/email-challenges", ({ engine, params }) => {
+  requireMember(engine);
+  return engine.sendProfileDeletionCode(params.profileId);
+}, { status: 201 });
+
+route("post", "/me/profiles/{profileId}/deletion", ({ engine, params, body }) => {
+  requireMember(engine);
+  if (typeof body?.challengeId !== "string" || typeof body.code !== "string") throw invalid();
+  engine.deleteProfile(params.profileId, body);
 });
 
 route("get", "/me/profile", ({ engine }) => {

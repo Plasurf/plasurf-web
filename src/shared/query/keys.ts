@@ -46,6 +46,8 @@ export const keys = {
   myProfile: (a: string | null) => scoped(a, SCOPE.myProfile),
   /** My account: registered email and sign-in methods. */
   myAccount: (a: string | null) => scoped(a, SCOPE.myProfile, "account"),
+  /** My account's profiles (switcher, profile management). */
+  myProfiles: (a: string | null) => scoped(a, SCOPE.myProfile, "profiles"),
   records: (a: string | null, view: "saved" | "recorded") => scoped(a, SCOPE.records, view),
   notifications: (a: string | null) => scoped(a, SCOPE.notifications),
 
