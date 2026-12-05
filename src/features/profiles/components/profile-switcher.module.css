@@ -1,0 +1,70 @@
+.lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.list {
+  display: grid;
+  gap: 2px;
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+.row:hover,
+.row:focus-visible {
+  background: var(--surface-soft);
+}
+.row[aria-current] {
+  background: var(--accent-soft);
+}
+.name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.name small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.check {
+  flex: none;
+  color: var(--accent);
+}
+.add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.add:disabled {
+  color: var(--muted);
+}
+.note {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.form {
+  display: grid;
+  gap: 4px;
+}

@@ -1,6 +1,11 @@
+/* Header tools (profile switch, settings) sit together at the row's end. */
+.tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
 .trigger:global(.icon-button) {
   position: static;
-  margin-left: auto;
   display: grid;
   place-items: center;
   flex: 0 0 36px;

@@ -14,6 +14,7 @@ import styles from "./profile-settings.module.css";
 import accountStyles from "@/features/account/components/account.module.css";
 import { WithdrawalDialog } from "@/features/account/components/withdrawal-dialog";
 import { SignInMethods } from "@/features/account/components/sign-in-methods";
+import { ProfileManager } from "@/features/account/components/profile-manager";
 
 const tabs = [
   { key: "profile", name: "프로필 편집" },
@@ -110,6 +111,7 @@ export function ProfileSettings({
           <strong>@{profile.username}</strong>
           <p>현재 로그인한 계정</p>
         </div>
+        <ProfileManager active={tab === "account"} currentId={profile.id} />
         <SignInMethods active={tab === "account"} />
         {confirming ? (
           <div className={styles.confirm}>

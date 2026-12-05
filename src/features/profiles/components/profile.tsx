@@ -3,7 +3,7 @@ import layoutStyles from "./profile-layout.module.css";
 import { useMyProfile } from "@/features/profiles/queries";
 
 import { useState } from "react";
-import { Globe, LockKeyhole, Settings } from "lucide-react";
+import { ArrowLeftRight, Globe, LockKeyhole, Settings } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loading } from "@/shared/ui/components";
 import { ProfilePlaces } from "@/features/profiles/components/profile-places";
@@ -11,6 +11,7 @@ import { ProfilePhoto } from "./profile-photo";
 import { ProfileName } from "./profile-name";
 import { ProfileBio } from "./profile-bio";
 import { ProfileSettings } from "./profile-settings";
+import { ProfileSwitcher } from "./profile-switcher";
 import settingsStyles from "./profile-settings.module.css";
 import { ProfileConnections } from "./profile-connections";
 import type { ConnectionDirection } from "@/lib/data/types";
@@ -29,6 +30,7 @@ export function ProfileScreen() {
   const settingsTab = params.get("settings") === "account" ? "account" as const : undefined;
   const [editing, setEditing] = useState(!!settingsTab);
   const [connections, setConnections] = useState<ConnectionDirection>();
+  const [switching, setSwitching] = useState(false);
   const filter = readProfileFilter(params);
   function showCollection(nextFilter: ProfileFilter) {
     const next = new URLSearchParams(params.toString());
@@ -55,6 +57,17 @@ export function ProfileScreen() {
           <div className={layoutStyles.identity}>
             <div className={layoutStyles.identityTop}>
               <ProfileName nickname={profile.nickname} username={profile.username} />
+              <span className={settingsStyles.tools}>
+              <button
+                type="button"
+                className={`icon-button ${settingsStyles.trigger}`}
+                aria-label="프로필 전환"
+                aria-haspopup="dialog"
+                title="프로필 전환"
+                onClick={() => setSwitching(true)}
+              >
+                <ArrowLeftRight size={20} strokeWidth={1.8} />
+              </button>
               <button
                 type="button"
                 className={`icon-button ${settingsStyles.trigger}`}
@@ -65,6 +78,7 @@ export function ProfileScreen() {
               >
                 <Settings size={21} strokeWidth={1.8} />
               </button>
+              </span>
             </div>
             <span className={layoutStyles.visibility}>
               {profile.visibility === "public" ? (
@@ -127,6 +141,7 @@ export function ProfileScreen() {
           onQueryChange={setQuery}
         />
       </div>
+      {switching && <ProfileSwitcher currentId={profile.id} onClose={() => setSwitching(false)} />}
       {editing && (
         <ProfileSettings
           profile={profile}
