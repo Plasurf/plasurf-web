@@ -77,69 +77,72 @@ export function ProfileSettings({
         className={styles.tabs}
         disabled={busy}
       />
-      <div
-        role="tabpanel"
-        id="settings-panel-profile"
-        aria-labelledby="settings-tab-profile"
-        hidden={tab !== "profile"}
-      >
-        <ProfileEditor profile={profile} onClose={onClose} onBusyChange={setEditingBusy} />
-      </div>
-      <div
-        role="tabpanel"
-        id="settings-panel-closeFriends"
-        aria-labelledby="settings-tab-closeFriends"
-        hidden={tab !== "closeFriends"}
-      >
-        <CloseFriendsPanel profileId={profile.id} active={tab === "closeFriends"} />
-      </div>
-      <div
-        role="tabpanel"
-        id="settings-panel-blocked"
-        aria-labelledby="settings-tab-blocked"
-        hidden={tab !== "blocked"}
-      >
-        <BlockedProfilesPanel active={tab === "blocked"} />
-      </div>
-      <div
-        role="tabpanel"
-        id="settings-panel-account"
-        aria-labelledby="settings-tab-account"
-        hidden={tab !== "account"}
-      >
-        <div className={styles.account}>
-          <strong>@{profile.username}</strong>
-          <p>현재 로그인한 계정</p>
+      {/* The panels scroll inside a fixed-height dialog, so switching tabs keeps its size. */}
+      <div className={styles.panels}>
+        <div
+          role="tabpanel"
+          id="settings-panel-profile"
+          aria-labelledby="settings-tab-profile"
+          hidden={tab !== "profile"}
+        >
+          <ProfileEditor profile={profile} onClose={onClose} onBusyChange={setEditingBusy} />
         </div>
-        <ProfileManager active={tab === "account"} currentId={profile.id} />
-        <SignInMethods active={tab === "account"} />
-        {confirming ? (
-          <div className={styles.confirm}>
-            <h3>로그아웃할까요?</h3>
-            <p>저장한 장소와 기록은 그대로 보관됩니다.</p>
-            <div className="modal-actions">
-              <button type="button" className="button secondary" disabled={loggingOut} onClick={() => setConfirming(false)}>
-                취소
-              </button>
-              <button type="button" className="button" disabled={loggingOut} onClick={() => void logout()}>
-                {loggingOut ? "로그아웃 중…" : "로그아웃"}
-              </button>
-            </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-closeFriends"
+          aria-labelledby="settings-tab-closeFriends"
+          hidden={tab !== "closeFriends"}
+        >
+          <CloseFriendsPanel profileId={profile.id} active={tab === "closeFriends"} />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-blocked"
+          aria-labelledby="settings-tab-blocked"
+          hidden={tab !== "blocked"}
+        >
+          <BlockedProfilesPanel active={tab === "blocked"} />
+        </div>
+        <div
+          role="tabpanel"
+          id="settings-panel-account"
+          aria-labelledby="settings-tab-account"
+          hidden={tab !== "account"}
+        >
+          <div className={styles.account}>
+            <strong>@{profile.username}</strong>
+            <p>현재 로그인한 계정</p>
           </div>
-        ) : (
-          <>
-            <button type="button" className={styles.logout} onClick={() => setConfirming(true)}>
-              <LogOut size={18} />
-              로그아웃
-            </button>
-            <button type="button" className={accountStyles.withdraw} onClick={() => setWithdrawing(true)}>
-              <UserX size={18} />
-              계정 탈퇴
-            </button>
-          </>
-        )}
-        {error && <p className={styles.error} role="alert">{error}</p>}
-        {withdrawing && <WithdrawalDialog onClose={() => setWithdrawing(false)} />}
+          <ProfileManager active={tab === "account"} currentId={profile.id} />
+          <SignInMethods active={tab === "account"} />
+          {confirming ? (
+            <div className={styles.confirm}>
+              <h3>로그아웃할까요?</h3>
+              <p>저장한 장소와 기록은 그대로 보관됩니다.</p>
+              <div className="modal-actions">
+                <button type="button" className="button secondary" disabled={loggingOut} onClick={() => setConfirming(false)}>
+                  취소
+                </button>
+                <button type="button" className="button" disabled={loggingOut} onClick={() => void logout()}>
+                  {loggingOut ? "로그아웃 중…" : "로그아웃"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <button type="button" className={styles.logout} onClick={() => setConfirming(true)}>
+                <LogOut size={18} />
+                로그아웃
+              </button>
+              <button type="button" className={accountStyles.withdraw} onClick={() => setWithdrawing(true)}>
+                <UserX size={18} />
+                계정 탈퇴
+              </button>
+            </>
+          )}
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          {withdrawing && <WithdrawalDialog onClose={() => setWithdrawing(false)} />}
+        </div>
       </div>
     </Modal>
   );

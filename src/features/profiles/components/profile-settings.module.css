@@ -16,8 +16,31 @@
   border-radius: 50%;
 }
 
+/*
+ * One height for every tab (as tall as the screen allows, up to 760px): the
+ * heading and tabs stay put and the panels scroll.
+ */
 .modal:global(.modal) {
   width: min(520px, calc(100% - 32px));
+  height: min(760px, calc(100dvh - 52px));
+}
+.modal:global(.modal)[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.panels {
+  flex: 1;
+  min-height: 0;
+  margin-right: -8px;
+  padding-right: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 600px) {
+  .modal:global(.modal) {
+    height: calc(100dvh - 40px);
+  }
 }
 
 .tabs {
