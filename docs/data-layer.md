@@ -1,6 +1,6 @@
 # 데이터 계층 계약
 
-화면이 쓰는 데이터 함수의 목록과 규칙이다. 함수와 타입은 [제품 정책](../../plasurf-docs/policies/product-policy.md)의 용어와 규칙으로 정했고, 운영 API 경로나 응답 형태에 묶이지 않는다. 운영 API를 붙일 때 이 문서가 웹 쪽의 요구 사항 목록이 된다.
+화면이 쓰는 데이터 함수의 목록과 규칙이다. 함수와 타입은 `plasurf-docs`의 제품 정책(`policies/product-policy.md`)의 용어와 규칙으로 정했고, 운영 API 경로나 응답 형태에 묶이지 않는다. 운영 API를 붙일 때 이 문서가 웹 쪽의 요구 사항 목록이 된다.
 
 - 타입: [lib/data/types.ts](../src/lib/data/types.ts)
 - 영역별 클라이언트: `lib/data/<영역>.ts`. 각 파일에 `<영역>Client` 타입(함수 목록)과 현재 구현이 함께 있다.

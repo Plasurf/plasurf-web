@@ -1,6 +1,6 @@
 # Plasurf Web
 
-장소를 모으고 지인의 취향을 따라 탐색하는 Plasurf의 회원용 웹 프로토타입이다. Next.js App Router와 TypeScript로 만들었고, `plasurf-docs`의 [제품 정책](../plasurf-docs/policies/product-policy.md)과 [제품 시나리오](../plasurf-docs/product/scenarios.md)를 기준으로 동작한다. 운영 API가 정해지기 전이라 모든 데이터는 브라우저 안의 모의 저장소에서 처리하며, 외부 서버나 데이터베이스 없이 실행된다. 관리자 콘솔은 포함하지 않는다.
+장소를 모으고 지인의 취향을 따라 탐색하는 Plasurf의 회원용 웹 프로토타입이다. Next.js App Router와 TypeScript로 만들었고, `plasurf-docs`의 제품 정책(`policies/product-policy.md`)과 제품 시나리오(`product/scenarios/`)를 기준으로 동작한다. 운영 API가 정해지기 전이라 모든 데이터는 브라우저 안의 모의 저장소에서 처리하며, 외부 서버나 데이터베이스 없이 실행된다. 관리자 콘솔은 포함하지 않는다.
 
 ## 실행
 
@@ -31,7 +31,7 @@ pnpm dev
 
 개발 서버에서는 화면 오른쪽 아래 **Mock** 버튼으로 상황을 바꿔 볼 수 있다. 데모 계정·새 사람으로 로그인, 다른 회원의 팔로우·요청 승인, 노출 제한, 가입 인증 메일함, 장애 주입, 시간 이동, 데이터 초기화를 한곳에서 한다. 가입 인증 코드는 항상 `123456`이다. 자세한 내용은 [Mock 패널](docs/mock-store.md#mock-패널).
 
-화면별 흐름은 [제품 시나리오](../plasurf-docs/product/scenarios.md), 데모 데이터는 [모의 저장소](docs/mock-store.md)에 정리했다.
+화면별 흐름은 `plasurf-docs`의 제품 시나리오(`product/scenarios/`), 데모 데이터는 [모의 저장소](docs/mock-store.md)에 정리했다.
 
 ## 문서
 
