@@ -33,24 +33,29 @@ export abstract class StoreCore {
   protected db: Database;
 
   constructor(private storage: Storage) {
+    this.db = StoreCore.open(storage.getItem(STORAGE_KEY));
+    // Tidying saved data on load isn't a member's change: the simulated full
+    // storage must not stop the store from opening.
+    this.write();
+  }
+
+  /** Saved data as the store uses it (older saves get the fields added since). */
+  private static open(raw: string | null): Database {
+    let db: Database;
     try {
-      const raw = storage.getItem(STORAGE_KEY);
       const saved = raw ? JSON.parse(raw) : null;
-      this.db =
-        saved?.version === 1 && saved.accounts && saved.session
-          ? saved
-          : initial();
+      db = saved?.version === 1 && saved.accounts && saved.session ? saved : initial();
     } catch {
-      this.db = initial();
+      db = initial();
     }
-    this.db.media ??= {};
-    this.db.posts ??= [];
-    this.db.followRequests ??= seedFollowRequests();
-    this.db.reports ??= [];
-    this.db.usernameHolds ??= {};
-    this.db.events ??= [];
-    this.db.dev = { ...initialDevSettings(), ...this.db.dev };
-    for (const account of Object.values(this.db.accounts)) {
+    db.media ??= {};
+    db.posts ??= [];
+    db.followRequests ??= seedFollowRequests();
+    db.reports ??= [];
+    db.usernameHolds ??= {};
+    db.events ??= [];
+    db.dev = { ...initialDevSettings(), ...db.dev };
+    for (const account of Object.values(db.accounts)) {
       account.followingIds ??=
         account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
       account.closeFriendIds ??= [];
@@ -58,9 +63,26 @@ export abstract class StoreCore {
       account.removedFollowerIds ??= [];
       account.profile.followingCount = account.followingIds.length;
     }
-    // Tidying saved data on load isn't a member's change: the simulated full
-    // storage must not stop the store from opening.
-    this.write();
+    return db;
+  }
+
+  /**
+   * Picks up what another tab saved (the real API is one server for every
+   * tab): the fake server calls this before each request, so a tab never
+   * answers from, or writes back, a state another tab has changed since.
+   */
+  syncFromStorage() {
+    let raw: string | null;
+    try {
+      raw = this.storage.getItem(STORAGE_KEY);
+    } catch {
+      return;
+    }
+    if (!raw || raw === this.saved) return;
+    this.db = StoreCore.open(raw);
+    this.saved = raw;
+    this.version++;
+    for (const listener of this.listeners) listener();
   }
 
   private listeners = new Set<() => void>();

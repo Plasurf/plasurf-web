@@ -54,6 +54,8 @@ export async function fakeFetch(request: Request): Promise<Response> {
   const path = url.pathname.replace(/^\/api\/v1/, "");
   const engine = mockEngine();
   await new Promise((resolve) => setTimeout(resolve, engine.settings().latency));
+  // One server for every tab: answer from what any tab saved last.
+  engine.syncFromStorage();
   if (request.url.startsWith(FAKE_STORAGE)) return receiveUpload(engine, request);
 
   for (const candidate of routes) {
