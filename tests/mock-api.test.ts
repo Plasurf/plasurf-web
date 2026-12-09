@@ -877,11 +877,11 @@ test("sign-up codes: 10 tries each, a new send replaces the code, 5 sends per 10
   const { engine } = setup();
   engine.selectIdentity("new");
   engine.simulateOAuthRedirect();
-  // Sending never says whether an address is taken; signing up checks it.
+  // Sending never says whether an address is taken; a wrong code says only that; a matching one checks it.
   const taken = engine.sendSignupCode("Surfer@Example.com");
-  engine.verifySignupCode(taken.challengeId, DEMO_CODE);
-  assert.throws(() => engine.completeSignup({ email: "", username: "taken.address", nickname: null,
-    acceptedConsents: consents.map(({ key, version }) => ({ key, version })) }), { code: "SIGNUP_EMAIL_IN_USE" });
+  assert.throws(() => engine.verifySignupCode(taken.challengeId, "000000"), { code: "EMAIL_CODE_INVALID" });
+  assert.throws(() => engine.verifySignupCode(taken.challengeId, DEMO_CODE), { code: "SIGNUP_EMAIL_IN_USE" });
+  assert.throws(() => engine.verifySignupCode(taken.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" }, "the code is spent");
   const first = engine.sendSignupCode("try@example.com");
   for (let i = 0; i < 9; i++)
     assert.throws(() => engine.verifySignupCode(first.challengeId, "000000"), { code: "EMAIL_CODE_INVALID" });

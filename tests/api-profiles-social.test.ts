@@ -151,3 +151,49 @@ test("a friend's seeded review edited elsewhere (Mock panel) changes its version
   assert.equal((await safety.report({ target, version: edited.version, reason: "spam" })).alreadyReported, false);
   setMockEngine(undefined);
 });
+
+test("a profile is reported with the version it was shown with; a real change elsewhere refuses the old one", async () => {
+  useEngine();
+  await accounts.session();
+  const authorTab = (await refreshAccess())!.accessToken;
+  const author = await profiles.me();
+  const reader = await profiles.create({ username: "profile.reader" });
+  await accounts.switchProfile(reader.id);
+
+  const shown = (await profiles.get(author.id)).profile;
+  assert.ok(shown.version, "ProfileView comes with its version");
+  const editAuthor = (body: object) => fakeFetch(new Request(`${API_BASE_URL}/me/profile`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${authorTab}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }));
+  assert.equal((await editAuthor({ bio: author.bio, visibility: "public" })).status, 200);
+  assert.equal((await profiles.get(author.id)).profile.version, shown.version, "nothing shown changed: same version");
+
+  assert.equal((await editAuthor({ bio: "새 소개" })).status, 200);
+  const target = { kind: "profile", profileId: author.id } as const;
+  await assert.rejects(safety.report({ target, version: shown.version!, reason: "spam" }), fails("REPORT_CONTENT_CHANGED"));
+  const latest = await safety.snapshot(target);
+  assert.notEqual(latest.version, shown.version);
+  assert.match(latest.preview, /새 소개/, "the reporter is shown the latest content");
+  assert.equal((await safety.report({ target, version: latest.version, reason: "spam" })).alreadyReported, false);
+
+  assert.equal((await editAuthor({ username: "renamed.surfer" })).status, 200);
+  assert.notEqual((await profiles.get(author.id)).profile.version, latest.version, "a new username is a new version");
+  setMockEngine(undefined);
+});
+
+test("feed review cards carry my visit status with the place; changing my record shows it there", async () => {
+  useEngine();
+  await accounts.session();
+  const first = (await feed.home()).items.find((item) => item.kind === "review");
+  assert.ok(first && first.kind === "review");
+  const placeId = first.entry.place.id;
+  await records.update(placeId, { visitStatus: null });
+  const before = (await feed.home()).items.find((item) => item.kind === "review" && item.entry.place.id === placeId);
+  assert.equal(before?.kind === "review" && before.entry.place.visitStatus, null);
+  await records.update(placeId, { visitStatus: "wantToGo", visibility: "private" });
+  const after = (await feed.home()).items.find((item) => item.kind === "review" && item.entry.place.id === placeId);
+  assert.equal(after?.kind === "review" && after.entry.place.visitStatus, "wantToGo", "whatever the record's visibility");
+  setMockEngine(undefined);
+});

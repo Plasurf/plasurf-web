@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Flag, MoreHorizontal, Send, Star } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
+import { useRecordActions } from "@/features/places/my-records";
 import { useMyProfile } from "@/features/profiles/queries";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import type { ReviewEntry } from "@/lib/data/types";
@@ -24,7 +24,6 @@ export function PlaceReviewCard({
   index: number;
   onAuthor: () => void;
 }) {
-  const current = useMyPlaceRecord(entry.place.id);
   const patchRecord = useRecordActions();
   const notify = useUIStore((state) => state.notify);
   const copyText = useCopyText();
@@ -35,8 +34,8 @@ export function PlaceReviewCard({
   const [busy, setBusy] = useState(false);
   const { place, record } = entry;
   const photo = record.photos[0];
-  const myRecord = current.record;
-  const wanted = myRecord?.visitStatus === "wantToGo";
+  // The current profile's status comes with the place (viewer.visitStatus).
+  const wanted = place.visitStatus === "wantToGo";
   const review = record.review ?? "";
   async function wantToGo() {
     setBusy(true);
@@ -90,7 +89,7 @@ export function PlaceReviewCard({
           className={wanted ? "feed-wanted" : ""}
           title={wanted ? "가고 싶은 장소 표시 해제" : "가고 싶어요"}
           onClick={wantToGo}
-          disabled={busy || current.pending || !!current.error}
+          disabled={busy}
         >
           <Flag
             size={25}

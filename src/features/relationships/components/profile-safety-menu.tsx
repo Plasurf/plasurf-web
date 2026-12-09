@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
-import type { ProfileRef } from "@/lib/data/types";
+import type { ProfileRef, ProfileView } from "@/lib/data/types";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Modal } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
@@ -11,7 +11,7 @@ import { ReportDialog } from "./report-dialog";
 import styles from "./relationships.module.css";
 
 /** The ⋯ menu on someone else's profile: report and block / unblock. */
-export function ProfileSafetyMenu({ profile, blocked }: { profile: ProfileRef; blocked: boolean }) {
+export function ProfileSafetyMenu({ profile, blocked }: { profile: ProfileRef & Pick<ProfileView, "version">; blocked: boolean }) {
   const [step, setStep] = useState<"menu" | "report" | "block">();
   const name = `@${profile.username}`;
   return (
@@ -37,6 +37,8 @@ export function ProfileSafetyMenu({ profile, blocked }: { profile: ProfileRef; b
       {step === "report" && (
         <ReportDialog
           target={{ kind: "profile", profileId: profile.id }}
+          // The version shown with this profile; without one the dialog reads it again and shows it.
+          version={profile.version ?? undefined}
           subject={`${name} 프로필`}
           onClose={() => setStep(undefined)}
         />

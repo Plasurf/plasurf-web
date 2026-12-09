@@ -1,6 +1,5 @@
 import { api, ok } from "../api/client";
-import { emptyRecord, toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
-import { DataError } from "./errors";
+import { toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
 import type { FeedReview, MyPlaceEntry, OwnReview, Page, PlaceRecord, RecordPatch, ReviewVersion } from "./types";
@@ -52,15 +51,8 @@ export const records = dataClient<RecordsClient>("records", {
     });
     return { items, nextCursor: null };
   },
-  async get(placeId) {
-    try {
-      return await toRecord(await ok(api.GET("/me/place-records/{placeId}", { params: { path: { placeId } } })));
-    } catch (error) {
-      // 404: no record yet (or no such place, which the API answers the same way).
-      if (error instanceof DataError && error.kind === "notFound") return emptyRecord(placeId);
-      throw error;
-    }
-  },
+  // No record yet answers the defaults (200); 404 means the place is missing.
+  get: async (placeId) => toRecord(await ok(api.GET("/me/place-records/{placeId}", { params: { path: { placeId } } }))),
   update: async (placeId, patch) => toRecord(await ok(api.PATCH("/me/place-records/{placeId}", {
     params: { path: { placeId } },
     body: toApiRecordPatch(patch),

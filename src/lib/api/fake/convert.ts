@@ -35,6 +35,7 @@ export function apiPlaceSummary(place: Place): ApiSchemas["PlaceSummary"] {
       savedByMe: place.savedByMe,
       savedByFollowing: place.savedByFollowing,
       savedProfileCount: place.savedMemberCount,
+      visitStatus: place.visitStatus,
     },
   };
 }

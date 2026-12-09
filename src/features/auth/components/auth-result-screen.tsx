@@ -81,12 +81,6 @@ export function AuthResultScreen() {
 
 function failureOf(result: string, name: string): { title: string; body: string; action: "login" | "settings" } {
   switch (result) {
-    case "linkRequired":
-      return {
-        title: "아직 연결되지 않은 계정이에요.",
-        body: `이 ${name} 계정은 Plasurf 계정에 연결되어 있지 않아요. 원래 쓰던 방법으로 로그인한 뒤 설정 > 계정 설정에서 연결해 주세요.`,
-        action: "login",
-      };
     case "linkConflict":
       return {
         title: "연결할 수 없어요.",

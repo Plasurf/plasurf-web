@@ -45,7 +45,8 @@ export type ReportTarget =
  * profile reporting the same version again gets the existing report, and an
  * edited target can be reported anew.
  */
-export type ReportSnapshot = { version: string };
+/** Reportable content read again: its version and what to show the reporter before they report it. */
+export type ReportSnapshot = { version: string; preview: string };
 
 export type ReportReason = "spam" | "harassment" | "hate" | "sexualContent" | "impersonation" | "other";
 
@@ -87,10 +88,12 @@ export type Place = {
   savedByFollowing: boolean;
   /** Profiles whose save the viewer may see; null for guests. */
   savedMemberCount: number | null;
+  /** The current profile's visit status here, whatever its save or visibility; null for guests. */
+  visitStatus: VisitStatus | null;
 };
 
 /** The public information on a place's own page. */
-export type PlaceInfo = Omit<Place, "savedByMe" | "savedByFollowing" | "savedMemberCount"> & {
+export type PlaceInfo = Omit<Place, "savedByMe" | "savedByFollowing" | "savedMemberCount" | "visitStatus"> & {
   /** Lot-number address (지번주소), shown when there is no road address. */
   lotAddress: string | null;
   /** Floor, unit or entrance (방문 안내, 최대 100자), shown apart from the address. */
@@ -297,6 +300,8 @@ export type ProfileView = ProfileRef & {
   bio: string | null;
   followerCount: number | null;
   followingCount: number | null;
+  /** The version of what is shown, for reporting it; null without one (the mock store leaves it out). */
+  version?: string | null;
 };
 
 /** Only the given fields change; `null` clears nickname, bio or photo. */

@@ -134,7 +134,7 @@ export interface paths {
         };
         /**
          * 소셜 인증 콜백 처리
-         * @description state와 시작 브라우저를 검증한다. 유효한 회원 로그인에는 갱신 쿠키, 가입 시작에는 가입 쿠키를 발급한다. 이미 연결된 소셜 계정으로 인증했고 탈퇴 복구 기한이 남아 있으면 결과는 withdrawalPending이며 복구 전용 쿠키를 발급한다. 만료되거나 사용할 수 없는 인증 시도는 restartRequired, 저장소 장애로 시도를 검증·소비할 수 없으면 failed로 결과 화면에 연결한다.
+         * @description state와 시작 브라우저를 검증한다. 유효한 회원 로그인에는 갱신 쿠키, 가입 시작에는 가입 쿠키를 발급한다. 로그인용 소셜 인증에 성공했고 공급자와 외부 식별자로 찾은 연결이 없으면 signupRequired를 반환한다. 가입 이메일은 사용자가 직접 입력한다. 이미 연결된 소셜 계정으로 인증했고 탈퇴 복구 기한이 남아 있으면 결과는 withdrawalPending이며 복구 전용 쿠키를 발급한다. 만료되거나 사용할 수 없는 인증 시도는 restartRequired, 저장소 장애로 시도를 검증·소비할 수 없으면 failed로 결과 화면에 연결한다.
          */
         get: operations["completeOAuthFlow"];
         put?: never;
@@ -428,7 +428,7 @@ export interface paths {
         put?: never;
         /**
          * 가입 인증 코드 발송
-         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         * @description 이메일 등록 여부와 관계없이 같은 발송 규칙을 적용한다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
          */
         post: operations["sendSignupCode"];
         delete?: never;
@@ -448,7 +448,7 @@ export interface paths {
         put?: never;
         /**
          * 가입 인증 코드 확인
-         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다. 코드가 일치한 뒤 이메일 중복을 확인한다. 중복이면 코드를 무효화하고, 가입에 사용할 확인 결과 없이 가입 세션을 유지한다.
          */
         post: operations["verifySignupCode"];
         delete?: never;
@@ -468,7 +468,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 가입 완료
-         * @description 가입 세션과 이메일 확인을 소비하고 계정·기본 프로필·동의·인증 수단·로그인 세션을 함께 만든다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         * @description 등록 이메일의 고유성을 다시 확인한다. 코드 확인 이후 이메일이 등록됐으면 SIGNUP_EMAIL_IN_USE를 반환하고 가입 세션을 유지한다. 가입에 성공하면 가입 세션과 이메일 확인을 소비하고 계정·기본 프로필·동의·인증 수단·로그인 세션을 함께 만든다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
          */
         post: operations["completeSignup"];
         delete?: never;
@@ -872,7 +872,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 특정 장소에서 내 기록 조회 */
+        /**
+         * 특정 장소에서 내 기록 조회
+         * @description 장소가 있으면 현재 프로필의 기록을 반환한다. 기록이 없으면 기본값을 반환하며 조회로 기록을 생성하지 않는다.
+         */
         get: operations["getMyPlaceRecord"];
         put?: never;
         post?: never;
@@ -1293,7 +1296,8 @@ export interface paths {
          * 신고 접수
          * @description 프로필·게시글·리뷰의 특정 버전을 신고한다.
          *
-         *     버전이 바뀌었으면 `409 REPORT_CONTENT_CHANGED`. 대표 리뷰는 작성자가 수정·삭제할 때 사용하는 것과 같은 리뷰 버전을 비교한다. 접수 자체로 대상을 숨기지 않는다.
+         *     사용자가 화면에서 확인한 대상의 버전을 보낸다. 프로필은 표시한 ProfileView의 버전을 사용한다. 버전을 제공하지 않는 화면에서는 상세 내용을 불러와 보여준 뒤 신고할 수 있다.
+         *     버전이 바뀌었으면 `409 REPORT_CONTENT_CHANGED`를 반환하며, 사용자가 최신 내용을 확인한 뒤 다시 신고할 수 있다. 대표 리뷰는 작성자가 수정·삭제할 때 사용하는 것과 같은 리뷰 버전을 비교한다. 접수 자체로 대상을 숨기지 않는다.
          */
         post: operations["submitReport"];
         delete?: never;
@@ -1322,7 +1326,7 @@ export interface components {
         /** @enum {string} */
         OAuthProvider: "kakao" | "naver" | "google";
         /** @enum {string} */
-        OAuthResult: "signedIn" | "signupRequired" | "linkRequired" | "linked" | "linkConflict" | "withdrawalPending" | "accountUnavailable" | "cancelled" | "restartRequired" | "providerUnavailable" | "failed";
+        OAuthResult: "signedIn" | "signupRequired" | "linked" | "linkConflict" | "withdrawalPending" | "accountUnavailable" | "cancelled" | "restartRequired" | "providerUnavailable" | "failed";
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -1403,8 +1407,11 @@ export interface components {
             expiresAt: string;
             /** @enum {string} */
             signupMethod: "email" | "social";
+            /** @description 사용자가 입력한 주소 중 확인 대기 중인 활성 코드나 가입에 사용할 수 있는 확인 결과의 주소다. 둘 다 없으면 null이다. */
             email: string | null;
+            /** @description 가입에 사용할 수 있는 이메일 확인 결과가 있을 때 true다. 가입 세션을 시작할 때는 false다. */
             emailVerified: boolean;
+            /** @description 확인 대기 중인 활성 코드. 코드가 없으면 null이다. */
             challenge: components["schemas"]["EmailChallenge"] | null;
             requiredConsents: components["schemas"]["ConsentDocument"][];
         };
@@ -1473,6 +1480,8 @@ export interface components {
             savedByMe: boolean;
             savedByFollowing: boolean;
             savedProfileCount: number;
+            /** @description 현재 프로필이 이 장소에 남긴 방문 상태. 저장 여부와 기록의 공개 범위에 관계없이 현재 프로필의 상태만 반환하며, 방문 상태가 없으면 null이다. */
+            visitStatus: components["schemas"]["VisitStatus"];
         };
         PlaceDetailViewer: components["schemas"]["PlaceViewer"] & {
             followingSavedProfileCount: number;
@@ -1549,7 +1558,7 @@ export interface components {
             saved: boolean;
             savedPlaceIconCode: string | null;
             memo: string | null;
-            visitStatus: ("wantToGo" | "visited") | null;
+            visitStatus: components["schemas"]["VisitStatus"];
             /** @enum {string} */
             visibility: "public" | "closeFriends" | "private";
             representativeReview: components["schemas"]["OwnReview"] | null;
@@ -1576,7 +1585,7 @@ export interface components {
             saved?: boolean;
             savedPlaceIconCode?: string | null;
             memo?: string | null;
-            visitStatus?: ("wantToGo" | "visited") | null;
+            visitStatus?: components["schemas"]["VisitStatus"];
             /** @enum {string} */
             visibility?: "public" | "closeFriends" | "private";
             representativeReview?: components["schemas"]["ReviewPatch"] | null;
@@ -1627,6 +1636,7 @@ export interface components {
             canViewConnections: boolean;
             followerCount: number | null;
             followingCount: number | null;
+            /** @description 함께 표시한 프로필 내용의 버전. 프로필을 신고할 때 화면에 표시한 내용과 함께 받은 값을 사용한다. */
             version: components["schemas"]["ContentVersion"] | null;
         };
         ProfileUpdate: {
@@ -1700,6 +1710,7 @@ export interface components {
         } | {
             /** @constant */
             kind: "review";
+            /** @description 홈 피드 리뷰 카드의 ‘가고 싶어요’ 표시에 place.viewer.visitStatus를 사용한다. */
             place: components["schemas"]["PlaceSummary"];
             review: components["schemas"]["RepresentativeReview"];
         };
@@ -1790,6 +1801,7 @@ export interface components {
             targetType: "profile" | "post" | "review";
             /** Format: uuid */
             targetId: string;
+            /** @description 사용자가 화면에서 확인한 내용과 함께 받은 버전. */
             version: components["schemas"]["ContentVersion"];
             /** @enum {string} */
             reason: "spam" | "harassment" | "hate" | "sexualContent" | "impersonation" | "other";
@@ -1803,6 +1815,7 @@ export interface components {
             createdAt: string;
             alreadyReported: boolean;
         };
+        VisitStatus: ("wantToGo" | "visited") | null;
     };
     responses: {
         /** @description 요청 형식이나 필드 값이 올바르지 않다. */
@@ -2046,7 +2059,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description 로그인 시도 제한에 도달했다. 이메일과 접속 출처의 제한이 모두 풀릴 때까지의 시간을 Retry-After에 담는다. */
+            /** @description 로그인 시도 제한에 도달했다(LOGIN_RATE_LIMITED). 이메일과 접속 출처의 제한이 모두 풀릴 때까지의 시간을 Retry-After에 담는다. */
             429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2056,7 +2069,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @constant */
+                        code?: "LOGIN_RATE_LIMITED";
+                    };
                 };
             };
             default: components["responses"]["ApiError"];
@@ -2936,7 +2952,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 현재 가입 세션에 이메일 확인을 기록했다. */
+            /** @description 코드가 일치하고 이메일을 사용할 수 있어 가입 세션에 확인 결과를 기록했다. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2968,7 +2984,7 @@ export interface operations {
             };
             401: components["responses"]["SignupSessionUnavailable"];
             403: components["responses"]["Forbidden"];
-            /** @description 현재 코드를 사용할 수 없다. 새 코드를 요청한다. */
+            /** @description 현재 코드를 사용할 수 없거나, 코드가 일치했지만 이메일이 이미 등록돼 있다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2978,7 +2994,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code: "EMAIL_CHALLENGE_UNAVAILABLE";
+                        code: "EMAIL_CHALLENGE_UNAVAILABLE" | "SIGNUP_EMAIL_IN_USE";
                     };
                 };
             };
@@ -3859,7 +3875,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 현재 프로필이 장소에 남긴 기록. */
+            /** @description 현재 프로필의 장소 기록 또는 아직 기록이 없을 때의 기본값. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -3872,7 +3888,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description 장소가 없거나 현재 프로필의 장소 기록이 아직 만들어지지 않았다. */
+            /** @description 장소가 없다. */
             404: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];

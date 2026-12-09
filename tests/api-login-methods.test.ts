@@ -119,11 +119,57 @@ test("password links expire after 30 minutes and are limited to 3 an hour", asyn
   setMockEngine(undefined);
 });
 
-test("social accounts: an unlinked provider asks to link; linking adds it; a conflict keeps things", async () => {
+test("an unlinked social account signs up with an email typed in; a registered one is told once the code matches", async () => {
+  useEngine();
+  await accounts.logout();
+  // The demo account has kakao only: naver is linked to nobody, whatever its email.
+  assert.equal(resultOf((await accounts.startSocialLogin("naver")).authorizationUrl), "signupRequired");
+  assert.equal((await accounts.session()).state, "signupRequired");
+  const context = await accounts.signupContext();
+  assert.equal(context.method, "social");
+  assert.equal(context.verifiedEmail, null, "a new sign-up starts with no email (email: null, emailVerified: false, challenge: null)");
+  await accounts.sendSignupCode("surfer@example.com");
+  await assert.rejects(accounts.verifySignupCode("surfer@example.com", "000000"), fails("EMAIL_CODE_INVALID"), "a wrong code first, even for a registered address");
+  await assert.rejects(accounts.verifySignupCode("surfer@example.com", DEMO_CODE), fails("SIGNUP_EMAIL_IN_USE"));
+  await assert.rejects(accounts.verifySignupCode("surfer@example.com", DEMO_CODE), fails("EMAIL_CHALLENGE_UNAVAILABLE"), "that code is spent");
+  assert.equal((await accounts.session()).state, "signupRequired", "the sign-up goes on");
+  assert.equal((await accounts.signupContext()).verifiedEmail, null);
+  await accounts.sendSignupCode("naver.surfer@example.com");
+  await accounts.verifySignupCode("naver.surfer@example.com", DEMO_CODE);
+  await accounts.completeSignup({ email: "", username: "naver.surfer", nickname: null, acceptedConsents: context.requiredConsents.map(({ key, version }) => ({ key, version })) });
+  assert.deepEqual(await accounts.account(), { email: "naver.surfer@example.com", providers: ["naver"], hasPassword: false });
+  setMockEngine(undefined);
+});
+
+test("an address registered after its code matched fails at completion too; the sign-up stays for another address", async () => {
   const engine = useEngine();
   await accounts.logout();
-  assert.equal(resultOf((await accounts.startSocialLogin("naver")).authorizationUrl), "linkRequired");
-  assert.equal((await accounts.session()).state, "anonymous");
+  await accounts.startEmailSignup();
+  await accounts.session();
+  const context = await accounts.signupContext();
+  await accounts.sendSignupCode("late@example.com");
+  await accounts.verifySignupCode("late@example.com", DEMO_CODE);
+  // Another sign-up registers the same address first.
+  (engine as unknown as { db: { accounts: Record<string, { email: string }> } }).db.accounts.other = {
+    ...structuredClone((engine as unknown as { db: { accounts: Record<string, object> } }).db.accounts.demo), email: "late@example.com",
+  };
+  const complete = () => accounts.completeSignup({
+    email: "", username: "late.surfer", nickname: null, password: "a long enough password",
+    acceptedConsents: context.requiredConsents.map(({ key, version }) => ({ key, version })),
+  });
+  await assert.rejects(complete(), fails("SIGNUP_EMAIL_IN_USE"));
+  assert.equal((await accounts.session()).state, "signupRequired");
+  assert.equal((await accounts.signupContext()).verifiedEmail, null, "verify another address");
+  await accounts.sendSignupCode("later@example.com");
+  await accounts.verifySignupCode("later@example.com", DEMO_CODE);
+  await complete();
+  assert.equal((await accounts.account()).email, "later@example.com");
+  setMockEngine(undefined);
+});
+
+test("social accounts: a linked provider signs in; linking adds one; a conflict keeps things", async () => {
+  const engine = useEngine();
+  await accounts.logout();
   assert.equal(resultOf((await accounts.startSocialLogin("kakao")).authorizationUrl), "signedIn");
   await accounts.session();
   assert.equal(resultOf((await accounts.linkProvider("naver")).authorizationUrl), "linked");
@@ -167,7 +213,7 @@ test("repeated wrong passwords wait as Retry-After says, for unknown addresses t
   setMockEngine(undefined);
 });
 
-test("sign-up shows the consent titles and links the API gives; a taken address says so", async () => {
+test("sign-up shows the consent titles and links the API gives; a taken address says so once the code matches", async () => {
   useEngine();
   await accounts.logout();
   await accounts.startEmailSignup();
@@ -176,10 +222,6 @@ test("sign-up shows the consent titles and links the API gives; a taken address 
   assert.deepEqual(context.requiredConsents.map(({ title }) => title), consents.map(({ title }) => title));
   assert.ok(context.requiredConsents.every(({ url, version }) => url && version));
   await accounts.sendSignupCode("surfer@example.com");
-  await accounts.verifySignupCode("surfer@example.com", DEMO_CODE);
-  await assert.rejects(accounts.completeSignup({
-    email: "", username: "taken.mail", nickname: null, password: "a long enough password",
-    acceptedConsents: context.requiredConsents.map(({ key, version }) => ({ key, version })),
-  }), fails("SIGNUP_EMAIL_IN_USE"));
+  await assert.rejects(accounts.verifySignupCode("surfer@example.com", DEMO_CODE), fails("SIGNUP_EMAIL_IN_USE"));
   setMockEngine(undefined);
 });

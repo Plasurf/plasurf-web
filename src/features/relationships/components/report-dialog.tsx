@@ -71,6 +71,10 @@ export function ReportDialog({
         }}
       >
         <p className={styles.reportSubject}>{subject} 신고 사유를 골라 주세요.</p>
+        {/* Read again on opening: show what will be reported before it is. */}
+        {shown === undefined && snapshot.data && (
+          <blockquote className={styles.reportPreview} aria-label="신고할 내용">{snapshot.data.preview || "내용 없음"}</blockquote>
+        )}
         <fieldset className={styles.reasons} disabled={report.isPending}>
           <legend className="visually-hidden">신고 사유</legend>
           {REASONS.map((item) => (

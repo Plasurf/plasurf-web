@@ -264,35 +264,34 @@ export abstract class StoreCore {
    * - an account with this provider linked signs in (a pending withdrawal
    *   gets the recovery cookie instead: withdrawalPending; past its deadline
    *   accountUnavailable)
-   * - an account without it: linkRequired (sign in another way, then link)
-   * - nobody yet: signupRequired
+   * - otherwise signupRequired: a social account linked to no account is
+   *   nobody yet, whatever its email. The sign-up starts with no email
+   *   (the person types the one to register); a new account gets its own key.
    */
-  simulateOAuthRedirect(provider: OAuthProvider = "kakao"): "signedIn" | "signupRequired" | "linkRequired" | "withdrawalPending" | "accountUnavailable" {
-    const account = this.db.accounts[this.db.identity];
+  simulateOAuthRedirect(provider: OAuthProvider = "kakao"): "signedIn" | "signupRequired" | "withdrawalPending" | "accountUnavailable" {
+    const own = this.db.accounts[this.db.identity];
     this.db.challenge = null;
     this.db.verifiedEmail = null;
     this.db.withdrawalRecovery = null;
     this.db.signupMethod = null;
-    if (account && !providersOf(account).includes(provider)) {
-      this.db.session = { state: "anonymous" };
+    const account = own && providersOf(own).includes(provider) ? own : undefined;
+    if (!account) {
+      if (own) this.db.identity = `surfer-${this.now()}`;
+      this.db.session = { state: "signupRequired", expiresAt: expires(this.now()) };
+      this.db.signupMethod = { kind: "social", provider };
       this.persist();
-      return "linkRequired";
+      return "signupRequired";
     }
-    if (account?.withdrawal) {
+    if (account.withdrawal) {
       this.db.session = { state: "anonymous" };
       const pending = Date.parse(account.withdrawal.recoveryDeadline) > this.now();
       if (pending) this.db.withdrawalRecovery = this.recoveryCookie(this.db.identity);
       this.persist();
       return pending ? "withdrawalPending" : "accountUnavailable";
     }
-    if (account) {
-      this.db.session = memberSession(this.db.identity, this.defaultProfileId(this.db.identity), this.now());
-    } else {
-      this.db.session = { state: "signupRequired", expiresAt: expires(this.now()) };
-      this.db.signupMethod = { kind: "social", provider };
-    }
+    this.db.session = memberSession(this.db.identity, this.defaultProfileId(this.db.identity), this.now());
     this.persist();
-    return account ? "signedIn" : "signupRequired";
+    return "signedIn";
   }
 
   /** The signed-in account, or undefined for a guest (public places only). */
@@ -305,7 +304,7 @@ export abstract class StoreCore {
   /** A place as the viewer may see it: guests get no member records. */
   protected placeFor(place: Place, viewer: Account | undefined): Place {
     return viewer ? this.summary(place, viewer)
-      : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null };
+      : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null, visitStatus: null };
   }
 
 
@@ -377,6 +376,7 @@ export abstract class StoreCore {
         savedByProfile(id, place.id),
       ),
       savedMemberCount: (place.savedMemberCount ?? 0) + (saved ? 1 : 0),
+      visitStatus: account.records[place.id]?.visitStatus ?? null,
     };
   }
 

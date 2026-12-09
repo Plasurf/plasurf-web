@@ -215,7 +215,7 @@ export abstract class AccountsStore extends StoreCore {
     const email = input.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw new DataError("VALIDATION_FAILED", "이메일 주소를 확인해 주세요.", "invalid");
-    // Sending never says whether the address is taken (API: checked when signing up).
+    // Sending never says whether the address is taken: same rules either way (API: checked once the code matches).
     const now = this.now();
     const key = email.toLowerCase();
     this.db.signupSends ??= {};
@@ -250,8 +250,13 @@ export abstract class AccountsStore extends StoreCore {
       if (left <= 0) throw unavailable();
       throw new DataError("EMAIL_CODE_INVALID", `인증 코드가 맞지 않아요. ${left}번 더 입력할 수 있어요.`, "invalid");
     }
-    // A code works once.
+    // A code works once. Only a matching code tells whether the address is taken:
+    // then it is spent, nothing is verified, and the sign-up goes on with another address.
     this.db.challenge = null;
+    if (this.emailTaken(challenge.email)) {
+      this.persist();
+      throw new DataError("SIGNUP_EMAIL_IN_USE", "이미 가입된 이메일이에요.", "conflict");
+    }
     this.db.verifiedEmail = challenge.email;
     this.persist();
     return { verifiedEmail: challenge.email };
@@ -276,9 +281,13 @@ export abstract class AccountsStore extends StoreCore {
     const email = this.db.verifiedEmail;
     if (!email || (form.email && form.email.trim().toLowerCase() !== email.toLowerCase()))
       throw new DataError("SIGNUP_EMAIL_VERIFICATION_REQUIRED", "먼저 이메일 인증을 완료해 주세요.", "conflict");
-    // Verifying did not hold the address: check it now.
-    if (this.emailTaken(email))
+    // Verifying did not hold the address: someone may have signed up with it since.
+    // The sign-up stays; its verification is dropped so another address can be verified.
+    if (this.emailTaken(email)) {
+      this.db.verifiedEmail = null;
+      this.persist();
       throw new DataError("SIGNUP_EMAIL_IN_USE", "이미 가입된 이메일이에요.", "conflict");
+    }
     const username = normalizeUsername(form.username);
     const problem = usernameProblem(username);
     if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");

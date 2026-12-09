@@ -132,6 +132,7 @@ export function summaryFromDetail(detail: PlaceDetail): Place {
     savedByMe: detail.myRecord?.saved ?? false,
     savedByFollowing: false,
     savedMemberCount: detail.savedMemberCount,
+    visitStatus: detail.myRecord?.visitStatus ?? null,
   };
 }
 

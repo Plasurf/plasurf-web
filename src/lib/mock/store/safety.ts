@@ -9,7 +9,7 @@ import { MAX_REPORT_NOTE } from "../../data/safety";
 
 /** Reports (lib/data/safety.ts). */
 export abstract class SafetyStore extends RelationshipsStore {
-  reportSnapshot(target: ReportTarget): ReportSnapshot {
+  reportSnapshot(target: ReportTarget): Pick<ReportSnapshot, "version"> {
     const account = this.account();
     return { version: this.reportable(account, target).version };
   }
@@ -62,8 +62,9 @@ export abstract class SafetyStore extends RelationshipsStore {
     if (target.kind === "profile") {
       const profile = this.profileInfo(target.profileId);
       if (!profile) throw missing();
-      const { nickname, bio, photo } = profile;
-      return { authorId: target.profileId, version: contentVersion(JSON.stringify([nickname, bio, photo?.id ?? null])) };
+      // Changes only when what is shown changes: username, nickname, bio or photo.
+      const { username, nickname, bio, photo } = profile;
+      return { authorId: target.profileId, version: contentVersion(JSON.stringify([username, nickname, bio, photo?.id ?? null])) };
     }
     if (target.kind === "post") {
       const post = [...this.db.posts, ...samplePosts].find(({ id }) => id === target.postId);

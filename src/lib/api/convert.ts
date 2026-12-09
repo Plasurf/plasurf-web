@@ -31,6 +31,7 @@ export function toPlace(place: ApiSchemas["PlaceSummary"]): Place {
     savedByMe: place.viewer?.savedByMe ?? false,
     savedByFollowing: place.viewer?.savedByFollowing ?? false,
     savedMemberCount: place.viewer?.savedProfileCount ?? null,
+    visitStatus: place.viewer?.visitStatus ?? null,
   };
 }
 
@@ -151,6 +152,7 @@ export async function toProfileView(profile: ApiSchemas["ProfileView"]): Promise
     bio: profile.bio,
     followerCount: profile.followerCount,
     followingCount: profile.followingCount,
+    version: profile.version,
   };
 }
 

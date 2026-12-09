@@ -117,6 +117,7 @@ export const places: Place[] = (samples as readonly (readonly [string, string, s
     savedByMe: false,
     savedByFollowing: ["p1", "p2", "p3", "p5", "p11"].includes(id),
     savedMemberCount: count,
+    visitStatus: null,
   }),
 );
 
@@ -175,7 +176,7 @@ const extra: Record<string, { lotAddress?: string; locationDetail?: string; phot
 
 /** The full public information of a place. */
 export function placeInfo(place: Place): Omit<PlaceInfo, "additionalTypes"> {
-  const { savedByMe: _saved, savedByFollowing: _following, savedMemberCount: _count, ...summary } = place;
+  const { savedByMe: _saved, savedByFollowing: _following, savedMemberCount: _count, visitStatus: _visit, ...summary } = place;
   const more = extra[place.id] ?? {};
   const photos = more.photos?.map((file) => ({ url: `/images/${file}` })) ?? (place.photo ? [{ url: place.photo.url }] : []);
   return {

@@ -1,8 +1,9 @@
 import { DataError } from "../../data/errors";
 import type { RecordPatch } from "../../data/types";
-import { apiPlaceSummary, apiRecord, apiRepresentativeReview, recordExists } from "./convert";
+import { apiPlaceSummary, apiRecord, apiRepresentativeReview } from "./convert";
 import { invalid, limit, oneOf, requireMember, text } from "./params";
 import { route } from "./router";
+import { emptyRecord } from "../convert";
 
 // My place records and representative reviews (member.yaml → member/records.yaml).
 
@@ -22,9 +23,9 @@ route("get", "/me/place-records", ({ engine, query }) => {
 
 route("get", "/me/place-records/{placeId}", ({ engine, params }) => {
   requireMember(engine);
-  const { myRecord } = engine.placeDetail(params.placeId);
-  if (!recordExists(myRecord)) throw new DataError("NOT_FOUND", "기록이 없어요.", "notFound");
-  return apiRecord(myRecord);
+  // 404 only when the place is missing (placeDetail); no record yet answers the defaults, creating nothing.
+  const { place, myRecord } = engine.placeDetail(params.placeId);
+  return apiRecord(myRecord ?? emptyRecord(place.id));
 });
 
 route("patch", "/me/place-records/{placeId}", ({ engine, params, body }) => {

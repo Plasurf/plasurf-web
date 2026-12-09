@@ -6,6 +6,7 @@ import { forgetAccess } from "../src/lib/api/session";
 import { places } from "../src/lib/data/places";
 import { records } from "../src/lib/data/records";
 import { accounts } from "../src/lib/data/accounts";
+import { DataError } from "../src/lib/data/errors";
 import { recommendationCopy } from "../src/features/explore/curation";
 
 // Explore's sources (API: 회원 탐색 장소 조회): recommendations from
@@ -48,12 +49,15 @@ test("recommendations leave my saved places out; the copy follows who is looking
   setMockEngine(undefined);
 });
 
-test("one place's record is read on its own; none yet is an empty one", async () => {
+test("one place's record is read on its own: none yet answers the defaults; a missing place is 404", async () => {
   useEngine();
   await accounts.session();
   const none = await records.get("p14");
-  assert.equal(none.saved, false);
-  assert.equal(none.visibility, null);
+  assert.deepEqual({ ...none, placeId: undefined }, {
+    placeId: undefined, saved: false, savedPlaceIconCode: null, memo: null, visitStatus: null, visibility: "public", representativeRecord: null,
+  });
+  assert.equal((await places.get("p14")).myRecord?.visibility, null, "the detail has none (myRecord: null)");
+  await assert.rejects(records.get("no-such-place"), (error: unknown) => error instanceof DataError && error.kind === "notFound");
   await records.update("p14", { visitStatus: "wantToGo" });
   assert.equal((await records.get("p14")).visitStatus, "wantToGo");
   setMockEngine(undefined);

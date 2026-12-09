@@ -105,6 +105,7 @@ export abstract class PlacesStore extends RecordsStore {
       savedByMe: summary.savedByMe,
       savedByFollowing: summary.savedByFollowing,
       savedProfileCount: summary.savedMemberCount ?? 0,
+      visitStatus: summary.visitStatus,
       followingSavedProfileCount: following.length,
       followingReviewCount: this.followingReviews(viewer, id).length,
     };

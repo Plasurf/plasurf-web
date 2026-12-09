@@ -20,15 +20,18 @@ export type SafetyClient = {
   report(input: { target: ReportTarget; version: string; reason: ReportReason; note?: string }): Promise<ReportReceipt>;
 };
 
-/** The API has no separate snapshot: the version comes with the content itself. */
-async function currentVersion(target: ReportTarget): Promise<string> {
-  const version = target.kind === "profile"
-    ? (await ok(api.GET("/profiles/{profileId}", { params: { path: { profileId: target.profileId } } }))).version
+/** The API has no separate snapshot: the content is read again with its version. */
+async function currentContent(target: ReportTarget): Promise<ReportSnapshot> {
+  const content = target.kind === "profile"
+    ? await ok(api.GET("/profiles/{profileId}", { params: { path: { profileId: target.profileId } } })).then((profile) => ({
+      version: profile.version,
+      preview: [`@${profile.username}`, profile.nickname, profile.bio].filter(Boolean).join("\n"),
+    }))
     : target.kind === "post"
-      ? (await ok(api.GET("/posts/{postId}", { params: { path: { postId: target.postId } } }))).version
-      : (await ok(api.GET("/representative-reviews/{reviewId}", { params: { path: { reviewId: target.reviewId } } }))).version;
-  if (!version) throw new DataError("NOT_FOUND", "신고할 대상을 찾을 수 없어요.", "notFound");
-  return version;
+      ? await ok(api.GET("/posts/{postId}", { params: { path: { postId: target.postId } } })).then((post) => ({ version: post.version, preview: post.text ?? "" }))
+      : await ok(api.GET("/representative-reviews/{reviewId}", { params: { path: { reviewId: target.reviewId } } })).then((review) => ({ version: review.version, preview: review.text ?? "" }));
+  if (!content.version) throw new DataError("NOT_FOUND", "신고할 대상을 찾을 수 없어요.", "notFound");
+  return { version: content.version, preview: content.preview };
 }
 
 const TARGET_TYPE = { profile: "profile", post: "post", review: "review" } as const;
@@ -36,7 +39,7 @@ const targetId = (target: ReportTarget) =>
   target.kind === "profile" ? target.profileId : target.kind === "post" ? target.postId : target.reviewId;
 
 export const safety = dataClient<SafetyClient>("safety", {
-  snapshot: async (target) => ({ version: await currentVersion(target) }),
+  snapshot: currentContent,
   async report({ target, version, reason, note }) {
     const receipt = await ok(api.POST("/reports", {
       body: { targetType: TARGET_TYPE[target.kind], targetId: targetId(target), version, reason, ...(note ? { description: note } : {}) },

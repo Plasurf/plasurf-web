@@ -53,6 +53,12 @@ export async function fakeFetch(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/v1/, "");
   const engine = mockEngine();
+  // Test hook: the requests this tab sent, newest last (e2e and browser checks count them).
+  if (typeof window !== "undefined") {
+    const log = ((window as { __plasurfRequests?: string[] }).__plasurfRequests ??= []);
+    log.push(`${request.method} ${path}`);
+    if (log.length > 500) log.splice(0, log.length - 500);
+  }
   await new Promise((resolve) => setTimeout(resolve, engine.settings().latency));
   // One server for every tab: answer from what any tab saved last.
   engine.syncFromStorage();

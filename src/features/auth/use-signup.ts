@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signupFormSchema, type SignupFormValues } from "@/features/auth/forms";
@@ -9,6 +10,7 @@ import { useSignupContext, useVerifyEmail } from "@/features/auth/queries";
 import { useUIStore } from "@/shared/ui/provider";
 import { DataError } from "@/lib/data/errors";
 import type { ConsentItem } from "@/lib/data/types";
+import { keys } from "@/shared/query/keys";
 
 /** The three signup steps' shared state: form values, verification, consents. */
 export function useSignup() {
@@ -42,7 +44,7 @@ export function useSignup() {
   const [requestError, setError] = useState("");
   const error = requestError || contextQuery.error?.message || "";
   const [legal, setLegal] = useState<ConsentItem>();
-  // The verified address already has an account: sign in with it and link instead.
+  const client = useQueryClient();
   useEffect(() => {
     if (!ready) return;
     if (session.state !== "signupRequired") {
@@ -57,7 +59,16 @@ export function useSignup() {
     try {
       await action();
     } catch (e) {
-      setError(e instanceof DataError && e.code === "SIGNUP_EMAIL_IN_USE" ? "이미 가입된 이메일이에요." : (e as Error).message);
+      if (e instanceof DataError && e.code === "SIGNUP_EMAIL_IN_USE") {
+        // Found once the code matched, or taken by another sign-up before completing:
+        // either way the code is spent and the email step starts again with the address editable.
+        setError("이미 가입된 이메일이에요.");
+        setStep(0);
+        setSent(false);
+        setVerified(false);
+        setValue("code", "");
+        void client.invalidateQueries({ queryKey: keys.signupContexts() });
+      } else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
