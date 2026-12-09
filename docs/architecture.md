@@ -86,6 +86,7 @@ src/lib/
 - `useSession`이 세션을 읽고, `useAccountId`가 쿼리 키에 들어갈 계정 ID를 준다.
 - 회원 API의 Access 토큰은 메모리에만 둔다(`lib/api/session.ts`). 세션을 읽을 때, 토큰이 곧 끝날 때, API가 `ACCESS_TOKEN_EXPIRED`라고 할 때 갱신 쿠키로 새로 받고 요청을 한 번 다시 보낸다. 갱신은 탭 사이에서도 한 번에 하나만 한다(`navigator.locks`). 토큰이 없는 요청은 비회원 요청이다.
 - 탭마다 다른 프로필을 쓸 수 있다. 탭이 고른 프로필은 `sessionStorage`에 두고 토큰을 갱신할 때 보낸다. 쿼리 키의 범위(`useAccountId`)는 계정이 아니라 "계정/프로필"이라, 프로필을 바꾸면 다른 프로필의 캐시를 쓰지 않는다(`sessionScope`).
+- 다른 탭에서 이 탭의 프로필을 삭제하면 API가 `409 PROFILE_UNAVAILABLE`로 답한다(공용 경로도 같다). 웹은 `profileId` 없이 갱신해 기본 프로필 토큰을 받고 `plasurf:profile-fallback`을 알린다. 앱은 안내를 띄우고 세션을 다시 읽어 기본 프로필 범위로 데이터를 새로 불러온다. 실패한 쓰기는 다시 보내지 않으며, 열린 입력 화면은 그대로 둬 사용자가 새 프로필을 확인하고 다시 제출한다. 로그인 시도 제한(`429`)은 `Retry-After` 초를 `DataError.retryAfterSeconds`로 넘긴다.
 - 가짜 서버는 모의 저장소의 세션을 쿠키로 보고, 요청마다 토큰의 프로필로 처리한다(`asProfile`). 모의 저장소는 추가 프로필을 같은 계정에 속한 항목(`ownerId`)으로 두고, 로그인 수단·탈퇴·기본 프로필은 계정의 첫 항목에 둔다.
 - 가짜 서버는 모의 저장소의 세션을 쿠키로 본다. Mock 패널에서 계정을 바꾸거나 로그아웃하면 들고 있던 토큰이 만료로 거절되고, 다음 요청에서 새 세션(또는 비회원)으로 이어진다.
 - `SessionLifecycle`은 계정이 바뀌면 다른 계정의 캐시를 지운다. 데이터 계층이 `unauthenticated` 오류를 내면 `plasurf:session-expired` 이벤트가 나고, 세션을 다시 읽어 개인 데이터를 비운다.
