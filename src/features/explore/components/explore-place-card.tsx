@@ -13,13 +13,12 @@ import { PlaceSavingFriends } from "./place-saving-friends";
 import styles from "./explore-place-card.module.css";
 
 export function ExplorePlaceCard({ place }: { place: Place }) {
-  const { record } = useMyPlaceRecord(place.id);
+  // The card's own savedByMe, until I change the record here.
+  const { saved } = useMyPlaceRecord(place.id, { savedByMe: place.savedByMe });
   // Member records: guests see no saved count.
   const savedCount = place.savedMemberCount === null ? null : Math.max(
     0,
-    place.savedMemberCount -
-    Number(!!place.savedByMe) +
-    Number(!!record?.saved),
+    place.savedMemberCount - Number(!!place.savedByMe) + Number(saved),
   );
 
   return (
@@ -56,7 +55,7 @@ export function ExplorePlaceCard({ place }: { place: Place }) {
           )}
         </div>
       </Link>
-      <SaveButton id={place.id} className={styles.save} />
+      <SaveButton id={place.id} savedByMe={place.savedByMe} className={styles.save} />
       <PlaceSavingFriends placeId={place.id} placeName={place.name} />
     </article>
   );

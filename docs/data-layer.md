@@ -56,13 +56,14 @@
 | 함수 | 하는 일 | 회원 API |
 |---|---|---|
 | `search(query, cursor?)` | 이름 검색(페이지). 폐업 장소 제외. 화면은 첫 페이지를 씀 | `GET /places` |
+| `inCategory(code, cursor?)` | 한 카테고리의 장소(페이지). 내가 저장한 장소도 포함하고 카드는 `savedByMe`로 표시. 탐색의 유형 화면이 **더 보기**로 이어 읽음 | `GET /places?categoryCode=…` |
 | `searchArea(area, query)` | 지도 영역 안의 이름 검색(중심에서 가까운 순) | `GET /places/map` |
 | `followingInArea(area)` | 영역 안에서 내가 팔로우하는 사람이 저장한 장소(회원만) | `GET /places/map?scope=following` |
-| `get(placeId)` | 장소 상세와 소개, 내 기록(비회원은 `myRecord: null`, 기록이 없는 회원은 빈 기록). 폐업 장소도 열림. 순서가 있는 사진 목록, 도로명·지번주소, 행정구역, 방문 안내 포함 | `GET /places/{placeId}` |
+| `get(placeId)` | 장소 상세와 소개, 내 기록(비회원은 `myRecord: null`, 기록이 없는 회원은 빈 기록). 폐업 장소도 열림. 순서가 있는 사진 목록, 도로명·지번주소, 행정구역, 방문 안내 포함. `following`은 저장한 지인 수·지인 리뷰 수(목록 전체 기준, 비회원은 `null`)로, 지도 핀 카드가 선택 뒤 읽음 | `GET /places/{placeId}` |
 | `savers(placeId, cursor?)` | 이 장소를 저장한 지인(페이지) | `GET /places/{placeId}/savers?scope=following` |
 | `options()` | 카테고리와 저장 아이콘 목록 | `GET /place-options` |
 | `highlights(bounds)` | 지도 영역 안의 NEW·OPEN·HOT(종류마다 최대 20곳). NEW는 리뷰 ID와 최초 작성 시각만, HOT은 이번 주 저장 수만 준다. 비회원에게는 OPEN만 | `GET /discovery/map-highlights` |
-| `recommended(cursor?)` | 장소 추천(폐업·내가 저장한 곳 제외). 피드 옆 추천과 탐색 화면의 묶음이 첫 페이지(100곳)를 씀 | `GET /discovery/places` |
+| `recommended(cursor?)` | 장소 추천(폐업·내가 저장한 곳 제외). 피드 옆 추천과 탐색 첫 화면의 추천 영역(결과가 있을 때만)이 첫 페이지(100곳)를 씀 | `GET /discovery/places` |
 
 위치: 장소 요약의 `address`는 도로명주소이며 없으면 `null`이다. 상세 화면은 도로명 → 지번 → 확인된 행정구역 순으로 위치를 보여주고, 주소가 있을 때만 복사할 수 있다(`features/places/location.ts`).
 
@@ -72,11 +73,15 @@
 
 | 함수 | 하는 일 | 회원 API |
 |---|---|---|
-| `mine("saved" \| "recorded")` | 내가 저장한 장소 / 기록을 남긴 장소. 화면이 목록에서 장소를 찾으므로 모든 페이지를 이어 읽음 | `GET /me/place-records` |
+| `mine("saved" \| "recorded")` | 내가 저장한 장소 / 기록을 남긴 장소(저장·기록 목록 화면). 모든 페이지를 차례로 이어 읽음 | `GET /me/place-records` |
+| `get(placeId)` | 한 장소의 내 기록. 기록이 없으면 빈 기록(API의 404) | `GET /me/place-records/{placeId}` |
 | `update(placeId, patch)` | 저장·메모·방문 상태·공개 범위·저장 아이콘·대표 리뷰 중 보낸 항목만 변경 | `PATCH /me/place-records/{placeId}` |
 | `friendsReviews(placeId, cursor?)` | 이 장소에 대한 지인의 대표 리뷰(페이지) | `GET /places/{placeId}/representative-reviews?scope=following` |
+| `review(reviewId)` | 대표 리뷰 하나(지도 NEW 핀이 고른 리뷰) | `GET /representative-reviews/{reviewId}` |
 
-리뷰 버전: 대표 리뷰는 내용이 바뀔 때마다 `version`이 바뀐다. 리뷰를 쓰거나 고치거나 지울 때는 화면에서 본 리뷰를 `expectedReview`로 함께 보낸다(새 리뷰는 `null`, `reviewVersion(review)`). 그사이 다른 곳에서 바뀌었으면 `REVIEW_CHANGED`(conflict)이고, 화면은 쓰던 내용을 그대로 두고 최신 기록을 다시 읽는다. 리뷰를 바꾸지 않는 요청(저장·메모 등)에는 보내지 않는다.
+카드의 내 기록: 카드는 장소 요약의 `savedByMe`로 저장 여부를 그리고(`SaveButton`의 `savedByMe`), 기록 전체가 필요한 곳은 `useMyPlaceRecord`가 장소 상세의 `myRecord`나 `records.get`을 쓴다. 전체 목록(`mine`)에서 장소를 찾지 않는다.
+
+리뷰 버전: 대표 리뷰는 내용이 바뀔 때마다 `version`이 바뀐다. 작성자의 기록, 다른 회원이 읽는 리뷰, 신고가 모두 같은 버전을 쓴다. 신고는 화면에 보인 리뷰·게시글의 버전으로 보내고, 그사이 바뀌었으면 `REPORT_CONTENT_CHANGED`로 최신 내용을 다시 확인하게 한다. 리뷰를 쓰거나 고치거나 지울 때는 화면에서 본 리뷰를 `expectedReview`로 함께 보낸다(새 리뷰는 `null`, `reviewVersion(review)`). 그사이 다른 곳에서 바뀌었으면 `REVIEW_CHANGED`(conflict)이고, 화면은 쓰던 내용을 그대로 두고 최신 기록을 다시 읽는다. 리뷰를 바꾸지 않는 요청(저장·메모 등)에는 보내지 않는다.
 
 규칙: 각 항목은 독립이다. 공개 범위는 전체 공개·친한 친구·나만 보기이고, 친한 친구 기록은 작성자가 친한 친구로 지정한 프로필만(비공개 프로필이면 그중 승인된 팔로워만) 본다. 저장을 해제하면 저장 아이콘만 지워지고 나머지는 남는다. 기록을 처음 만들면 공개 범위는 전체 공개로 시작하고 이후 유지된다. 빈 새 리뷰는 거절하고(`REVIEW_EMPTY`), 기존 리뷰를 모두 비우면 삭제한다. 고쳐도 리뷰 ID와 최초 작성 시각은 유지되고, 삭제 후 다시 쓰면 새 ID다. 노출 제한은 고쳐도 풀리지 않는다. 한도: 메모 500자(`MAX_MEMO`), 리뷰 2,000자(`MAX_REVIEW_TEXT`), 사진 10장(`MAX_REVIEW_PHOTOS`), 별점 1~5점 0.5점 단위.
 

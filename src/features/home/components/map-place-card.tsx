@@ -7,8 +7,7 @@ import Link from "next/link";
 import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
-import { useFollowingRecords, usePlace, usePlaceSavers } from "@/features/places/queries";
-import { NEW_DAYS } from "@/lib/data/places";
+import { usePlace, usePlaceSavers, useRepresentativeReview } from "@/features/places/queries";
 import type { FeedReview, Place, ProfileRef } from "@/lib/data/types";
 import { Avatar, TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
@@ -17,15 +16,6 @@ import { REASON_BADGE, formatDistance, relativeDays, type MapReason } from "../m
 import styles from "./map-place-card.module.css";
 
 const displayName = (profile: ProfileRef) => profile.nickname ?? profile.username;
-
-/** Following reviews of the place first written in the NEW window, newest change first. */
-function useNewReviews(placeId: string, enabled: boolean, now: number): FeedReview[] {
-  const reviews = useFollowingRecords(placeId, { enabled }).data?.items ?? [];
-  const since = now - NEW_DAYS * 86_400_000;
-  return reviews
-    .filter(({ writtenAt }) => Date.parse(writtenAt) >= since)
-    .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
-}
 
 // A pin's preview: the strongest reason it is on the map comes first, then
 // the same place row on every card, then a body and action for that reason.
@@ -45,11 +35,9 @@ export function MapPlaceCard({
   onClose?: () => void;
 }) {
   const [primary, ...others] = reasons;
-  // NEW only says which review is new; the card reads the reviews themselves.
-  const fresh = useNewReviews(place.id, primary.kind === "review", now);
-  const photo = primary.kind === "review"
-    ? fresh.find(({ photos }) => photos.length)?.photos[0]?.url ?? place.photo?.url
-    : place.photo?.url;
+  // NEW names the review it was chosen for: the card reads that one review.
+  const fresh = useRepresentativeReview(primary.kind === "review" ? primary.reviewId : undefined).data;
+  const photo = primary.kind === "review" ? fresh?.photos[0]?.url ?? place.photo?.url : place.photo?.url;
   const extraBadges = others.map((reason) => REASON_BADGE[reason.kind]).filter(Boolean);
 
   return (
@@ -78,11 +66,11 @@ export function MapPlaceCard({
           </span>
         </div>
         {/* Trending and saved cards already save from their main button. */}
-        {(primary.kind === "review" || primary.kind === "opened") && <SaveButton id={place.id} className={styles.save} />}
+        {(primary.kind === "review" || primary.kind === "opened") && <SaveButton id={place.id} savedByMe={place.savedByMe} className={styles.save} />}
       </div>
       <ReasonBody reason={primary} place={place} now={now} fresh={fresh} />
       <footer className={styles.actions}>
-        <PrimaryAction reason={primary} place={place} onOpenFeed={onOpenFeed} reviewCount={fresh.length} />
+        <PrimaryAction reason={primary} place={place} onOpenFeed={onOpenFeed} />
         <Link href={routes.place(place.id)} className={`button secondary ${styles.detail}`}>
           장소 보기
         </Link>
@@ -91,16 +79,12 @@ export function MapPlaceCard({
   );
 }
 
-function ReasonLine({ reason, placeId, now, fresh }: { reason: MapReason; placeId: string; now: number; fresh: FeedReview[] }) {
+function ReasonLine({ reason, placeId, now, fresh }: { reason: MapReason; placeId: string; now: number; fresh?: FeedReview }) {
   switch (reason.kind) {
     case "search":
       return <>‘{reason.query}’ 검색 결과</>;
-    case "review": {
-      const [latest] = fresh;
-      if (!latest) return <>지인이 새 리뷰를 남겼어요</>;
-      const others = new Set(fresh.map(({ author }) => author.id)).size - 1;
-      return <>{displayName(latest.author)} 님{others > 0 && ` 외 ${others}명`}이 새 리뷰를 남겼어요</>;
-    }
+    case "review":
+      return fresh ? <>{displayName(fresh.author)} 님이 새 리뷰를 남겼어요</> : <>지인이 새 리뷰를 남겼어요</>;
     case "trending":
       return <>이번 주 {reason.weeklySaves}명이 저장했어요</>;
     case "opened": {
@@ -112,13 +96,18 @@ function ReasonLine({ reason, placeId, now, fresh }: { reason: MapReason; placeI
   }
 }
 
-// Saved pins read their savers lazily; the line stays generic until loaded.
+/** The place's counts of people I follow (detail viewer), read once a pin is chosen. */
+function useFollowingCounts(placeId: string) {
+  return usePlace(placeId).data?.following;
+}
+
+// The line stays generic until the place's counts arrive.
 function SaversLine({ placeId }: { placeId: string }) {
-  const count = usePlaceSavers(placeId).data?.items.length ?? 0;
+  const count = useFollowingCounts(placeId)?.savedProfiles ?? 0;
   return <>{count ? `지인 ${count}명이 저장했어요` : "지인이 저장한 곳이에요"}</>;
 }
 
-function ReasonBody({ reason, place, now, fresh }: { reason: MapReason; place: Place; now: number; fresh: FeedReview[] }) {
+function ReasonBody({ reason, place, now, fresh }: { reason: MapReason; place: Place; now: number; fresh?: FeedReview }) {
   if (reason.kind === "search")
     return (
       <div className={styles.body}>
@@ -129,23 +118,20 @@ function ReasonBody({ reason, place, now, fresh }: { reason: MapReason; place: P
       </div>
     );
   if (reason.kind === "review") {
-    const [latest] = fresh;
-    if (!latest) return null;
-    const authors = [...new Map(fresh.map(({ author }) => [author.id, author])).values()];
+    if (!fresh) return null;
+    // The chosen review: author, rating and text. The other reviews open from "리뷰 보기".
     return (
       <div className={styles.body}>
         <div className={styles.reviewMeta}>
           <span className={styles.avatars}>
-            {authors.slice(0, 3).map((author, index) => (
-              <Avatar key={author.id} name={displayName(author)} photo={author.photo} index={index} />
-            ))}
+            <Avatar name={displayName(fresh.author)} photo={fresh.author.photo} index={0} />
           </span>
-          {latest.rating != null && (
-            <span className={styles.rating}><Star size={12} fill="currentColor" />{latest.rating.toFixed(1)}</span>
+          {fresh.rating != null && (
+            <span className={styles.rating}><Star size={12} fill="currentColor" />{fresh.rating.toFixed(1)}</span>
           )}
-          <span className={styles.muted}>{relativeDays(latest.updatedAt, now)}</span>
+          <span className={styles.muted}>{relativeDays(fresh.writtenAt, now)}</span>
         </div>
-        {latest.review && <p className={styles.quote}>{latest.review}</p>}
+        {fresh.review && <p className={styles.quote}>{fresh.review}</p>}
       </div>
     );
   }
@@ -182,10 +168,12 @@ function OpenedBody({ place }: { place: Place }) {
 
 function Savers({ placeId, compact = false }: { placeId: string; compact?: boolean }) {
   const savers = usePlaceSavers(placeId);
+  // Names from the first page; how many in all from the place's counts.
+  const total = useFollowingCounts(placeId)?.savedProfiles;
   const people = savers.data?.items ?? [];
   if (!people.length) return null;
   const names = people.slice(0, 2).map(displayName).join(", ");
-  const rest = people.length - 2;
+  const rest = (total ?? people.length) - Math.min(2, people.length);
   return (
     <div className={styles.reviewMeta}>
       <span className={styles.avatars}>
@@ -200,7 +188,8 @@ function Savers({ placeId, compact = false }: { placeId: string; compact?: boole
   );
 }
 
-function PrimaryAction({ reason, place, onOpenFeed, reviewCount }: { reason: MapReason; place: Place; onOpenFeed: () => void; reviewCount: number }) {
+function PrimaryAction({ reason, place, onOpenFeed }: { reason: MapReason; place: Place; onOpenFeed: () => void }) {
+  const reviewCount = useFollowingCounts(place.id)?.reviews ?? 0;
   if (reason.kind === "review")
     return (
       <button type="button" className={`button ${styles.primary}`} onClick={onOpenFeed}>
@@ -210,7 +199,7 @@ function PrimaryAction({ reason, place, onOpenFeed, reviewCount }: { reason: Map
       </button>
     );
   if (reason.kind === "opened") return <WantToGo placeId={place.id} />;
-  return <SaveButton id={place.id} label className={styles.primary} />;
+  return <SaveButton id={place.id} savedByMe={place.savedByMe} label className={styles.primary} />;
 }
 
 // New places are rarely visited yet, so the main action is "want to go".

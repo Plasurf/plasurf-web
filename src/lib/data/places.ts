@@ -23,6 +23,8 @@ export type PlacesClient = {
    * cursor). Closed places are left out, suspended ones kept.
    */
   search(query: string, cursor?: string): Promise<Page<Place>>;
+  /** Places of one category (its code from options()), a page at a time. */
+  inCategory(categoryCode: string, cursor?: string): Promise<Page<Place>>;
   /** Name search inside a map area, nearest to its centre first. */
   searchArea(area: AreaQuery, query: string): Promise<AreaPlaces>;
   /** Places in a map area saved by profiles I follow (members only). */
@@ -44,7 +46,11 @@ export type PlacesClient = {
    * only). At most HIGHLIGHTS_PER_KIND of each kind.
    */
   highlights(bounds: MapBounds): Promise<MapHighlights>;
-  /** Places to suggest beside the feed, a page at a time. */
+  /**
+   * Places to suggest (beside the feed, explore's recommendation row), a
+   * page at a time: never closed ones or ones I saved; empty when there is
+   * nothing to suggest.
+   */
   recommended(cursor?: string): Promise<Page<Place>>;
 };
 
@@ -54,7 +60,7 @@ export const OPEN_DAYS = 30;
 
 /** Search pages: the API's default size. */
 const SEARCH_PAGE = 20;
-/** Recommended places per page: explore builds its shelves from one page. */
+/** Recommended places per page: explore shows one page. */
 const RECOMMENDED_PAGE = 100;
 
 function areaQuery({ bounds, center, limit }: AreaQuery) {
@@ -64,6 +70,10 @@ function areaQuery({ bounds, center, limit }: AreaQuery) {
 export const places = dataClient<PlacesClient>("places", {
   async search(query, cursor) {
     const page = await ok(api.GET("/places", { params: { query: { q: query, cursor, limit: SEARCH_PAGE } } }));
+    return { items: page.items.map(toPlace), nextCursor: page.nextCursor };
+  },
+  async inCategory(categoryCode, cursor) {
+    const page = await ok(api.GET("/places", { params: { query: { categoryCode, cursor, limit: SEARCH_PAGE } } }));
     return { items: page.items.map(toPlace), nextCursor: page.nextCursor };
   },
   async searchArea(area, query) {

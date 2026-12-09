@@ -86,6 +86,7 @@ export async function toPlaceDetail(detail: ApiSchemas["PlaceDetail"]): Promise<
       description: place.description,
     },
     savedMemberCount: viewer?.savedProfileCount ?? null,
+    following: viewer ? { savedProfiles: viewer.followingSavedProfileCount, reviews: viewer.followingReviewCount } : null,
     // Guests get no record; a member without one gets an empty record.
     myRecord: !viewer ? null : myRecord ? await toRecord(myRecord) : emptyRecord(place.id),
   };

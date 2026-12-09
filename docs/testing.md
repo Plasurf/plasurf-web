@@ -18,7 +18,7 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 | 종류 | 위치 | 대상 |
 |---|---|---|
 | 저장소 규칙 | `tests/mock-api.test.ts`, `relationships.test.ts`, `profiles.test.ts` | 정책 규칙: 공개 범위, 리뷰 ID·제한 유지, 가입 코드 한도, 팔로우 요청·차단, 신고 버전, 알림 읽음, 사진 형식, 입력 길이 |
-| 순수 함수 | `feed-order`, `home-map-places`, `map-area`, `explore-curation`, `review-draft`, `pagination` | 피드 순서, 홈 지도 배치·NEW 판단, 지도 영역 계산, 큐레이션, 임시 글, 커서 페이지 |
+| 순수 함수 | `feed-order`, `home-map-places`, `map-area`, `review-draft`, `pagination` | 피드 순서, 홈 지도 배치·NEW 판단, 지도 영역 계산, 임시 글, 커서 페이지 |
 | 상태 관리 | `tests/state-and-http.test.ts` | 데이터 클라이언트의 오류 종류, Query 중복 조회 공유, 갱신 범위(`AFFECTED_BY`), 계정 전환 시 캐시 제거와 늦은 응답 차단, UI store 분리 |
 | 사용자 흐름 | `tests/e2e/flows.spec.ts` | 저장·메모·리뷰·게시글, 프로필 필터와 편집, 팔로우·요청·차단·신고, 알림, 가입과 재로그인, 비회원 열람, 모바일 배치, 목록 오류 격리 |
 

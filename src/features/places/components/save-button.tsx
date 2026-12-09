@@ -10,7 +10,13 @@ import { useMyPlaceRecord, useRecordActions } from "../my-records";
 import { useAccountId } from "@/features/auth/queries";
 import { LoginPrompt } from "@/features/auth/components/login-prompt";
 
-type SaveButtonProps = { id: string; label?: boolean; className?: string };
+type SaveButtonProps = {
+  id: string;
+  label?: boolean;
+  className?: string;
+  /** Whether I saved it, as the card's place says (`viewer.savedByMe`): no record request needed. */
+  savedByMe?: boolean;
+};
 
 export function SaveButton(props: SaveButtonProps) {
   // Saving needs an account (policy): guests get a login prompt instead.
@@ -36,14 +42,13 @@ function GuestSaveButton({ label = false, className = "" }: SaveButtonProps) {
   );
 }
 
-function MemberSaveButton({ id, label = false, className = "" }: SaveButtonProps) {
-  const state = useMyPlaceRecord(id);
-  const record = state.record;
+function MemberSaveButton({ id, label = false, className = "", savedByMe }: SaveButtonProps) {
+  const state = useMyPlaceRecord(id, { savedByMe });
   const patchRecord = useRecordActions();
   const notify = useUIStore((state) => state.notify);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const saved = !!record?.saved;
+  const saved = state.saved;
   async function save() {
     setBusy(true);
     try {

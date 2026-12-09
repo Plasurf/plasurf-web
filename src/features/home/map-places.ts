@@ -5,8 +5,8 @@ import type { Place, PlaceDetail } from "@/lib/data/types";
 /** Why a place is on the home map, strongest signal first. */
 export type MapReason =
   | { kind: "search"; query: string }
-  /** A followed profile's review first written recently; the card loads the reviews. */
-  | { kind: "review"; reviewCreatedAt: string }
+  /** A followed profile's review first written recently; the card reads that review (reviewId). */
+  | { kind: "review"; reviewId: string; reviewCreatedAt: string }
   | { kind: "trending"; weeklySaves: number }
   | { kind: "opened"; openedOn: string }
   | { kind: "saved" };
@@ -77,7 +77,7 @@ export function buildHomeMap(
 
   // NEW and the OPEN window are decided by the data layer (places.highlights).
   for (const highlight of highlights) {
-    if (highlight.kind === "new") add(highlight.place, { kind: "review", reviewCreatedAt: highlight.reviewCreatedAt });
+    if (highlight.kind === "new") add(highlight.place, { kind: "review", reviewId: highlight.reviewId, reviewCreatedAt: highlight.reviewCreatedAt });
     else if (highlight.kind === "opened") add(highlight.place, { kind: "opened", openedOn: highlight.openedOn });
     else add(highlight.place, { kind: "trending", weeklySaves: highlight.weeklySaves });
   }

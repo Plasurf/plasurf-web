@@ -1,5 +1,4 @@
 "use client";
-import { useMyRecordIndex } from "@/features/places/my-records";
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
@@ -59,7 +58,7 @@ function validPosition(place: MapPlace) {
 
 export function MapCanvas<T extends MapPlace>({
   places, selected, onSelect, simple = false, currentLocation, markerBadge,
-  fit = true, initialCenter, camera, onIdle, compactFromLevel, reveal,
+  fit = true, initialCenter, camera, onIdle, compactFromLevel, reveal, zoomIn,
 }: {
   places: T[];
   selected?: string;
@@ -78,6 +77,8 @@ export function MapCanvas<T extends MapPlace>({
   /** Called with the visible area after the map settles (load, pan, zoom). */
   onIdle?: (area: MapArea) => void;
   reveal?: RevealRequest;
+  /** Changes to zoom in one level (e.g. "show more" when only some places were drawn). */
+  zoomIn?: number;
   /**
    * From this zoom level outward, names are hidden and pins shrink to dots so
    * dense areas stay readable; a badged place is a slightly larger square and
@@ -85,7 +86,6 @@ export function MapCanvas<T extends MapPlace>({
    */
   compactFromLevel?: number;
 }) {
-  const records = useMyRecordIndex();
   const { surface, runtime, error, level, retry } = useKakaoMap();
   const position = currentLocation?.position;
   const compact = compactFromLevel !== undefined && level >= compactFromLevel;
@@ -157,6 +157,10 @@ export function MapCanvas<T extends MapPlace>({
     runtime.map.setCenter(new runtime.maps.LatLng(request.position.latitude, request.position.longitude));
     runtime.map.setLevel(request.level);
   }, [runtime, cameraKey]);
+  useEffect(() => {
+    if (!runtime || !zoomIn) return;
+    runtime.map.setLevel(Math.max(MIN_MAP_LEVEL, runtime.map.getLevel() - 1));
+  }, [runtime, zoomIn]);
   const reportIdle = useEffectEvent((area: MapArea) => onIdle?.(area));
   const reportsIdle = !!onIdle;
   useEffect(() => {
@@ -292,7 +296,7 @@ export function MapCanvas<T extends MapPlace>({
         return (
           <PlaceMarker
             key={place.id} runtime={runtime} place={place}
-            selected={isSelected} saved={!!records[place.id]?.saved}
+            selected={isSelected} saved={!!place.savedByMe}
             iconCode={place.effectiveIconCode ?? place.primaryType.iconCode}
             simple={simple || compact}
             dot={compact}
@@ -303,7 +307,7 @@ export function MapCanvas<T extends MapPlace>({
       })}
       {openPlaces.length > 0 && (
         <ClusterPlacesDialog
-          rows={openPlaces.map((place) => ({ place, badge: badgeFor(place), saved: !!records[place.id]?.saved }))}
+          rows={openPlaces.map((place) => ({ place, badge: badgeFor(place), saved: !!place.savedByMe }))}
           onPick={pickFromGroup}
           onClose={() => setOpenGroup(undefined)}
         />

@@ -124,6 +124,11 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
 export type PlaceDetail = {
   place: PlaceInfo;
   savedMemberCount: number | null;
+  /**
+   * People I follow who saved it and their reviews, counted like those lists
+   * (all of them, not one page); null for guests.
+   */
+  following: { savedProfiles: number; reviews: number } | null;
   /** The current profile's own record; null for guests. */
   myRecord: PlaceRecord | null;
 };

@@ -65,7 +65,8 @@ export const EMPTY: Record<HomeMapFilter, string> = {
 export type MapLoadState =
   | { kind: "failed"; retrying: boolean; onRetry: () => void; text?: string }
   | { kind: "loading"; text?: string }
-  | { kind: "ready"; shown: number; capped: boolean };
+  /** `capped`: the API sent part of the area (truncated) or not every place fit; `onZoomIn` narrows it. */
+  | { kind: "ready"; shown: number; capped: boolean; onZoomIn?: () => void };
 
 /** One line under the map: an error, loading, empty, cap notice or legend. */
 export function MapStatus({
@@ -96,7 +97,8 @@ export function MapStatus({
         <p className={styles.feedback} role="status">{empty}</p>
       ) : load.capped ? (
         <p className={styles.feedback} role="status">
-          이 지역의 장소가 많아 눈여겨볼 {load.shown}곳을 먼저 보여드려요. 지도를 확대하면 더 보여요.
+          <span>이 지역의 장소가 많아 일부인 {load.shown}곳만 보여드려요. 지도를 확대하면 더 보여요.</span>
+          {load.onZoomIn && <button type="button" className="text-link" onClick={load.onZoomIn}>지도 확대</button>}
         </p>
       ) : legend ? (
         <p className={`${styles.feedback} ${styles.legend}`}>

@@ -101,7 +101,7 @@ export function PlaceReviewCard({
         <button aria-label="장소 공유" onClick={() => setShare(true)}>
           <Send size={25} strokeWidth={1.8} />
         </button>
-        <SaveButton id={place.id} className="feed-card-save" />
+        <SaveButton id={place.id} savedByMe={place.savedByMe} className="feed-card-save" />
       </div>
       {(review || record.rating !== null) && (
         <div className="feed-card-caption">

@@ -65,6 +65,7 @@ export function ExploreResultsMap({
   const [previewId, setPreviewId] = useState<string>();
   const preview = pins.find((place) => place.id === previewId);
   const [revealSeq, setRevealSeq] = useState(0);
+  const [zoomInSeq, setZoomInSeq] = useState(0);
   const dock = useRef<HTMLDivElement>(null);
   const [now] = useState(Date.now);
   // Only the highlight reasons (HOT/OPEN) apply to search results.
@@ -81,7 +82,7 @@ export function ExploreResultsMap({
     ? { kind: "failed", retrying: search.retrying, onRetry: search.retry, text: "검색 결과를 불러오지 못했어요." }
     : search.pending
       ? { kind: "loading", text: `‘${query}’ 찾는 중…` }
-      : { kind: "ready", shown: pins.length, capped: matching.length > pins.length || search.truncated };
+      : { kind: "ready", shown: pins.length, capped: matching.length > pins.length || search.truncated, onZoomIn: () => setZoomInSeq((seq) => seq + 1) };
   const nothingHere = search.scope === "area" && !search.pending && !search.error && !matching.length;
   const empty = search.scope === "area"
     ? `이 지역에는 ‘${query}’와 일치하는 장소가 없어요. 지도를 옮기거나 전체 지역에서 찾아보세요.`
@@ -118,6 +119,7 @@ export function ExploreResultsMap({
             camera={search.scope === "all" && search.id ? { ...OVERVIEW, key: search.id } : undefined}
             compactFromLevel={COMPACT_LEVEL}
             reveal={revealRequest}
+            zoomIn={zoomInSeq}
             onIdle={(next) => {
               window.clearTimeout(areaTimer.current);
               areaTimer.current = window.setTimeout(() => {

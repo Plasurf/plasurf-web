@@ -10,6 +10,7 @@ export async function updateRecordCache(
   record: PlaceRecord,
 ) {
   if (!isCurrentAccount(client, accountId)) return;
+  client.setQueryData(keys.myPlaceRecord(accountId, id), record);
   client.setQueryData<PlaceDetail>(
     keys.place(accountId, id),
     (detail) =>

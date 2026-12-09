@@ -23,6 +23,20 @@ export function usePlaceSearch(query: string, { enabled = true } = {}) {
   });
 }
 
+/** Places of one category (GET /places?categoryCode), a page at a time. */
+export function usePlacesInCategory(code: string | undefined) {
+  const accountId = useAccountId();
+  const ready = usePublicDataReady();
+  return useInfiniteQuery({
+    queryKey: keys.placesInCategory(accountId, code ?? ""),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => places.inCategory(code!, pageParam ?? undefined),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    select: (data) => data.pages.flatMap((page) => page.items),
+    enabled: ready && !!code,
+  });
+}
+
 export { MAP_PAGE_LIMIT, type MapArea } from "./map-area";
 
 // The map in explore treats the visible area as the search condition:
@@ -80,6 +94,15 @@ export function useFollowingRecords(id: string, { enabled = true } = {}) {
     queryKey: keys.friendReviews(accountId, id),
     queryFn: () => records.friendsReviews(id),
     enabled: enabled && !!accountId && !!id,
+  });
+}
+/** One representative review by id, e.g. the review a NEW pin was chosen for. */
+export function useRepresentativeReview(reviewId: string | undefined) {
+  const accountId = useAccountId();
+  return useQuery({
+    queryKey: keys.reviewById(accountId, reviewId ?? ""),
+    queryFn: () => records.review(reviewId!),
+    enabled: !!accountId && !!reviewId,
   });
 }
 export function usePlaceSavers(id: string) {

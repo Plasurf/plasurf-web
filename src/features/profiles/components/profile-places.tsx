@@ -96,7 +96,7 @@ export function ProfilePlaces({
       ) : map ? (
         <div className="profile-places-map">
           <MapCanvas
-            places={shown.map((e) => ({ ...e.place, effectiveIconCode: e.record.savedPlaceIconCode ?? undefined }))}
+            places={shown.map((e) => ({ ...e.place, effectiveIconCode: e.record.savedPlaceIconCode ?? undefined, savedByMe: e.record.saved }))}
             onSelect={(place) => setSelectedId(place.id)}
           />
         </div>

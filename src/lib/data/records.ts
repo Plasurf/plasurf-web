@@ -1,5 +1,6 @@
 import { api, ok } from "../api/client";
-import { toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
+import { emptyRecord, toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
+import { DataError } from "./errors";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
 import type { FeedReview, MyPlaceEntry, OwnReview, Page, PlaceRecord, RecordPatch, ReviewVersion } from "./types";
@@ -27,6 +28,10 @@ export type RecordsClient = {
    * based on (expectedReview); REVIEW_CHANGED when it changed meanwhile.
    */
   update(placeId: string, patch: RecordPatch): Promise<PlaceRecord>;
+  /** My record of one place; an empty one when I have none yet. */
+  get(placeId: string): Promise<PlaceRecord>;
+  /** One representative review by id, if I may see it (a NEW pin's review). */
+  review(reviewId: string): Promise<FeedReview>;
   /** Reviews of the place by profiles I follow that I may see, newest change first. */
   friendsReviews(placeId: string, cursor?: string): Promise<Page<FeedReview>>;
 };
@@ -47,10 +52,20 @@ export const records = dataClient<RecordsClient>("records", {
     });
     return { items, nextCursor: null };
   },
+  async get(placeId) {
+    try {
+      return await toRecord(await ok(api.GET("/me/place-records/{placeId}", { params: { path: { placeId } } })));
+    } catch (error) {
+      // 404: no record yet (or no such place, which the API answers the same way).
+      if (error instanceof DataError && error.kind === "notFound") return emptyRecord(placeId);
+      throw error;
+    }
+  },
   update: async (placeId, patch) => toRecord(await ok(api.PATCH("/me/place-records/{placeId}", {
     params: { path: { placeId } },
     body: toApiRecordPatch(patch),
   }))),
+  review: async (reviewId) => toFeedReview(await ok(api.GET("/representative-reviews/{reviewId}", { params: { path: { reviewId } } }))),
   async friendsReviews(placeId, cursor) {
     const page = await ok(api.GET("/places/{placeId}/representative-reviews", {
       params: { path: { placeId }, query: { scope: "following", cursor } },

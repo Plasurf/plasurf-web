@@ -55,6 +55,7 @@ export abstract class PlacesStore extends RecordsStore {
     return {
       place: { ...placeInfo(place), additionalTypes: [] },
       savedMemberCount: viewer ? this.summary(place, viewer).savedMemberCount : null,
+      following: null, // the fake server answers these from placeViewer()
       myRecord: viewer ? viewer.records[place.id] ?? emptyRecord(place.id) : null,
     };
   }

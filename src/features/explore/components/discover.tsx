@@ -19,10 +19,7 @@ export function ExploreScreen() {
   const requestedType = params.get("type");
   const type = types.find((t) => t.code === requestedType);
   const requestedCollection = params.get("collection");
-  const collection: CollectionId | undefined =
-    requestedCollection === "following" || requestedCollection === "popular"
-      ? requestedCollection
-      : undefined;
+  const collection: CollectionId | undefined = requestedCollection === "recommended" ? requestedCollection : undefined;
   const [draft, setDraft] = useState(query);
   // Follow the address when it changes (back/forward, links), keeping typing local.
   const [draftFor, setDraftFor] = useState(query);

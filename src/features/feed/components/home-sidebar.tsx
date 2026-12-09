@@ -2,7 +2,6 @@
 import { routes } from "@/shared/routes";
 import type { ProfileView } from "@/lib/data/types";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useMyRecordIndex } from "@/features/places/my-records";
 import { useUIStore } from "@/shared/ui/provider";
 
 import { PlaceImage } from "@/shared/ui/place-image";
@@ -21,7 +20,6 @@ export function HomeSidebar({
 }: {
   onProfile: (profile: ProfileView) => void;
 }) {
-  const records = useMyRecordIndex();
   const notify = useUIStore((state) => state.notify);
   const { candidates, profiles: suggestions } = useSuggestedProfiles();
   const places = useDiscoveryPlaces().data ?? [];
@@ -46,7 +44,8 @@ export function HomeSidebar({
     return relationship?.follow === "none" && !relationship.blocked;
   });
   const recommendedPlaces = places
-    .filter((place) => !records[place.id]?.saved)
+    // Recommendations leave out my saved places; one saved just now too.
+    .filter((place) => !place.savedByMe)
     .slice(0, 2);
 
   async function toggleFollow(id: string) {
@@ -143,7 +142,7 @@ export function HomeSidebar({
                   <small>{place.primaryType.name}</small>
                 </span>
               </Link>
-              <SaveButton id={place.id} />
+              <SaveButton id={place.id} savedByMe={place.savedByMe} />
             </div>
           ))
         ) : (

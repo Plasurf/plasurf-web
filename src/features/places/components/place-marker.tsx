@@ -14,6 +14,8 @@ export type MapPlace = Pick<Place, "id" | "name" | "position" | "primaryType"> &
   effectiveIconCode?: string;
   /** Someone I follow saved it, as far as I may see (policy: 지도). */
   savedByFollowing?: boolean;
+  /** I saved it (`viewer.savedByMe`). */
+  savedByMe?: boolean;
 };
 
 // One pin, rendered into a Kakao CustomOverlay through a portal. Memoised:

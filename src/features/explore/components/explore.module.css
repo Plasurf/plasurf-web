@@ -65,63 +65,46 @@
   scroll-snap-align: start;
 }
 
-.shelves {
+.categories {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 10px;
 }
 
-.shelf {
-  position: relative;
-  display: block;
-  aspect-ratio: 1;
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--gray-800);
-  color: #fff;
-  isolation: isolate;
-}
-
-.shelfPhoto {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease;
-}
-
-.shelf::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #0000 35%, #000b 100%);
-}
-
-.shelfLabel {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 11px;
-  z-index: 1;
+.category {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.shelfLabel small {
-  flex-basis: 100%;
-  color: #ffffffcc;
-  font-size: 0.75rem;
-  font-weight: 400;
+.category:hover {
+  background: var(--surface-soft);
 }
 
-.shelf:focus-visible {
+.category:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
+}
+
+.categoryIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+}
+
+.loadMore {
+  display: block;
+  margin: 24px auto 0;
 }
 
 .mapPrompt {
@@ -189,19 +172,9 @@
   color: var(--ink);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .shelf:hover .shelfPhoto {
-    transform: scale(1.04);
-  }
-}
-
 @media (max-width: 1000px) {
   .row {
     grid-auto-columns: calc((100% - 14px) / 2.2);
-  }
-
-  .shelves {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -215,28 +188,12 @@
     gap: 10px;
   }
 
-  /* Type tiles become a compact shelf instead of a tall two-column stack. */
-  .shelves {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 34%;
-    overflow-x: auto;
-    scrollbar-width: none;
+  .categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .shelves::-webkit-scrollbar {
-    display: none;
-  }
-
-  .shelfLabel {
-    left: 9px;
-    bottom: 8px;
-    font-size: 0.8125rem;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .shelfPhoto {
-    transition: none;
+  .category {
+    padding: 10px 12px;
+    font-size: 0.875rem;
   }
 }

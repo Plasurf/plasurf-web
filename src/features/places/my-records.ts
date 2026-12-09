@@ -1,36 +1,35 @@
 "use client";
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { placeOptions, recordOptions, useMyRecords, usePatchRecord } from "./queries";
+import { placeOptions, usePatchRecord } from "./queries";
 import { useAccountId } from "@/features/auth/queries";
-import type { MyPlaceEntry, Page, PlaceRecord, RecordPatch } from "@/lib/data/types";
+import { records } from "@/lib/data/records";
+import type { PlaceRecord, RecordPatch } from "@/lib/data/types";
+import { keys } from "@/shared/query/keys";
 
-export function useMyRecordIndex() {
-  const saved = useMyRecords("saved");
-  const recorded = useMyRecords("recorded");
-  return useMemo(
-    () => Object.fromEntries(
-      [...(saved.data?.items ?? []), ...(recorded.data?.items ?? [])]
-        .map(({ record }) => [record.placeId, record]),
-    ),
-    [saved.data, recorded.data],
-  );
-}
-
-export function useMyPlaceRecord(id: string) {
+/**
+ * My record of one place: from the place's detail when it is loaded
+ * (`myRecord`), else its own request (GET /me/place-records/{placeId}).
+ * Cards that already know whether I saved the place (`viewer.savedByMe`,
+ * passed as `savedByMe`) ask nothing until I change the record.
+ */
+export function useMyPlaceRecord(id: string, { savedByMe }: { savedByMe?: boolean } = {}) {
   const accountId = useAccountId();
-  const select = useCallback(
-    (page: Page<MyPlaceEntry>) => page.items.find(({ place }) => place.id === id)?.record,
-    [id],
-  );
   const detail = useQuery({ ...placeOptions(accountId, id), enabled: false, select: (data) => data.myRecord });
-  const saved = useQuery({ ...recordOptions(accountId, "saved"), select });
-  const recorded = useQuery({ ...recordOptions(accountId, "recorded"), select });
+  const enabled = !!accountId && !!id && detail.data === undefined && savedByMe === undefined;
+  const own = useQuery({
+    queryKey: keys.myPlaceRecord(accountId, id),
+    queryFn: () => records.get(id),
+    enabled,
+  });
+  const record = detail.data ?? own.data;
   return {
-    record: detail.data ?? recorded.data ?? saved.data,
-    pending: !detail.data && (saved.isPending || recorded.isPending),
-    error: !detail.data && (saved.error ?? recorded.error),
-    retry: () => { void saved.refetch(); void recorded.refetch(); },
+    record,
+    /** Saved now: the record when known, else what the card was told. */
+    saved: record ? record.saved : !!savedByMe,
+    pending: !record && enabled && own.isPending,
+    error: !record && enabled ? own.error : null,
+    retry: () => void own.refetch(),
   };
 }
 

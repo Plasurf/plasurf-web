@@ -49,14 +49,19 @@ export const keys = {
   /** My account's profiles (switcher, profile management). */
   myProfiles: (a: string | null) => scoped(a, SCOPE.myProfile, "profiles"),
   records: (a: string | null, view: "saved" | "recorded") => scoped(a, SCOPE.records, view),
+  /** My record of one place (GET /me/place-records/{placeId}). */
+  myPlaceRecord: (a: string | null, placeId: string) => scoped(a, SCOPE.records, "place", placeId),
   notifications: (a: string | null) => scoped(a, SCOPE.notifications),
 
   // Places
   placeSearch: (a: string | null, query: string) => scoped(a, SCOPE.explore, "search", query),
   placeArea: (a: string | null, query: string, area: unknown) => scoped(a, SCOPE.explore, "area", query, area),
+  placesInCategory: (a: string | null, code: string) => scoped(a, SCOPE.explore, "category", code),
   place: (a: string | null, id: string) => scoped(a, SCOPE.place, id),
   placeOptions: (a: string | null) => scoped(a, SCOPE.placeOptions),
   friendReviews: (a: string | null, placeId: string) => scoped(a, SCOPE.friendReviews, placeId),
+  /** One representative review by id (a NEW pin's). */
+  reviewById: (a: string | null, reviewId: string) => scoped(a, SCOPE.friendReviews, "review", reviewId),
   savers: (a: string | null, placeId: string) => scoped(a, SCOPE.savers, placeId),
   discoveryPlaces: (a: string | null) => scoped(a, SCOPE.discoveryPlaces),
   mapHighlights: (a: string | null, bounds?: unknown) => scoped(a, SCOPE.mapHighlights, bounds),

@@ -1,31 +1,73 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildCollections, buildTypeShelves, placesOfType } from "../src/features/explore/curation";
-import { places, types } from "../src/lib/mock/catalog";
+import { MockEngine } from "../src/lib/mock/engine";
+import { setMockEngine } from "../src/lib/mock/instance";
+import { forgetAccess } from "../src/lib/api/session";
+import { places } from "../src/lib/data/places";
+import { records } from "../src/lib/data/records";
+import { accounts } from "../src/lib/data/accounts";
+import { recommendationCopy } from "../src/features/explore/curation";
 
-test("curation groups following places and hides saved ones from the popular shelf", () => {
-  const collections = buildCollections(places, new Set(["p5"]));
-  const following = collections.find((c) => c.id === "following")!;
-  const popular = collections.find((c) => c.id === "popular")!;
-  assert.deepEqual(following.places.map((p) => p.id), ["p5", "p11", "p1", "p2", "p3"]);
-  assert.ok(!popular.places.some((p) => p.id === "p5"));
-  assert.ok(popular.places.every((p, i, all) => i === 0 || (all[i - 1].savedMemberCount ?? 0) >= (p.savedMemberCount ?? 0)));
+// Explore's sources (API: 회원 탐색 장소 조회): recommendations from
+// /discovery/places, a category's places from /places?categoryCode.
+
+function useEngine() {
+  const data = new Map<string, string>();
+  const engine = new MockEngine({
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => void data.set(key, value),
+    removeItem: (key) => void data.delete(key),
+  });
+  engine.setLatency(0);
+  setMockEngine(engine);
+  forgetAccess();
+  return engine;
+}
+
+test("a category's places come a page at a time, saved ones included", async () => {
+  useEngine();
+  await accounts.session();
+  await records.update("p1", { saved: true });
+  const first = await places.inCategory("cafe");
+  assert.ok(first.items.length > 0);
+  assert.ok(first.items.every((place) => place.primaryType.code === "cafe"));
+  assert.ok(first.items.some((place) => place.id === "p1" && place.savedByMe), "my saved places stay in the category, marked");
+  assert.deepEqual((await places.inCategory("unknown")).items, []);
+  setMockEngine(undefined);
 });
 
-test("empty discovery yields no collections or shelves", () => {
-  assert.deepEqual(buildCollections([], new Set()), []);
-  assert.deepEqual(buildTypeShelves([], types), []);
+test("recommendations leave my saved places out; the copy follows who is looking", async () => {
+  useEngine();
+  await accounts.session();
+  const before = await places.recommended();
+  const [first] = before.items;
+  assert.ok(first && !first.savedByMe);
+  await records.update(first.id, { saved: true });
+  assert.ok(!(await places.recommended()).items.some(({ id }) => id === first.id));
+  assert.notEqual(recommendationCopy(true).title, recommendationCopy(false).title);
+  setMockEngine(undefined);
 });
 
-test("type shelves count places and fall back past photo-less covers", () => {
-  const restaurant = buildTypeShelves(places, types).find((s) => s.type.code === "restaurant")!;
-  assert.equal(restaurant.count, 3);
-  assert.equal(restaurant.cover, "/images/table.jpg");
-  const culture = buildTypeShelves(places, types).find((s) => s.type.code === "culture")!;
-  assert.equal(culture.cover, "/images/gallery.jpg");
+test("one place's record is read on its own; none yet is an empty one", async () => {
+  useEngine();
+  await accounts.session();
+  const none = await records.get("p14");
+  assert.equal(none.saved, false);
+  assert.equal(none.visibility, null);
+  await records.update("p14", { visitStatus: "wantToGo" });
+  assert.equal((await records.get("p14")).visitStatus, "wantToGo");
+  setMockEngine(undefined);
 });
 
-test("places of a type are ordered by how many people saved them", () => {
-  assert.deepEqual(placesOfType(places, "cafe").map((p) => p.id), ["p1", "p2", "p6", "p9", "p15"]);
-  assert.deepEqual(placesOfType(places, "unknown"), []);
+test("a NEW pin's review is read by its id; the place's detail counts friends like their lists", async () => {
+  useEngine();
+  await accounts.session();
+  const [listed] = (await records.friendsReviews("p1")).items;
+  const one = await records.review(listed.id);
+  assert.equal(one.id, listed.id);
+  assert.equal(one.version, listed.version);
+  const detail = await places.get("p1");
+  assert.equal(detail.following?.reviews, (await records.friendsReviews("p1")).items.length);
+  assert.equal(detail.following?.savedProfiles, (await places.savers("p1")).items.length);
+  setMockEngine(undefined);
 });

@@ -54,6 +54,7 @@ export function HomeMap({
   // Mobile: the card docks at the bottom and may cover the tapped pin; each
   // tap asks the map (once) to bring the previewed pin above it.
   const [revealSeq, setRevealSeq] = useState(0);
+  const [zoomInSeq, setZoomInSeq] = useState(0);
   const dock = useRef<HTMLDivElement>(null);
   useEffect(() => () => window.clearTimeout(areaTimer.current), []);
 
@@ -138,7 +139,7 @@ export function HomeMap({
         }
       : highlights.isPending || (filter === "all" && areaPlaces.isPending)
         ? { kind: "loading" }
-        : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated };
+        : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated, onZoomIn: () => setZoomInSeq((seq) => seq + 1) };
 
   return (
     <>
@@ -170,6 +171,7 @@ export function HomeMap({
               initialCenter={startAt}
               compactFromLevel={COMPACT_LEVEL}
               reveal={revealRequest}
+              zoomIn={zoomInSeq}
               onIdle={(next) => {
                 window.clearTimeout(areaTimer.current);
                 areaTimer.current = window.setTimeout(() => setArea(next), AREA_DELAY);
