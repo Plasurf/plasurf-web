@@ -23,6 +23,11 @@ export function tooLong(code: string, subject: string, max: number) {
   return new DataError(code, tooLongMessage(subject, max), "invalid");
 }
 
+/** A deleted profile was chosen (a renewal or a switch): 409 PROFILE_UNAVAILABLE. */
+export function profileUnavailable() {
+  return new DataError("PROFILE_UNAVAILABLE", "삭제된 프로필이라 더 쓸 수 없어요.", "conflict");
+}
+
 /** The mock store's state, persistence and helpers shared by every area. */
 export abstract class StoreCore {
   protected db: Database;
@@ -143,8 +148,16 @@ export abstract class StoreCore {
     try {
       return run();
     } finally {
-      if (this.db.session === acting) this.db.session = session;
+      // The cookie's profile may have been deleted by this request (another tab's).
+      if (this.db.session === acting)
+        this.db.session = this.ownsProfile(session.accountId, session.profileId) ? session
+          : { ...session, profileId: this.defaultProfileId(session.accountId) };
     }
+  }
+
+  /** Whether a profile of the account was deleted (its tokens can't be used any more). */
+  profileDeleted(accountId: string, profileId: string) {
+    return this.db.deletedProfiles?.[profileId] === accountId;
   }
 
   /** Whether a profile is an active profile of the account (an access token's claim). */

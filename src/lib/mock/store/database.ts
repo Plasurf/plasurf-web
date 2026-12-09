@@ -126,6 +126,8 @@ export type Database = {
   reports: StoredReport[];
   /** Released usernames kept from others until the time given (ms). */
   usernameHolds: Record<string, number>;
+  /** Deleted profiles by id, with their account: their tokens answer PROFILE_UNAVAILABLE. */
+  deletedProfiles?: Record<string, string>;
   /**
    * Post creation attempts by "profileId:Idempotency-Key" (policy: 게시글 작성
    * 재시도). Kept POST_KEY_HOURS after the post was written.

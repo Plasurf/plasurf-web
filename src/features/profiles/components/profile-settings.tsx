@@ -113,7 +113,7 @@ export function ProfileSettings({
             <strong>@{profile.username}</strong>
             <p>현재 로그인한 계정</p>
           </div>
-          <ProfileManager active={tab === "account"} currentId={profile.id} />
+          <ProfileManager active={tab === "account"} currentId={profile.id} onWithdraw={() => setWithdrawing(true)} />
           <SignInMethods active={tab === "account"} />
           {confirming ? (
             <div className={styles.confirm}>

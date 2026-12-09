@@ -7,7 +7,7 @@ import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../../data/username";
 import { otherProfiles } from "./database";
 import { AccountsStore } from "./accounts";
-import { tooLong } from "./core";
+import { profileUnavailable, tooLong } from "./core";
 import { MAX_BIO, MAX_NICKNAME, MAX_PROFILES, MAX_USERNAME_QUERY } from "../../data/profiles";
 import { SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 
@@ -204,6 +204,7 @@ export abstract class ProfilesStore extends AccountsStore {
     this.account();
     const session = this.db.session;
     if (session.state !== "authenticated") throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
+    if (this.profileDeleted(session.accountId, profileId)) throw profileUnavailable();
     this.ownedKey(session.accountId, profileId);
     this.db.session = { ...session, profileId };
     this.persist();
@@ -218,7 +219,7 @@ export abstract class ProfilesStore extends AccountsStore {
     if (session.state !== "authenticated") return;
     const chosen = profileId ?? this.defaultProfileId(session.accountId);
     if (!this.profileKeys(session.accountId).some((key) => this.db.accounts[key].profile.id === chosen))
-      throw new DataError("PROFILE_UNAVAILABLE", "그 프로필은 더 쓸 수 없어요.", "conflict");
+      throw profileUnavailable();
     this.db.session = { ...session, profileId: chosen };
     this.persist();
   }
@@ -284,6 +285,7 @@ export abstract class ProfilesStore extends AccountsStore {
       entry.blockedIds = entry.blockedIds.filter((id) => id !== profileId);
     }
     this.db.usernameHolds[removed.profile.username] = now + USERNAME_HOLD_DAYS * 86_400_000;
+    (this.db.deletedProfiles ??= {})[profileId] = accountId;
     this.db.profileDeletionChallenge = null;
     // A session acting as it moves to the default profile.
     const session = this.db.session;

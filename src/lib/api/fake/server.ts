@@ -25,6 +25,8 @@ const STATUS_BY_CODE: Record<string, number> = {
 
 let requestCount = 0;
 
+const PROFILE_GONE = "이 탭에서 쓰던 프로필이 삭제돼 기본 프로필로 바꿨어요. 내용을 확인하고 다시 시도해 주세요.";
+
 function json(status: number, body: unknown, requestId: string) {
   return new Response(JSON.stringify(body), {
     status,
@@ -66,6 +68,9 @@ export async function fakeFetch(request: Request): Promise<Response> {
       const token = candidate.auth === "bearer" ? checkToken(engine, request.headers.get("Authorization")) : null;
       if (token?.state === "expired")
         return json(401, { code: "ACCESS_TOKEN_EXPIRED", message: "로그인 정보를 새로 받아야 해요.", requestId }, requestId);
+      // Public routes too: the token names a profile deleted in another tab.
+      if (token?.state === "profileUnavailable")
+        return json(409, { code: "PROFILE_UNAVAILABLE", message: PROFILE_GONE, requestId }, requestId);
       const answer = await (token?.state === "none" ? engine.asGuest(() => candidate.handler(context))
         : token?.state === "valid" ? engine.asProfile(token.profileId, () => candidate.handler(context))
         : candidate.handler(context));

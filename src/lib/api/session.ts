@@ -54,6 +54,12 @@ export function forgetAccess() {
   rememberTabProfile(null);
 }
 
+/** This tab goes back to the default profile (its own was just deleted here). */
+export function forgetTabProfile() {
+  access = null;
+  rememberTabProfile(null);
+}
+
 /** Forget the token (sign-out); the next session check asks the cookie again. */
 export function clearAccess() {
   access = null;
@@ -71,7 +77,9 @@ async function requestRefresh(): Promise<AccessSession | null> {
   // This tab's profile was deleted: go on with the default profile.
   if (response.status === 409 && profileId) {
     rememberTabProfile(null);
-    return requestRefresh();
+    const fallback = await requestRefresh();
+    if (fallback) announceProfileFallback(profileId, fallback.profileId);
+    return fallback;
   }
   if (response.status === 401 || response.status === 409) return null;
   if (!response.ok) {
@@ -106,6 +114,24 @@ export async function accessToken(): Promise<string | null> {
   return null;
 }
 
+/**
+ * This tab's profile was deleted (in another tab): it now acts as the
+ * default profile. The app reloads its data for it and says so; a write that
+ * failed is not sent again — the person checks the new profile and resubmits.
+ */
+export const PROFILE_FALLBACK_EVENT = "plasurf:profile-fallback";
+export type ProfileFallback = { from: string; to: string };
+function announceProfileFallback(from: string, to: string) {
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent<ProfileFallback>(PROFILE_FALLBACK_EVENT, { detail: { from, to } }));
+}
+
+/** 409 PROFILE_UNAVAILABLE for the token itself (not a switch to a deleted profile). */
+async function tokenProfileGone(request: Request, response: Response) {
+  if (response.status !== 409 || new URL(request.url).pathname.endsWith("/auth/session/profile")) return false;
+  return (await response.clone().json().catch(() => null))?.code === "PROFILE_UNAVAILABLE";
+}
+
 function withToken(request: Request, token: string | null) {
   if (!token) return request;
   const headers = new Headers(request.headers);
@@ -115,14 +141,26 @@ function withToken(request: Request, token: string | null) {
 
 /**
  * Sends an API request with the member's token. When the API says the token
- * expired (ACCESS_TOKEN_EXPIRED), renews it once and sends the request again;
- * without a session the retry goes as a guest.
+ * expired (ACCESS_TOKEN_EXPIRED), renews it for this tab's profile once and
+ * sends the request again; without a session the retry goes as a guest.
+ * When the token's profile was deleted (PROFILE_UNAVAILABLE), takes a token
+ * for the default profile but answers the 409 as is: the screens reload for
+ * the new profile and nothing is written for it unasked.
  */
 export async function sendWithToken(request: Request): Promise<Response> {
   if (!request.url.startsWith(API_BASE_URL)) return transport(request);
   const retry = request.clone();
   const token = await accessToken();
   const response = await transport(withToken(request, token));
+  // Several requests may hit it at once: the first one with the token renews.
+  if (token && await tokenProfileGone(request, response) && access?.token === token) {
+    const from = access.profileId;
+    rememberTabProfile(null);
+    access = null;
+    const renewed = await refreshAccess();
+    if (renewed) announceProfileFallback(from, renewed.profileId);
+    return response;
+  }
   if (response.status !== 401 || !token) return response;
   const code = (await response.clone().json().catch(() => null))?.code;
   if (code !== "ACCESS_TOKEN_EXPIRED") return response;

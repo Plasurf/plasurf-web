@@ -124,3 +124,74 @@ test("deleting the default profile names another; the account keeps signing in",
   assert.equal((await accounts.account()).email, "surfer@example.com");
   setMockEngine(undefined);
 });
+
+// Two tabs of one sign-in: tab A acts as a second profile, tab B (the default
+// profile) deletes it. Tab A's token is refused with 409 PROFILE_UNAVAILABLE.
+async function deleteInOtherTab(token: string, profileId: string) {
+  const call = (path: string, body?: unknown) => fakeFetch(new Request(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  }));
+  const sent = await (await call(`/me/profiles/${profileId}/deletion/email-challenges`)).json();
+  assert.equal((await call(`/me/profiles/${profileId}/deletion`, { challengeId: sent.challengeId, code: DEMO_CODE })).status, 204);
+}
+
+test("a profile deleted in another tab: this tab moves to the default profile and a write isn't sent for it", async () => {
+  useEngine();
+  await accounts.session();
+  const otherTab = (await refreshAccess())!.accessToken;
+  const second = await profiles.create({ username: "goes.away" });
+  await accounts.switchProfile(second.id);
+  await deleteInOtherTab(otherTab, second.id);
+
+  // The token still looks fine to this tab; the API says the profile is gone.
+  await assert.rejects(records.update("p9", { saved: true }), fails("PROFILE_UNAVAILABLE"), "the interrupted write");
+  assert.notEqual(tabProfileId(), second.id, "the tab took the default profile's token");
+  assert.equal((await profiles.me()).username, "slow.surfer");
+  assert.ok(!(await records.mine("saved")).items.some(({ place }) => place.id === "p9"), "nothing was written for the default profile");
+  // The person resubmits as the default profile.
+  await records.update("p9", { saved: true });
+  assert.ok((await records.mine("saved")).items.some(({ place }) => place.id === "p9"));
+  setMockEngine(undefined);
+});
+
+test("the deleted profile's token is refused on public routes too, and a stale renewal falls back", async () => {
+  useEngine();
+  await accounts.session();
+  const otherTab = (await refreshAccess())!.accessToken;
+  const second = await profiles.create({ username: "public.gone" });
+  const switched = await accounts.switchProfile(second.id);
+  assert.equal(switched.state, "authenticated");
+  const goneToken = (await fakeFetch(new Request(`${API_BASE_URL}/auth/session/refresh`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profileId: second.id }),
+  })).then((response) => response.json())).accessToken as string;
+  await deleteInOtherTab(otherTab, second.id);
+  const response = await fakeFetch(new Request(`${API_BASE_URL}/places/p9`, { headers: { Authorization: `Bearer ${goneToken}` } }));
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "PROFILE_UNAVAILABLE");
+  // Asking to renew the deleted profile is a 409; without profileId the default comes back.
+  const renewal = await fakeFetch(new Request(`${API_BASE_URL}/auth/session/refresh`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profileId: second.id }),
+  }));
+  assert.equal(renewal.status, 409);
+  // This tab renews later (a reload, an expiry): it goes on with the default profile.
+  assert.equal(tabProfileId(), second.id);
+  const renewed = await refreshAccess();
+  assert.notEqual(renewed?.profileId, second.id);
+  assert.equal((await profiles.me()).username, "slow.surfer");
+  assert.notEqual(tabProfileId(), second.id);
+  setMockEngine(undefined);
+});
+
+test("switching to a profile deleted elsewhere is refused; the tab keeps its profile", async () => {
+  useEngine();
+  await accounts.session();
+  const otherTab = (await refreshAccess())!.accessToken;
+  const second = await profiles.create({ username: "never.there" });
+  await deleteInOtherTab(otherTab, second.id);
+  await assert.rejects(accounts.switchProfile(second.id), fails("PROFILE_UNAVAILABLE"));
+  assert.equal((await profiles.me()).username, "slow.surfer");
+  setMockEngine(undefined);
+});
+

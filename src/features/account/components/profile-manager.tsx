@@ -8,6 +8,7 @@ import { useRefreshSession } from "@/features/auth/hooks";
 import { useMyProfiles } from "@/features/profiles/use-my-profiles";
 import { accounts } from "@/lib/data/accounts";
 import { profiles } from "@/lib/data/profiles";
+import { DataError } from "@/lib/data/errors";
 import type { AccountProfile } from "@/lib/data/types";
 import { USERNAME_HOLD_DAYS } from "@/lib/data/username";
 import { DEMO_CODE } from "@/lib/mock/demo-code";
@@ -21,7 +22,7 @@ import styles from "./account.module.css";
  * My account's profiles in account settings (policy: 여러 프로필 사용, 개별
  * 프로필 삭제): which one a sign-in starts with, and deleting one.
  */
-export function ProfileManager({ active, currentId }: { active: boolean; currentId: string }) {
+export function ProfileManager({ active, currentId, onWithdraw }: { active: boolean; currentId: string; onWithdraw: () => void }) {
   const client = useQueryClient();
   const accountId = useAccountId();
   const notify = useUIStore((state) => state.notify);
@@ -65,16 +66,25 @@ export function ProfileManager({ active, currentId }: { active: boolean; current
         ))}
       </ul>
       <p className={methodStyles.note}>기본 프로필은 로그인할 때 처음 쓰는 프로필이에요. 프로필 전환은 프로필 화면의 전환 버튼으로 해요.</p>
-      {deleting && <DeleteProfileDialog profile={deleting} others={list.data.filter(({ id }) => id !== deleting.id)} currentId={currentId} onClose={() => setDeleting(undefined)} />}
+      {deleting && (
+        <DeleteProfileDialog
+          profile={deleting}
+          others={list.data.filter(({ id }) => id !== deleting.id)}
+          currentId={currentId}
+          onClose={() => { setDeleting(undefined); void list.refetch(); }}
+          onWithdraw={() => { setDeleting(undefined); onWithdraw(); }}
+        />
+      )}
     </section>
   );
 }
 
-function DeleteProfileDialog({ profile, others, currentId, onClose }: {
+function DeleteProfileDialog({ profile, others, currentId, onClose, onWithdraw }: {
   profile: AccountProfile;
   others: AccountProfile[];
   currentId: string;
   onClose: () => void;
+  onWithdraw: () => void;
 }) {
   const router = useRouter();
   const refresh = useRefreshSession();
@@ -85,6 +95,8 @@ function DeleteProfileDialog({ profile, others, currentId, onClose }: {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The server says it is the last one (other profiles went in another tab).
+  const [last, setLast] = useState(others.length === 0);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -92,7 +104,8 @@ function DeleteProfileDialog({ profile, others, currentId, onClose }: {
     try {
       await action();
     } catch (e) {
-      setError((e as Error).message);
+      if (e instanceof DataError && e.code === "LAST_PROFILE") setLast(true);
+      else setError((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -115,10 +128,13 @@ function DeleteProfileDialog({ profile, others, currentId, onClose }: {
 
   return (
     <Modal title={`@${profile.username} 프로필을 삭제할까요?`} onClose={() => { if (!busy) onClose(); }}>
-      {others.length === 0 ? (
+      {last ? (
         <>
           <p className={styles.lead}>마지막 프로필은 삭제할 수 없어요. 모든 프로필을 지우려면 계정 탈퇴를 이용해 주세요.</p>
-          <div className="modal-actions"><button type="button" className="button" onClick={onClose}>확인</button></div>
+          <div className="modal-actions">
+            <button type="button" className="button secondary" onClick={onClose}>닫기</button>
+            <button type="button" className="button" onClick={onWithdraw}>계정 탈퇴 안내</button>
+          </div>
         </>
       ) : !challengeId ? (
         <>

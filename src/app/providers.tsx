@@ -10,6 +10,8 @@ import { createQueryClient } from "@/shared/query/client";
 import { sessionScope } from "@/shared/query/account";
 import { isAccountQuery, isOtherAccountQuery, keys } from "@/shared/query/keys";
 import { UIStoreProvider, useUIStore } from "@/shared/ui/provider";
+import { PROFILE_FALLBACK_EVENT } from "@/lib/api/session";
+import type { Session } from "@/lib/data/types";
 
 export function PlasurfProvider({ children }: { children: ReactNode }) {
   const [client] = useState(createQueryClient);
@@ -88,6 +90,19 @@ function SessionLifecycle({ children }: { children: ReactNode }) {
     window.addEventListener("plasurf:session-expired", expired);
     return () => window.removeEventListener("plasurf:session-expired", expired);
   }, [client, resetUI]);
+  // This tab's profile was deleted elsewhere: it acts as the default profile
+  // now. Its data loads again under the new scope; open forms stay so the
+  // person can check the profile and submit again.
+  const notify = useUIStore((state) => state.notify);
+  useEffect(() => {
+    const fellBack = () => {
+      notify("이 탭에서 쓰던 프로필이 삭제돼 기본 프로필로 바꿨어요.");
+      const cached = client.getQueryData<Session>(keys.session);
+      if (cached?.state === "authenticated") void synchronizeSession(client).catch(() => undefined);
+    };
+    window.addEventListener(PROFILE_FALLBACK_EVENT, fellBack);
+    return () => window.removeEventListener(PROFILE_FALLBACK_EVENT, fellBack);
+  }, [client, notify]);
   if (error)
     return (
       <div className="full-loading">

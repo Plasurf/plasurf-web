@@ -6,11 +6,14 @@ import { UsernameStatus } from "@/features/auth/components/username-status";
 import { useUsernameCheck } from "@/features/auth/use-username-check";
 import { MAX_NICKNAME, MAX_PROFILES } from "@/lib/data/profiles";
 import { profiles } from "@/lib/data/profiles";
+import { DataError } from "@/lib/data/errors";
 import { textLength } from "@/lib/data/text";
 import { normalizeUsername, usernameProblem } from "@/lib/data/username";
 import { Avatar, Modal } from "@/shared/ui/components";
 import { useMyProfiles, useSwitchProfile } from "../use-my-profiles";
 import styles from "./profile-switcher.module.css";
+
+const LIMIT_NOTE = `프로필은 ${MAX_PROFILES}개까지 만들 수 있어요. 새로 만들려면 계정 설정에서 쓰지 않는 프로필을 삭제해 주세요.`;
 
 /**
  * My account's profiles: switch this tab to another one, or make a new one
@@ -30,7 +33,13 @@ export function ProfileSwitcher({ currentId, onClose }: { currentId: string; onC
       await action();
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      const code = e instanceof DataError ? e.code : "";
+      // Another tab changed the list: show it as it is now.
+      if (code === "PROFILE_LIMIT_REACHED" || code === "PROFILE_UNAVAILABLE") void list.refetch();
+      if (code === "PROFILE_LIMIT_REACHED") {
+        setCreating(false);
+        setError(LIMIT_NOTE);
+      } else setError((e as Error).message);
       setBusy(false);
     }
   }
@@ -77,7 +86,7 @@ export function ProfileSwitcher({ currentId, onClose }: { currentId: string; onC
             <Plus size={18} />
             새 프로필 만들기
           </button>
-          {full && <p className={styles.note}>프로필은 {MAX_PROFILES}개까지 만들 수 있어요.</p>}
+          {full && error !== LIMIT_NOTE && <p className={styles.note}>{LIMIT_NOTE}</p>}
         </>
       )}
     </Modal>

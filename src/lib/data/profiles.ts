@@ -1,7 +1,7 @@
 import { api, ok } from "../api/client";
 import { toFeedReview, toMyProfile, toProfileRef, toProfileView, toSavedPlace } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
-import { refreshAccess, tabProfileId } from "../api/session";
+import { forgetTabProfile, refreshAccess, tabProfileId } from "../api/session";
 import { DataError } from "./errors";
 import { dataClient } from "./run";
 import type { AccountProfile, MyProfile, Page, ProfilePatch, ProfileRef, ProfileView, Review, SavedPlace, SignupCode } from "./types";
@@ -80,8 +80,11 @@ export const profiles = dataClient<ProfilesClient>("profiles", {
   sendDeletionCode: (profileId) => ok(api.POST("/me/profiles/{profileId}/deletion/email-challenges", { params: { path: { profileId } } })),
   async delete(profileId, input) {
     await ok(api.POST("/me/profiles/{profileId}/deletion", { params: { path: { profileId } }, body: input }));
-    // This tab acted as it: renew for the default profile.
-    if (tabProfileId() === profileId) await refreshAccess();
+    // This tab acted as it: renew for the default profile (no profileId).
+    if (tabProfileId() === profileId) {
+      forgetTabProfile();
+      await refreshAccess();
+    }
   },
   async review(profileId, placeId) {
     const page = await ok(api.GET("/places/{placeId}/representative-reviews", { params: { path: { placeId }, query: { profileId } } }));
