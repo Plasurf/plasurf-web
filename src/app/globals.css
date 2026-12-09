@@ -507,6 +507,18 @@ body:has(dialog[open]) {
 .form-note > svg {
   margin-top: 2px;
 }
+.form-note.existing-member {
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--gray-100);
+  color: var(--gray-600);
+  margin: 0 0 16px;
+}
+.form-note.existing-member strong {
+  font-weight: 600;
+}
 .toast {
   position: fixed;
   transform: translateX(-50%);

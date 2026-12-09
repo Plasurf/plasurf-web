@@ -166,3 +166,20 @@ test("repeated wrong passwords wait as Retry-After says, for unknown addresses t
   assert.equal((await accounts.login("surfer@example.com", DEMO_PASSWORD)).state, "authenticated");
   setMockEngine(undefined);
 });
+
+test("sign-up shows the consent titles and links the API gives; a taken address says so", async () => {
+  useEngine();
+  await accounts.logout();
+  await accounts.startEmailSignup();
+  await accounts.session();
+  const context = await accounts.signupContext();
+  assert.deepEqual(context.requiredConsents.map(({ title }) => title), consents.map(({ title }) => title));
+  assert.ok(context.requiredConsents.every(({ url, version }) => url && version));
+  await accounts.sendSignupCode("surfer@example.com");
+  await accounts.verifySignupCode("surfer@example.com", DEMO_CODE);
+  await assert.rejects(accounts.completeSignup({
+    email: "", username: "taken.mail", nickname: null, password: "a long enough password",
+    acceptedConsents: context.requiredConsents.map(({ key, version }) => ({ key, version })),
+  }), fails("SIGNUP_EMAIL_IN_USE"));
+  setMockEngine(undefined);
+});

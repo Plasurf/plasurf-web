@@ -2,10 +2,11 @@
 import { accounts } from "@/lib/data/accounts";
 import { normalizeUsername } from "@/lib/data/username";
 import type { Signup } from "../use-signup";
+import { ExistingMemberNote } from "./existing-member-note";
 
 /** Step 3: required consents, then create the account. */
 export function SignupConsentStep({ signup }: { signup: Signup }) {
-  const { refresh, notify, router, context, setStep, email, username, nickname, accepted, setAccepted, busy, error, setLegal, run } = signup;
+  const { refresh, notify, router, context, setStep, email, username, nickname, accepted, setAccepted, busy, error, setLegal, run, emailInUse } = signup;
   return (
     <form
       onSubmit={(e) => {
@@ -68,7 +69,7 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
             <button
               type="button"
               className="text-link"
-              onClick={() => setLegal(c.title)}
+              onClick={() => setLegal(c)}
             >
               보기
             </button>
@@ -79,6 +80,7 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
         프로토타입의 동의 항목이에요. 실제 서비스 가입이나 법적 동의는
         처리되지 않아요.
       </p>
+      {emailInUse && <ExistingMemberNote email={email.trim()} />}
       {error && (
         <p className="field-error" role="alert">
           {error}

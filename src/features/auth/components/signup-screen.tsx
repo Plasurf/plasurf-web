@@ -7,6 +7,7 @@ import { AuthFrame } from "./auth-frame";
 import { SignupConsentStep } from "./signup-consent-step";
 import { SignupEmailStep } from "./signup-email-step";
 import { SignupProfileStep } from "./signup-profile-step";
+import { ExistingMemberNote } from "./existing-member-note";
 
 export function SignupScreen() {
   const signup = useSignup();
@@ -43,12 +44,17 @@ export function SignupScreen() {
             ][step]
           }
         </p>
+        {step === 0 && signup.method === "social" && <ExistingMemberNote />}
         {step === 0 && <SignupEmailStep signup={signup} />}
         {step === 1 && <SignupProfileStep signup={signup} />}
         {step === 2 && <SignupConsentStep signup={signup} />}
       </div>
       {legal && (
-        <Modal title={legal} onClose={() => setLegal(undefined)}>
+        <Modal title={legal.title} onClose={() => setLegal(undefined)}>
+          <p className="muted">
+            {legal.version} 버전 ·{" "}
+            <a href={legal.url} target="_blank" rel="noreferrer" className="text-link">문서 열기</a>
+          </p>
           <p className="muted">
             이 문서는 화면 흐름을 확인하기 위한 예시입니다. 실제 약관 본문은
             정식 서비스 연결 시 제공됩니다.
