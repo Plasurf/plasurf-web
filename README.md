@@ -14,9 +14,45 @@
 
 ## 화면
 
-| 홈 피드 | 지인 지도 | 탐색 | 장소 상세 | 내 프로필 |
-|:---:|:---:|:---:|:---:|:---:|
-| <img src="docs/images/screens/home-feed.jpg" alt="홈 피드" width="180"> | <img src="docs/images/screens/home-map.jpg" alt="지인 지도" width="180"> | <img src="docs/images/screens/explore.jpg" alt="장소 탐색" width="180"> | <img src="docs/images/screens/place.jpg" alt="장소 상세" width="180"> | <img src="docs/images/screens/profile.jpg" alt="내 프로필" width="180"> |
+### 홈
+
+팔로우한 사람들의 리뷰와 게시글을 피드로 보고, 지도에서는 지인이 저장한 장소를 NEW·HOT·OPEN으로 골라 봅니다.
+
+| 지인 피드 | 지인 지도 | HOT 장소 미리보기 | 알림 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/screens/home-feed.jpg" alt="지인 피드" width="200"> | <img src="docs/images/screens/home-map.jpg" alt="지인 지도" width="200"> | <img src="docs/images/screens/home-map-card.jpg" alt="HOT 장소 미리보기" width="200"> | <img src="docs/images/screens/notifications.jpg" alt="알림" width="200"> |
+
+### 탐색
+
+아직 저장하지 않은 인기 장소를 추천받고, 유형별로 둘러보거나 이름으로 찾습니다. 로그인하지 않아도 둘러볼 수 있습니다.
+
+| 탐색 첫 화면 | 유형별 장소 | 이름 검색 | 비회원 탐색 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/screens/explore.jpg" alt="탐색 첫 화면" width="200"> | <img src="docs/images/screens/explore-type.jpg" alt="유형별 장소" width="200"> | <img src="docs/images/screens/explore-search.jpg" alt="이름 검색" width="200"> | <img src="docs/images/screens/guest-explore.jpg" alt="비회원 탐색" width="200"> |
+
+### 장소
+
+장소 정보와 지인의 리뷰를 보고, 방문 상태를 표시하거나 사진과 함께 리뷰를 남깁니다.
+
+| 장소 상세 | 지인의 리뷰 | 방문 표시 | 리뷰 작성 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/screens/place.jpg" alt="장소 상세" width="200"> | <img src="docs/images/screens/place-reviews.jpg" alt="지인의 리뷰" width="200"> | <img src="docs/images/screens/place-visit.jpg" alt="방문 표시" width="200"> | <img src="docs/images/screens/place-review.jpg" alt="리뷰 작성" width="200"> |
+
+### 프로필
+
+내가 모은 장소를 상태별로 모아 보고, 다른 회원을 팔로우합니다. 비공개 프로필은 승인된 사람만 볼 수 있고, 한 계정에서 여러 프로필을 나눠 쓸 수 있습니다.
+
+| 내 프로필 | 다른 회원 프로필 | 비공개 프로필 | 프로필 전환 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/screens/profile.jpg" alt="내 프로필" width="200"> | <img src="docs/images/screens/other-profile.jpg" alt="다른 회원 프로필" width="200"> | <img src="docs/images/screens/private-profile.jpg" alt="비공개 프로필" width="200"> | <img src="docs/images/screens/profile-switch.jpg" alt="프로필 전환" width="200"> |
+
+### 시작하기
+
+이메일 또는 소셜 계정으로 가입하고 로그인합니다.
+
+| 로그인 | 이메일 가입 |
+|:---:|:---:|
+| <img src="docs/images/screens/login.jpg" alt="로그인" width="200"> | <img src="docs/images/screens/signup.jpg" alt="이메일 가입" width="200"> |
 
 화면 속 장소 이름과 회원은 가상의 예시이고, 사진은 Unsplash 이미지입니다([ASSETS.md](ASSETS.md)).
 

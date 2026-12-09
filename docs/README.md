@@ -92,6 +92,6 @@ pnpm -C ../plasurf-web-original dev --port 3001
 
 ## README 예시 화면
 
-[README](../README.md)의 화면은 `docs/images/screens/`에 있다. 개발 서버의 첫 데모 계정 상태를 모바일 크기(390×844, 2배율)로 찍었고, Mock 버튼은 가렸다. 화면이 크게 바뀌면 같은 조건으로 다시 찍는다.
+[README](../README.md)의 화면은 `docs/images/screens/`에 있다. 개발 서버의 데모 데이터를 모바일 크기(390×844, 2배율)로 찍어 세로 1200px JPEG로 줄였고, Mock 버튼은 가렸다. 대부분 첫 데모 계정 상태이고, 비회원 탐색·로그인은 로그아웃한 뒤, 이메일 가입은 Mock 패널의 "새 사람으로 가입 시작" 뒤 화면이다. 화면이 크게 바뀌면 같은 조건으로 다시 찍는다.
 
 사진·글꼴 출처는 [ASSETS.md](../ASSETS.md)를 참고한다.
