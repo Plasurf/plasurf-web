@@ -264,6 +264,7 @@ function PublicPlaceRecord({
     return reporting ? (
       <ReportDialog
         target={{ kind: "review", reviewId: record.id }}
+        version={record.version}
         subject={`@${profile.username}님의 ${place.name} 리뷰`}
         onClose={() => setReporting(false)}
       />

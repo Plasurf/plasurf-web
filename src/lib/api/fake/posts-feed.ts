@@ -2,7 +2,7 @@ import { DataError } from "../../data/errors";
 import type { FeedItem, Post } from "../../data/types";
 import type { ApiSchemas } from "../client";
 import { accessPaths, apiMedia } from "./media";
-import { apiPlaceSummary, apiProfileRef, apiRepresentativeReview, reviewVersionFor } from "./convert";
+import { apiPlaceSummary, apiProfileRef, apiRepresentativeReview } from "./convert";
 import { invalid, limit, number, requireMember, text } from "./params";
 import { route, withStatus } from "./router";
 import type { MockEngine } from "../../mock/engine";
@@ -24,7 +24,7 @@ function apiPost(engine: MockEngine, post: Post): ApiSchemas["Post"] {
 
 function apiFeedItem(engine: MockEngine, item: FeedItem): ApiSchemas["FeedItem"] {
   if (item.kind === "post") return { kind: "post", post: apiPost(engine, item.post) };
-  return { kind: "review", place: apiPlaceSummary(item.entry.place), review: apiRepresentativeReview(item.entry.record, reviewVersionFor(engine, item.entry.record.id)) };
+  return { kind: "review", place: apiPlaceSummary(item.entry.place), review: apiRepresentativeReview(item.entry.record) };
 }
 
 route("get", "/discovery/places", ({ engine, query }) => {
@@ -108,7 +108,7 @@ route("get", "/feed/following-reviews", ({ engine, query }) => {
   if (!Number.isSafeInteger(offset) || offset < 0)
     throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
   return {
-    items: reviews.slice(offset, offset + size).map(({ place, record }) => ({ place: apiPlaceSummary(place), review: apiRepresentativeReview(record, reviewVersionFor(engine, record.id)) })),
+    items: reviews.slice(offset, offset + size).map(({ place, record }) => ({ place: apiPlaceSummary(place), review: apiRepresentativeReview(record) })),
     nextCursor: offset + size < reviews.length ? String(offset + size) : null,
   };
 });

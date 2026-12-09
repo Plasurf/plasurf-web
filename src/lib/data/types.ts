@@ -220,6 +220,8 @@ export type Review = {
   review: string | null;
   photos: MediaRef[];
   updatedAt: string;
+  /** The review's version, the same its author edits with: report with the one shown. */
+  version: string;
 };
 
 // ---- Feed and posts (product policy: 홈 피드, 게시글) ----

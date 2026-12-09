@@ -8,7 +8,7 @@ import { tooLongMessage } from "../../data/text";
 import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
-import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
+import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, reviewVersion, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
 
 /** The error for text over its limit (see tooLongMessage). */
 /** The API's default page size (limit 1–100, default 20). */
@@ -466,7 +466,7 @@ export abstract class StoreCore {
     if (owner?.withdrawal) return [];
     if (!owner) {
       return sampleReviews.filter(({ record }) => record.author.id === profileId &&
-        (placeId === undefined || record.placeId === placeId));
+        (placeId === undefined || record.placeId === placeId)).map((entry) => this.withEdits(entry));
     }
 
     const author = profileSummary(owner.profile);
@@ -480,9 +480,15 @@ export abstract class StoreCore {
       const { id, rating, review: text, photos, updatedAt } = review;
       return [{
         place,
-        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt, writtenAt: review.writtenAt ?? updatedAt },
+        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt, writtenAt: review.writtenAt ?? updatedAt, version: reviewVersion(review) },
       }];
     });
+  }
+
+  /** A seeded review as edited since (its author edited it in another tab). */
+  protected withEdits(entry: ReviewEntry): ReviewEntry {
+    const edit = this.db.reviewEdits?.[entry.record.id];
+    return edit ? { ...entry, record: { ...entry.record, ...edit } } : entry;
   }
 
   protected followingReviews(viewer: Account, placeId?: string) {

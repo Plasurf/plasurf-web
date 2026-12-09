@@ -18,7 +18,7 @@ export abstract class SafetyStore extends RelationshipsStore {
   visibleReview(reviewId: string): Review {
     const account = this.account();
     const authorId = reviewId.split(":")[0];
-    const found = [...sampleReviews, ...this.followingReviews(account), ...this.profileReviews(account, authorId)]
+    const found = [...this.followingReviews(account), ...this.profileReviews(account, authorId), ...sampleReviews.map((entry) => this.withEdits(entry))]
       .find(({ record }) => record.id === reviewId);
     if (!found || this.blocked(account, found.record.author.id))
       throw new DataError("NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
@@ -36,7 +36,7 @@ export abstract class SafetyStore extends RelationshipsStore {
       throw new DataError("REPORT_OWN_CONTENT", "내 프로필이나 내가 쓴 글은 신고할 수 없어요.", "invalid");
     // The reporter must have seen the current content.
     if (current.version !== version)
-      throw new DataError("REPORT_CONTENT_CHANGED", "신고 화면을 연 뒤 내용이 바뀌었어요. 최신 내용을 확인하고 다시 신고해 주세요.", "conflict");
+      throw new DataError("REPORT_CONTENT_CHANGED", "보고 있던 내용이 그사이 바뀌었어요. 최신 내용을 확인한 뒤 다시 신고해 주세요.", "conflict");
     // The same profile reporting the same target and version gets its existing report.
     const key = JSON.stringify(target);
     const existing = this.db.reports.find((item) =>
@@ -73,13 +73,10 @@ export abstract class SafetyStore extends RelationshipsStore {
     }
     // Review ids are "author:review": any review the reporter can see now.
     const authorId = target.reviewId.split(":")[0];
-    const review = [...sampleReviews, ...this.followingReviews(account), ...this.profileReviews(account, authorId)]
+    const review = [...this.followingReviews(account), ...this.profileReviews(account, authorId), ...sampleReviews.map((entry) => this.withEdits(entry))]
       .find(({ record }) => record.id === target.reviewId);
     if (!review || this.blocked(account, review.record.author.id)) throw missing();
-    const { rating, review: text, photos } = review.record;
-    return {
-      authorId: review.record.author.id,
-      version: contentVersion(JSON.stringify([rating, text, photos.map(({ id }) => id)])),
-    };
+    // The author's own version of it: the one they edit and delete with.
+    return { authorId: review.record.author.id, version: review.record.version };
   }
 }

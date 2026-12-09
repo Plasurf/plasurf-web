@@ -101,6 +101,7 @@ export async function toFeedReview(review: ApiSchemas["RepresentativeReview"]): 
     photos: await toMediaRefs(review.photos),
     updatedAt: review.updatedAt,
     writtenAt: review.createdAt,
+    version: review.version,
   };
 }
 

@@ -103,13 +103,17 @@ export function useSetBlocked() {
     blocked ? relationships.block(profileId) : relationships.unblock(profileId));
 }
 
-/** The target's content version when the report form opens (never cached). */
-export function useReportSnapshot(target: ReportTarget) {
+/**
+ * The target's content version when the report form opens (never cached),
+ * for content shown without one (profiles). Reviews and posts report the
+ * version they were shown with.
+ */
+export function useReportSnapshot(target: ReportTarget, enabled = true) {
   const accountId = useAccountId();
   return useQuery({
     queryKey: keys.reportSnapshot(accountId, target),
     queryFn: () => safety.snapshot(target),
-    enabled: !!accountId,
+    enabled: !!accountId && enabled,
     gcTime: 0,
     staleTime: 0,
   });

@@ -144,6 +144,7 @@ export function PlaceReviewCard({
       {reporting && (
         <ReportDialog
           target={{ kind: "review", reviewId: record.id }}
+          version={record.version}
           subject={`@${record.author.username}님의 ${place.name} 리뷰`}
           onClose={() => setReporting(false)}
         />

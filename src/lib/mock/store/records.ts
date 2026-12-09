@@ -5,7 +5,7 @@ import type { MyPlaceEntry, OwnReview, FeedReview, Page as DataPage, RecordVisib
 import { normalizeText, textLength } from "../../data/text";
 import { MAX_MEMO, MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "../../data/records";
 import { DEFAULT_PAGE, tooLong } from "./core";
-import type { Account } from "./database";
+import { reviewVersion as versionOf, type Account } from "./database";
 import { FeedStore } from "./feed";
 
 /** My place records (lib/data/records.ts). */
@@ -117,10 +117,6 @@ export abstract class RecordsStore extends FeedStore {
 export type MyRecordsView = "all" | "saved" | "recorded";
 export type MyRecordsFilter = { visitStatus?: "wantToGo" | "visited" | "unset"; visibility?: RecordVisibility; q?: string };
 
-/** Reviews kept before versions existed count as the first version. */
-function versionOf(review: OwnReview) {
-  return review.version ?? "1";
-}
 
 function withVersion(record: PlaceRecord): PlaceRecord {
   const review = record.representativeRecord;

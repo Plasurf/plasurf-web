@@ -68,6 +68,7 @@ export const feed: ReviewEntry[] = [
       photos: [places[0].photo!],
       updatedAt: "2026-11-29T05:30:00Z",
       writtenAt: "2026-11-29T05:30:00Z",
+      version: "1",
     },
   },
   {
@@ -82,6 +83,7 @@ export const feed: ReviewEntry[] = [
       photos: [places[2].photo!],
       updatedAt: "2026-11-28T07:00:00Z",
       writtenAt: "2026-11-28T07:00:00Z",
+      version: "1",
     },
   },
   {
@@ -96,6 +98,7 @@ export const feed: ReviewEntry[] = [
       photos: [places[4].photo!],
       updatedAt: "2026-11-27T04:00:00Z",
       writtenAt: "2026-11-27T04:00:00Z",
+      version: "1",
     },
   },
   {
@@ -109,6 +112,7 @@ export const feed: ReviewEntry[] = [
       photos: [],
       updatedAt: "2026-11-26T07:00:00Z",
       writtenAt: "2026-11-26T07:00:00Z",
+      version: "1",
     },
   },
   {
@@ -122,6 +126,7 @@ export const feed: ReviewEntry[] = [
       photos: [],
       updatedAt: "2026-11-26T03:00:00Z",
       writtenAt: "2026-11-26T03:00:00Z",
+      version: "1",
     },
   },
   {
@@ -135,6 +140,7 @@ export const feed: ReviewEntry[] = [
       photos: [],
       updatedAt: "2026-11-25T07:00:00Z",
       writtenAt: "2026-11-25T07:00:00Z",
+      version: "1",
     },
   },
   {
@@ -148,6 +154,7 @@ export const feed: ReviewEntry[] = [
       photos: [],
       updatedAt: "2026-11-23T06:00:00Z",
       writtenAt: "2026-11-23T06:00:00Z",
+      version: "1",
     },
   },
   {
@@ -161,6 +168,7 @@ export const feed: ReviewEntry[] = [
       photos: [places[6].photo!],
       updatedAt: "2026-11-29T12:00:00Z",
       writtenAt: "2026-11-29T12:00:00Z",
+      version: "1",
     },
   },
 ];

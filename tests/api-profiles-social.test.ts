@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MockEngine } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
-import { forgetAccess, sendWithToken } from "../src/lib/api/session";
+import { forgetAccess, refreshAccess, sendWithToken } from "../src/lib/api/session";
+import { fakeFetch } from "../src/lib/api/fake/server";
+import { accounts } from "../src/lib/data/accounts";
+import { feed } from "../src/lib/data/feed";
 import { API_BASE_URL } from "../src/lib/api/client";
 import { notifications } from "../src/lib/data/notifications";
 import { profiles } from "../src/lib/data/profiles";
@@ -98,5 +101,53 @@ test("opening a notification reads it; listing does not", async () => {
   assert.equal(opened.read, true);
   const after = await notifications.list();
   assert.equal(after.unreadCount, before.unreadCount - 1);
+  setMockEngine(undefined);
+});
+
+// One review, one version: what its author edits with is what readers report.
+test("a review read in one tab and edited in another: the old version's report is refused, the latest goes", async () => {
+  useEngine();
+  await accounts.session();
+  const authorTab = (await refreshAccess())!.accessToken;
+  const author = await profiles.me();
+  const written = (await records.update("p9", { representativeRecord: { review: "처음 쓴 리뷰" }, expectedReview: null })).representativeRecord!;
+  const reader = await profiles.create({ username: "reader.tab" });
+  await accounts.switchProfile(reader.id);
+
+  // The reader sees the review with the author's version.
+  const shown = await profiles.review(author.id, "p9");
+  assert.equal(shown.version, written.version);
+  const target = { kind: "review", reviewId: shown.id } as const;
+
+  // The author edits it in their own tab, with the same version.
+  const edit = await fakeFetch(new Request(`${API_BASE_URL}/me/place-records/p9`, {
+    method: "PATCH",
+    headers: { Authorization: `Bearer ${authorTab}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ representativeReview: { text: "고친 리뷰" }, expectedReview: { id: written.id, version: written.version } }),
+  }));
+  assert.equal(edit.status, 200);
+  const edited = (await edit.json()).representativeReview;
+  assert.notEqual(edited.version, written.version);
+
+  await assert.rejects(safety.report({ target, version: shown.version, reason: "spam" }), fails("REPORT_CONTENT_CHANGED"));
+  const latest = await profiles.review(author.id, "p9");
+  assert.equal(latest.review, "고친 리뷰");
+  assert.equal(latest.version, edited.version, "the reader gets the author's version");
+  assert.equal((await safety.report({ target, version: latest.version, reason: "spam" })).alreadyReported, false);
+  setMockEngine(undefined);
+});
+
+test("a friend's seeded review edited elsewhere (Mock panel) changes its version too", async () => {
+  const engine = useEngine();
+  await accounts.session();
+  const reviews = async () => (await feed.home()).items.flatMap((item) => item.kind === "review" ? [item.entry.record] : []);
+  const before = new Map((await reviews()).map((review) => [review.id, review]));
+  engine.editFollowingReview();
+  const [edited] = (await reviews()).filter((review) => review.version !== before.get(review.id)?.version);
+  assert.ok(edited, "one review got a new version");
+  assert.match(edited.review ?? "", /고쳤어요/);
+  const target = { kind: "review", reviewId: edited.id } as const;
+  await assert.rejects(safety.report({ target, version: before.get(edited.id)!.version, reason: "spam" }), fails("REPORT_CONTENT_CHANGED"));
+  assert.equal((await safety.report({ target, version: edited.version, reason: "spam" })).alreadyReported, false);
   setMockEngine(undefined);
 });

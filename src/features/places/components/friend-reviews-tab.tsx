@@ -67,6 +67,7 @@ export function FriendReviewsTab({ placeId, placeName }: { placeId: string; plac
       {reportingReview && (
         <ReportDialog
           target={{ kind: "review", reviewId: reportingReview.id }}
+          version={reportingReview.version}
           subject={`@${reportingReview.author.username}님의 ${placeName} 리뷰`}
           onClose={() => setReportingReview(null)}
         />

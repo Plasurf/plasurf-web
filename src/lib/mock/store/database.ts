@@ -77,6 +77,15 @@ export type StoredReport = {
   note: string | null;
   createdAt: string;
 };
+/**
+ * A representative review's version: the one its author edits and deletes
+ * with (expectedReview) and the one readers report (one review, one version).
+ * Reviews kept before versions existed count as the first version.
+ */
+export function reviewVersion(review: { version?: string } | null | undefined) {
+  return review?.version ?? "1";
+}
+
 /** A short opaque version for content without its own revision counter. */
 export const contentVersion = (content: string) => {
   let hash = 5381;
@@ -128,6 +137,8 @@ export type Database = {
   usernameHolds: Record<string, number>;
   /** Failed password sign-ins by address (lower case), for the attempt limit. */
   loginFailures?: Record<string, { count: number; blockedUntil: number }>;
+  /** Edits to seeded reviews (Mock panel: a friend edits a review), by review id. */
+  reviewEdits?: Record<string, { review: string; updatedAt: string; version: string }>;
   /** Deleted profiles by id, with their account: their tokens answer PROFILE_UNAVAILABLE. */
   deletedProfiles?: Record<string, string>;
   /**

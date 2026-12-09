@@ -78,6 +78,7 @@ export const suggestedFeed: ReviewEntry[] = suggestedProfiles.map((item) => {
       photos: place.photo ? [place.photo] : [],
       updatedAt: "2026-11-30T05:00:00Z",
       writtenAt: "2026-11-30T05:00:00Z",
+      version: "1",
     },
   };
 });

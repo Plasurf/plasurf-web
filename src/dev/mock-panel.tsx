@@ -62,12 +62,15 @@ export function MockPanel() {
   const signedIn = session.state === "authenticated";
   const offsetDays = Math.round(state.settings.clockOffset / 86_400_000);
 
-  /** Run a scenario, then let the app read the store again. */
-  async function act(run: () => unknown, done?: string, go?: string | ((result: unknown) => string)) {
+  /**
+   * Run a scenario, then let the app read the store again. `elsewhere`: the
+   * change happens as in another tab, so this tab's screens keep what they show.
+   */
+  async function act(run: () => unknown, done?: string, go?: string | ((result: unknown) => string), { elsewhere = false } = {}) {
     try {
       const result = await run();
       await synchronizeSession(client).catch(() => undefined);
-      await client.invalidateQueries();
+      if (!elsewhere) await client.invalidateQueries();
       if (go) router.push(typeof go === "function" ? go(result) : go);
       if (done) notify(typeof result === "string" ? `${done} (${result})` : done);
     } catch (error) {
@@ -188,6 +191,10 @@ export function MockPanel() {
             다른 회원이 나를 팔로우
           </Action>
           <p className={styles.note}>내 프로필이 비공개면 요청으로, 공개면 새 팔로워 알림으로 와요.</p>
+          <Action onClick={() => act(() => store.editFollowingReview(), "다른 탭에서 리뷰를 고쳤어요", undefined, { elsewhere: true })} disabled={!signedIn}>
+            지인이 최근 리뷰를 고침
+          </Action>
+          <p className={styles.note}>작성자가 다른 탭에서 고친 것처럼, 이 탭의 화면은 그대로 둬요. 그 리뷰를 신고하면 보고 있던 버전이 달라 최신 내용을 확인하라는 안내가 나와요.</p>
           {state.sentRequests.length > 0 && <p className={styles.label}>내가 보낸 팔로우 요청</p>}
           {state.sentRequests.map((request) => (
             <div key={request.id} className={styles.item}>

@@ -22,17 +22,24 @@ const REASONS: { value: ReportReason; label: string }[] = [
 export function ReportDialog({
   target,
   subject,
+  version: shown,
   onClose,
 }: {
   target: ReportTarget;
   /** What is being reported, e.g. "@jiyoon.zip 프로필". */
   subject: string;
+  /**
+   * The version the content was shown with (reviews, posts): the report is
+   * for what the reporter read. Without it, the version is read on opening.
+   */
+  version?: string;
   onClose: () => void;
 }) {
   const notify = useUIStore((state) => state.notify);
   const report = useReport();
-  // The version the reporter is looking at, taken when the form opens.
-  const snapshot = useReportSnapshot(target);
+  // The version the reporter is looking at: shown with the content, or read now.
+  const snapshot = useReportSnapshot(target, shown === undefined);
+  const version = shown ?? snapshot.data?.version;
   const refreshContent = useRefreshReportableContent();
   const [reason, setReason] = useState<ReportReason>();
   const [note, setNote] = useState("");
@@ -42,9 +49,9 @@ export function ReportDialog({
   const changed = report.error instanceof DataError && report.error.code === "REPORT_CONTENT_CHANGED";
 
   async function submit() {
-    if (!reason || !snapshot.data || tooLong || report.isPending) return;
+    if (!reason || !version || tooLong || report.isPending) return;
     try {
-      const receipt = await report.mutateAsync({ target, version: snapshot.data.version, reason, note });
+      const receipt = await report.mutateAsync({ target, version, reason, note });
       notify(receipt.alreadyReported
         ? "이미 신고한 내용이에요. 접수된 신고로 검토할게요."
         : "신고를 접수했어요. 검토한 뒤 필요한 조치를 할게요.");
@@ -96,7 +103,11 @@ export function ReportDialog({
         {tooLong && <p className="field-error" role="alert">추가 설명은 1,000자 이하로 입력해 주세요.</p>}
         <p className={styles.note}>신고만으로 바로 숨겨지지는 않아요. 운영자가 확인한 뒤 조치해요.</p>
         {snapshot.error && <p className="field-error" role="alert">{snapshot.error.message}</p>}
-        {report.error && <p className="field-error" role="alert">{report.error.message}</p>}
+        {report.error && (
+          <p className="field-error" role="alert">
+            {changed ? "보고 있던 내용이 그사이 바뀌었어요. 최신 내용을 확인한 뒤 다시 신고해 주세요." : report.error.message}
+          </p>
+        )}
         <div className="modal-actions">
           <button type="button" className="button secondary" disabled={report.isPending} onClick={onClose}>
             취소
@@ -114,7 +125,7 @@ export function ReportDialog({
               최신 내용 확인하기
             </button>
           ) : (
-            <button type="submit" className="button" disabled={!reason || !snapshot.data || tooLong || report.isPending}>
+            <button type="submit" className="button" disabled={!reason || !version || tooLong || report.isPending}>
               {report.isPending ? "접수 중…" : "신고하기"}
             </button>
           )}

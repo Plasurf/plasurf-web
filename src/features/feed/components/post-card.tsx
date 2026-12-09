@@ -77,6 +77,7 @@ export function PostCard({ post, index, onAuthor }: { post: Post; index: number;
       {reporting && (
         <ReportDialog
           target={{ kind: "post", postId: post.id }}
+          version={post.version}
           subject={`@${post.author.username}님의 게시글`}
           onClose={() => setReporting(false)}
         />

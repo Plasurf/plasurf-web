@@ -273,6 +273,26 @@ export abstract class DevStore extends MediaStore {
     this.write();
   }
 
+  /**
+   * The newest review by someone I follow is edited by its author (as from
+   * their own tab): new text and the next version. Reports made from what
+   * was shown before answer REPORT_CONTENT_CHANGED.
+   */
+  editFollowingReview(): string {
+    const account = this.account();
+    const [entry] = this.followingReviews(account);
+    if (!entry) throw new DataError("REVIEW_NOT_FOUND", "지인의 리뷰가 없어요.", "notFound");
+    const { record, place } = entry;
+    const now = new Date(this.now()).toISOString();
+    const text = `${record.review ?? ""} (작성자가 방금 고쳤어요)`.trim();
+    const version = String(Number(record.version) + 1);
+    const stored = this.accountForProfile(record.author.id)?.records[record.placeId]?.representativeRecord;
+    if (stored) Object.assign(stored, { review: text, updatedAt: now, version });
+    else (this.db.reviewEdits ??= {})[record.id] = { review: text, updatedAt: now, version };
+    this.write();
+    return `@${record.author.username}님의 ${place.name} 리뷰`;
+  }
+
   // ---- Operator actions ----
 
   /**
