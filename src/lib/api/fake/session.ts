@@ -115,7 +115,7 @@ route("get", "/signup-sessions/current", ({ engine }) => inSignup(() => {
     email: status.email,
     emailVerified: status.emailVerified,
     challenge: status.challenge,
-    requiredConsents: status.requiredConsents.map(({ key, version, url }) => ({ code: key, version, documentUrl: url })),
+    requiredConsents: status.requiredConsents.map(({ key, version, title, url }) => ({ code: key, version, title, documentUrl: url })),
   };
 }), { auth: "cookie" });
 

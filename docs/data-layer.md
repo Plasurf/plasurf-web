@@ -31,7 +31,7 @@
 | `requestPasswordReset(email)` | 비밀번호 설정 링크 요청. 계정이 있는지와 관계없이 같은 응답. 주소당 1시간 3회, 링크는 30분 | `POST /auth/password-reset-requests` |
 | `validateResetLink(token)` | 링크를 아직 쓸 수 있는지(만료 시각). 아니면 `LINK_INVALID` | `POST /auth/link-validations` |
 | `resetPassword(token, password)` | 새 비밀번호 설정. 계정의 모든 세션이 끝나고 다시 로그인 | `POST /auth/password-resets` |
-| `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 버전, 인증된 이메일. 동의 문서 제목은 코드로 웹이 붙임(`CONSENT_TITLES`) | `GET /signup-sessions/current` |
+| `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 문서(코드·버전·제목·링크), 인증된 이메일. 화면은 API가 준 제목과 링크를 표시하고 동의는 코드·버전으로 제출 | `GET /signup-sessions/current` |
 | `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음. 가입된 주소인지는 알려주지 않음 | `POST /signup-sessions/current/email-challenges` |
 | `verifySignupCode(email, code)` | 지금 가입 세션의 인증 요청(`challengeId`)에 코드를 확인. 성공한 코드는 다시 쓸 수 없음 | `POST /signup-sessions/current/email-verifications` |
 | `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀. 이메일 가입은 비밀번호를 함께 보냄 | `POST /signup-sessions/current/complete` |

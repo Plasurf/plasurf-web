@@ -76,19 +76,6 @@ export type AccountsClient = {
   switchProfile(profileId: string): Promise<Session>;
 };
 
-/** Titles of the consent documents the API lists by code. */
-export const CONSENT_TITLES: Record<ConsentKey, string> = {
-  termsOfService: "서비스 이용약관",
-  privacy: "개인정보 수집 및 이용",
-  locationInformation: "위치정보 이용약관",
-};
-
-/**
- * The contract lists Origin as a header of the cookie routes. Browsers set it
- * themselves (scripts can't), so this only satisfies the types and the fake.
- */
-const origin = () => ({ Origin: typeof window !== "undefined" ? window.location.origin : "http://localhost" });
-
 /** A signed-in session, from the access token just received. */
 async function memberSession(expiresAt: string): Promise<Session> {
   const account = await ok(api.GET("/me/account"));
@@ -114,22 +101,23 @@ export const accounts = dataClient<AccountsClient>("accounts", {
     }
   },
   async login(email, password) {
-    const access = await ok(api.POST("/auth/session", { params: { header: origin() }, body: { email, password } }));
+    const access = await ok(api.POST("/auth/session", { body: { email, password } }));
     setAccess(access);
     return memberSession(access.expiresAt);
   },
-  startSocialLogin: (provider) => ok(api.POST("/auth/oauth/{provider}/login", { params: { path: { provider }, header: origin() }, body: {} })),
+  startSocialLogin: (provider) => ok(api.POST("/auth/oauth/{provider}/login", { params: { path: { provider }}, body: {} })),
   async startEmailSignup() {
-    await ok(api.POST("/signup-sessions", { params: { header: origin() } }));
+    await ok(api.POST("/signup-sessions"));
   },
   async signupContext() {
     const signup = await ok(api.GET("/signup-sessions/current"));
     return {
       expiresAt: signup.expiresAt,
-      requiredConsents: signup.requiredConsents.map(({ code, version, documentUrl }) => ({
+      // Shown with the title and link the API gives; accepted by code and version.
+      requiredConsents: signup.requiredConsents.map(({ code, version, title, documentUrl }) => ({
         key: code as ConsentKey,
         version,
-        title: CONSENT_TITLES[code as ConsentKey] ?? code,
+        title,
         url: documentUrl,
         required: true as const,
       })),
@@ -137,21 +125,19 @@ export const accounts = dataClient<AccountsClient>("accounts", {
       method: signup.signupMethod,
     };
   },
-  sendSignupCode: (email) => ok(api.POST("/signup-sessions/current/email-challenges", { params: { header: origin() }, body: { email } })),
+  sendSignupCode: (email) => ok(api.POST("/signup-sessions/current/email-challenges", { body: { email } })),
   async verifySignupCode(_email, code) {
     // The code answers the challenge the sign-up session holds now.
     const signup = await ok(api.GET("/signup-sessions/current"));
     if (!signup.challenge)
       throw new DataError("EMAIL_CHALLENGE_UNAVAILABLE", "인증 코드를 더 쓸 수 없어요. 코드를 다시 받아 주세요.", "conflict");
     const verified = await ok(api.POST("/signup-sessions/current/email-verifications", {
-      params: { header: origin() },
       body: { challengeId: signup.challenge.challengeId, code },
     }));
     return { verifiedEmail: verified.email };
   },
   async completeSignup(account) {
     const result = await ok(api.POST("/signup-sessions/current/complete", {
-      params: { header: origin() },
       body: {
         username: account.username,
         ...(account.nickname ? { nickname: account.nickname } : {}),
@@ -167,7 +153,7 @@ export const accounts = dataClient<AccountsClient>("accounts", {
     const account = await ok(api.GET("/me/account"));
     return { email: account.email, providers: account.linkedProviders, hasPassword: account.hasPassword };
   },
-  linkProvider: (provider) => ok(api.POST("/auth/oauth/{provider}/link", { params: { path: { provider }, header: origin() }, body: {} })),
+  linkProvider: (provider) => ok(api.POST("/auth/oauth/{provider}/link", { params: { path: { provider }}, body: {} })),
   async requestPasswordReset(email) {
     await ok(api.POST("/auth/password-reset-requests", { body: { email } }));
   },
@@ -190,7 +176,7 @@ export const accounts = dataClient<AccountsClient>("accounts", {
   },
   withdrawalRecovery: () => ok(api.GET("/auth/withdrawal-recovery")),
   async cancelWithdrawal() {
-    const access = await ok(api.POST("/auth/withdrawal-recovery", { params: { header: origin() } }));
+    const access = await ok(api.POST("/auth/withdrawal-recovery"));
     setAccess(access);
     return memberSession(access.expiresAt);
   },

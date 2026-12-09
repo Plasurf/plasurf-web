@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 이메일과 비밀번호로 로그인 */
+        /**
+         * 이메일과 비밀번호로 로그인
+         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         */
         post: operations["signInWithPassword"];
         /**
          * 현재 로그인 세션 종료
@@ -36,7 +39,7 @@ export interface paths {
         put?: never;
         /**
          * 현재 세션의 Access JWT 갱신
-         * @description profileId를 생략하면 기본 프로필을 선택한다. 유효한 프로필을 확인한 뒤에만 갱신 쿠키를 회전한다.
+         * @description profileId를 생략하면 기본 프로필을 선택한다. 유효한 프로필을 확인한 뒤에만 갱신 쿠키를 회전한다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
          */
         post: operations["refreshSession"];
         delete?: never;
@@ -91,7 +94,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 소셜 로그인 시작 */
+        /**
+         * 소셜 로그인 시작
+         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         */
         post: operations["startOAuthLogin"];
         delete?: never;
         options?: never;
@@ -110,7 +116,7 @@ export interface paths {
         put?: never;
         /**
          * 소셜 계정 연결 시작
-         * @description 현재 회원 세션과 계정에 연동 시도를 묶는다.
+         * @description 현재 회원 세션과 계정에 연동 시도를 묶는다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
          */
         post: operations["startOAuthLink"];
         delete?: never;
@@ -153,7 +159,7 @@ export interface paths {
          * 새 프로필 생성
          * @description 같은 계정에 추가 활동 프로필을 만든다.
          *
-         *     사용자명 오류는 `400 USERNAME_INVALID` 또는 `409 USERNAME_UNAVAILABLE`을 반환한다. 기본 프로필 포함 활성 5개에 도달하면 `409`. 현재 탭의 프로필은 유지한다. 공통 사용자명 오류
+         *     사용자명 오류는 `400 USERNAME_INVALID` 또는 `409 USERNAME_UNAVAILABLE`을 반환한다. 기본 프로필 포함 활성 5개에 도달하면 `409 PROFILE_LIMIT_REACHED`. 현재 탭의 프로필은 유지한다. 공통 사용자명 오류
          */
         post: operations["createProfile"];
         delete?: never;
@@ -257,7 +263,7 @@ export interface paths {
          * 프로필 삭제
          * @description 이메일 코드로 확인한 프로필의 삭제를 확정한다.
          *
-         *     다시 입력할 수 있는 코드 불일치는 `400 EMAIL_CODE_INVALID`, 새 코드가 필요하면 `409 EMAIL_CHALLENGE_UNAVAILABLE`을 반환한다. 마지막 활성 프로필을 삭제할 수 없다. 현재 탭의 프로필을 삭제했다면 웹은 성공 응답 뒤 갱신 API로 다른 활성 프로필의 토큰을 받는다. 이메일 코드 오류
+         *     다시 입력할 수 있는 코드 불일치는 `400 EMAIL_CODE_INVALID`, 새 코드가 필요하면 `409 EMAIL_CHALLENGE_UNAVAILABLE`을 반환한다. 마지막 활성 프로필을 삭제하려 하면 `409 LAST_PROFILE`을 반환한다. 현재 탭의 프로필을 삭제했다면 웹은 성공 응답 뒤 갱신 API로 기본 프로필의 토큰을 받는다. 이메일 코드 오류
          */
         post: operations["confirmProfileDeletion"];
         delete?: never;
@@ -383,7 +389,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 이메일 가입 세션 시작 */
+        /**
+         * 이메일 가입 세션 시작
+         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         */
         post: operations["startSignup"];
         delete?: never;
         options?: never;
@@ -417,7 +426,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 가입 인증 코드 발송 */
+        /**
+         * 가입 인증 코드 발송
+         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         */
         post: operations["sendSignupCode"];
         delete?: never;
         options?: never;
@@ -434,7 +446,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 가입 인증 코드 확인 */
+        /**
+         * 가입 인증 코드 확인
+         * @description 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
+         */
         post: operations["verifySignupCode"];
         delete?: never;
         options?: never;
@@ -453,7 +468,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 가입 완료
-         * @description 가입 세션과 이메일 확인을 소비하고 계정·기본 프로필·동의·인증 수단·로그인 세션을 함께 만든다.
+         * @description 가입 세션과 이메일 확인을 소비하고 계정·기본 프로필·동의·인증 수단·로그인 세션을 함께 만든다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
          */
         post: operations["completeSignup"];
         delete?: never;
@@ -581,7 +596,7 @@ export interface paths {
         put?: never;
         /**
          * 계정 탈퇴 철회
-         * @description 계정의 인증 버전, 탈퇴 예약 상태와 복구 마감 시각을 확인하고 철회와 새 회원 세션 발급을 함께 처리한다.
+         * @description 계정의 인증 버전, 탈퇴 예약 상태와 복구 마감 시각을 확인하고 철회와 새 회원 세션 발급을 함께 처리한다. 브라우저가 설정한 Origin을 확인한다. 헤더가 없거나 허용한 출처가 아니면 403을 반환한다.
          */
         post: operations["recoverWithdrawnAccount"];
         delete?: never;
@@ -619,7 +634,7 @@ export interface paths {
         };
         /**
          * 현재 지도 영역의 장소 조회
-         * @description 지도 경계의 좌표 범위와 순서를 확인한다. 중심 좌표는 두 값을 함께 보내며 장소 ID 중복을 제거한다. scope=following은 회원의 열람 가능한 지인 저장 범위이며 기존 폐업 장소는 상태와 함께 포함한다.
+         * @description 지도 경계의 좌표 범위와 순서를 확인한다. 중심 좌표는 두 값을 함께 보내며 장소 ID 중복을 제거한다. scope=following은 회원의 열람 가능한 지인 저장 범위이며 기존 폐업 장소는 상태와 함께 포함한다. 화면은 받은 후보로 묶음 수를 계산하고 truncated=true이면 일부 표시와 확대를 안내한다.
          */
         get: operations["listMapPlaces"];
         put?: never;
@@ -1278,7 +1293,7 @@ export interface paths {
          * 신고 접수
          * @description 프로필·게시글·리뷰의 특정 버전을 신고한다.
          *
-         *     버전이 바뀌었으면 `409 REPORT_CONTENT_CHANGED`. 접수 자체로 대상을 숨기지 않는다.
+         *     버전이 바뀌었으면 `409 REPORT_CONTENT_CHANGED`. 대표 리뷰는 작성자가 수정·삭제할 때 사용하는 것과 같은 리뷰 버전을 비교한다. 접수 자체로 대상을 숨기지 않는다.
          */
         post: operations["submitReport"];
         delete?: never;
@@ -1378,6 +1393,8 @@ export interface components {
         ConsentDocument: {
             code: string;
             version: string;
+            /** @description 이 문서 버전의 표시 제목. */
+            title: string;
             /** Format: uri-reference */
             documentUrl: string;
         };
@@ -1511,6 +1528,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description 작성자와 열람자에게 같은 리뷰 버전을 반환한다. 수정·삭제의 expectedReview와 신고에 사용한다. */
             version: components["schemas"]["ContentVersion"];
         };
         OwnReview: components["schemas"]["ReviewContent"] & {
@@ -1551,6 +1569,7 @@ export interface components {
         ExistingReviewVersion: {
             /** Format: uuid */
             id: string;
+            /** @description 조회한 리뷰의 version. 같은 리뷰의 신고에 쓰는 version과 동일하다. */
             version: components["schemas"]["ContentVersion"];
         };
         RecordPatch: {
@@ -1847,7 +1866,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description 토큰이 가리키는 프로필이 삭제됐다. */
+        /** @description 토큰이 가리키거나 선택한 프로필이 삭제됐다. 유효한 갱신 쿠키로 profileId를 생략해 기본 프로필의 새 토큰을 받는다. */
         ProfileUnavailable: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1954,8 +1973,6 @@ export interface components {
         Cursor: string;
         /** @description 페이지 크기. */
         Limit: number;
-        /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-        Origin: string;
     };
     requestBodies: never;
     headers: {
@@ -1979,10 +1996,7 @@ export interface operations {
     signInWithPassword: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2032,12 +2046,13 @@ export interface operations {
                     };
                 };
             };
-            /** @description 로그인 시도 제한에 도달했다. */
+            /** @description 로그인 시도 제한에 도달했다. 이메일과 접속 출처의 제한이 모두 풀릴 때까지의 시간을 Retry-After에 담는다. */
             429: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
                     "Cache-Control": components["headers"]["PrivateNoStore"];
-                    "Retry-After": components["headers"]["RetryAfter"];
+                    /** @description 두 제한의 종료 시각 중 늦은 값까지 남은 시간을 초 단위로 올림한다. */
+                    "Retry-After": string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2068,16 +2083,14 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
     refreshSession: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2185,10 +2198,7 @@ export interface operations {
     startOAuthLogin: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path: {
                 /** @description 회원 OAuth 공급자. */
                 provider: components["parameters"]["Provider"];
@@ -2222,10 +2232,7 @@ export interface operations {
     startOAuthLink: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path: {
                 /** @description 회원 OAuth 공급자. */
                 provider: components["parameters"]["Provider"];
@@ -2361,7 +2368,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description 사용자명을 쓸 수 없거나 계정의 활성 프로필이 이미 5개다. */
+            /** @description 사용자명을 쓸 수 없거나 계정의 활성 프로필이 이미 5개다. 현재 프로필이 삭제된 경우도 포함한다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2369,7 +2376,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @enum {string} */
+                        code?: "USERNAME_UNAVAILABLE" | "PROFILE_LIMIT_REACHED" | "PROFILE_UNAVAILABLE";
+                    };
                 };
             };
             default: components["responses"]["ApiError"];
@@ -2471,7 +2481,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 정규화한 이름의 사용 가능 여부. 이 확인으로 이름을 선점할 수 없다. */
+            /** @description 정규화한 이름의 사용 가능 여부. 현재 편집 중인 프로필의 이름을 포함해 이미 사용 중인 이름은 available=false다. 이름을 선점하지 않는다. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2546,6 +2556,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             /** @description 이메일 코드 발송 한도를 초과했다. */
             429: {
                 headers: {
@@ -2619,7 +2630,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description 코드를 사용할 수 없거나 현재 상태에서 프로필을 삭제할 수 없다. */
+            /** @description 코드를 사용할 수 없거나 현재 상태에서 프로필을 삭제할 수 없다. 현재 프로필이 삭제된 경우도 포함한다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2627,7 +2638,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @enum {string} */
+                        code?: "EMAIL_CHALLENGE_UNAVAILABLE" | "LAST_PROFILE" | "PROFILE_UNAVAILABLE";
+                    };
                 };
             };
             default: components["responses"]["ApiError"];
@@ -2658,6 +2672,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -2690,6 +2705,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -2720,6 +2736,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -2756,6 +2773,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -2793,16 +2811,14 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
     startSignup: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2833,7 +2849,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 현재 이메일, 코드 확인 결과와 필수 동의 문서. */
+            /** @description 현재 이메일, 코드 확인 결과와 적용 중인 필수 동의 문서의 제목·버전·링크. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2851,10 +2867,7 @@ export interface operations {
     sendSignupCode: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2913,10 +2926,7 @@ export interface operations {
     verifySignupCode: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2978,10 +2988,7 @@ export interface operations {
     completeSignup: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -3153,6 +3160,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["ProfileUnavailable"];
             /** @description 이메일 코드 발송 한도를 초과했다. */
             429: {
                 headers: {
@@ -3225,7 +3233,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description 코드를 더 이상 사용할 수 없다. 새 코드를 발급받는다. */
+            /** @description 코드를 더 이상 사용할 수 없다. 새 코드를 발급받는다. 현재 프로필이 삭제된 경우도 포함한다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -3235,7 +3243,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code?: "EMAIL_CHALLENGE_UNAVAILABLE";
+                        code?: "EMAIL_CHALLENGE_UNAVAILABLE" | "PROFILE_UNAVAILABLE";
                     };
                 };
             };
@@ -3269,10 +3277,7 @@ export interface operations {
     recoverWithdrawnAccount: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 브라우저가 보내는 웹 출처. 환경 설정에 등록된 스킴·호스트·포트와 일치해야 한다. */
-                Origin: components["parameters"]["Origin"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -3530,6 +3535,7 @@ export interface operations {
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -3590,7 +3596,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description 작성 키의 처리 상태나 기존 요청과 충돌한다. */
+            /** @description 작성 키의 처리 상태나 기존 요청과 충돌한다. 현재 프로필이 삭제된 경우도 포함한다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -3600,7 +3606,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code?: "IDEMPOTENCY_KEY_CONFLICT" | "IDEMPOTENCY_RESULT_GONE" | "IDEMPOTENCY_IN_PROGRESS";
+                        code?: "IDEMPOTENCY_KEY_CONFLICT" | "IDEMPOTENCY_RESULT_GONE" | "IDEMPOTENCY_IN_PROGRESS" | "PROFILE_UNAVAILABLE";
                     };
                 };
             };
@@ -3631,6 +3637,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -3657,6 +3664,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -3703,6 +3711,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -3733,6 +3742,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -3763,6 +3773,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -3793,6 +3804,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4167,6 +4179,7 @@ export interface operations {
             302: components["responses"]["SignedDownload"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4195,6 +4208,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4224,6 +4238,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4250,6 +4265,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4281,6 +4297,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4314,7 +4331,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description 다른 결정이 이미 확정됐다. */
+            /** @description 다른 결정이 이미 확정됐다. 현재 프로필이 삭제된 경우도 포함한다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -4324,7 +4341,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code?: "FOLLOW_REQUEST_RESOLVED";
+                        code?: "FOLLOW_REQUEST_RESOLVED" | "PROFILE_UNAVAILABLE";
                     };
                 };
             };
@@ -4358,6 +4375,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4385,6 +4403,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4411,6 +4430,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4441,6 +4461,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4468,6 +4489,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4494,6 +4516,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4524,6 +4547,7 @@ export interface operations {
             };
             400: components["responses"]["InvalidPage"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4551,6 +4575,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
     };
@@ -4598,7 +4623,7 @@ export interface operations {
             400: components["responses"]["InvalidRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
-            /** @description 신고 대상의 버전이 달라졌다. 사용자가 최신 내용을 다시 확인해야 한다. */
+            /** @description 신고 대상의 버전이 달라졌다. 사용자가 최신 내용을 다시 확인해야 한다. 현재 프로필이 삭제된 경우도 포함한다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -4608,7 +4633,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code?: "REPORT_CONTENT_CHANGED";
+                        code?: "REPORT_CONTENT_CHANGED" | "PROFILE_UNAVAILABLE";
                     };
                 };
             };
