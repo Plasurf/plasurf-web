@@ -41,13 +41,13 @@
 | `cancelWithdrawal()` | 탈퇴를 취소하고 기본 프로필로 바로 로그인(새 세션) | `POST /auth/withdrawal-recovery` |
 | `switchProfile(profileId)` | 이 탭이 내 다른 프로필로 활동(다른 탭은 그대로) | `POST /auth/session/profile` |
 
-한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`, 넘으면 429 `EMAIL_CHALLENGE_RATE_LIMITED`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 이미 가입된 주소는 가입을 마칠 때 `SIGNUP_EMAIL_IN_USE`로 알린다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
+한도: 코드 10분·10회(`SIGNUP_CODE_MINUTES`, `SIGNUP_CODE_ATTEMPTS`), 같은 주소로 10분에 5회 발송(`SIGNUP_SENDS_PER_10_MINUTES`, 넘으면 429 `EMAIL_CHALLENGE_RATE_LIMITED`). 이메일은 대소문자를 구분하지 않고, 인증만으로 주소를 선점하지 않는다. 발송은 가입 여부와 관계없이 같고, 코드가 맞은 뒤에야 중복을 확인한다(틀린 코드는 가입된 주소여도 `EMAIL_CODE_INVALID`). 이미 가입된 주소면 `verifySignupCode`가 409 `SIGNUP_EMAIL_IN_USE`로 실패하고 그 코드는 무효가 되며, 가입 세션은 남아 다른 주소로 코드를 받을 수 있다. 코드 확인 뒤 다른 가입이 같은 주소를 먼저 쓰면 `completeSignup`도 같은 오류를 낸다. 화면은 두 경우 모두 "이미 가입된 이메일이에요."만 보여주고, 1단계(이메일)에서 다른 주소를 받는다. 코드 확인 단계의 중복이면 프로필 입력으로 넘어가지 않는다. 사용자명은 [username.ts](../src/lib/data/username.ts) 규칙을 따른다.
 
 탈퇴: 탈퇴 예약 중인 계정이 마감(`RECOVERY_DAYS`) 안에 다시 로그인하면 회원 세션 대신 복구 전용 쿠키를 받는다(OAuth 결과 `withdrawalPending`, 비밀번호 로그인은 409 `WITHDRAWAL_PENDING`). 이 쿠키로 `RECOVERY_SESSION_MINUTES`(10분) 안에, 복구 마감이 먼저 오면 마감 전까지 취소할 수 있다. 화면은 `recoveryDeadline`으로 안내한다. 마감이 지나면 로그인 결과는 `accountUnavailable`이다. 예약 중에는 다른 회원에게 프로필·기록·게시글이 보이지 않는다.
 
 비밀번호: NFC 정규화 후 코드 포인트 10~128자(`MIN_PASSWORD`, `MAX_PASSWORD`), 앞뒤 공백도 비밀번호의 일부다. 문자 조합은 강제하지 않고 흔한 비밀번호는 거절한다(`PASSWORD_INVALID`, [password.ts](../src/lib/data/password.ts)).
 
-로그인 수단: 소셜 로그인은 그 공급자가 연결된 계정이면 로그인되고, 계정은 있지만 연결되지 않은 공급자면 `linkRequired`(원래 방법으로 로그인한 뒤 설정에서 연결)다. 처음 보는 사람이면 그 공급자로 가입을 시작한다.
+로그인 수단: 소셜 로그인은 공급자와 외부 식별자로 연결된 계정이 있으면 로그인되고, 없으면 그 공급자로 가입을 시작한다(`signupRequired`). 가입 세션은 `email: null`, `emailVerified: false`, `challenge: null`로 시작하고 등록 이메일은 사용자가 직접 입력한다. 기존 계정에 연결하려면 그 계정으로 로그인한 뒤 계정 설정에서 연결한다.
 
 인증 코드 오류: 틀린 코드는 `EMAIL_CODE_INVALID`(같은 코드로 다시 입력), 만료·소진·이미 쓴 코드는 `EMAIL_CHALLENGE_UNAVAILABLE`(새 코드를 받아야 함).
 
@@ -74,14 +74,14 @@
 | 함수 | 하는 일 | 회원 API |
 |---|---|---|
 | `mine("saved" \| "recorded")` | 내가 저장한 장소 / 기록을 남긴 장소(저장·기록 목록 화면). 모든 페이지를 차례로 이어 읽음 | `GET /me/place-records` |
-| `get(placeId)` | 한 장소의 내 기록. 기록이 없으면 빈 기록(API의 404) | `GET /me/place-records/{placeId}` |
+| `get(placeId)` | 한 장소의 내 기록. 기록이 없으면 API가 기본값(200, `visibility: public`)을 주고, 404는 장소가 없을 때다 | `GET /me/place-records/{placeId}` |
 | `update(placeId, patch)` | 저장·메모·방문 상태·공개 범위·저장 아이콘·대표 리뷰 중 보낸 항목만 변경 | `PATCH /me/place-records/{placeId}` |
 | `friendsReviews(placeId, cursor?)` | 이 장소에 대한 지인의 대표 리뷰(페이지) | `GET /places/{placeId}/representative-reviews?scope=following` |
 | `review(reviewId)` | 대표 리뷰 하나(지도 NEW 핀이 고른 리뷰) | `GET /representative-reviews/{reviewId}` |
 
-카드의 내 기록: 카드는 장소 요약의 `savedByMe`로 저장 여부를 그리고(`SaveButton`의 `savedByMe`), 기록 전체가 필요한 곳은 `useMyPlaceRecord`가 장소 상세의 `myRecord`나 `records.get`을 쓴다. 전체 목록(`mine`)에서 장소를 찾지 않는다.
+카드의 내 기록: 카드는 장소 요약의 `viewer`로 그린다. 저장 여부는 `savedByMe`(`SaveButton`의 `savedByMe`), 피드 리뷰 카드의 ‘가고 싶어요’는 `visitStatus`(현재 프로필의 방문 상태, 기록 공개 범위와 무관)다. 기록을 바꾸면 `features/places/cache.ts`가 피드에 있는 같은 장소의 `visitStatus`·`savedByMe`를 바로 고치고 다시 읽는다. 기록 전체가 필요한 곳만 `useMyPlaceRecord`가 장소 상세의 `myRecord`나 `records.get`을 쓴다. 카드마다 기록을 따로 읽거나 전체 목록(`mine`)에서 찾지 않는다.
 
-리뷰 버전: 대표 리뷰는 내용이 바뀔 때마다 `version`이 바뀐다. 작성자의 기록, 다른 회원이 읽는 리뷰, 신고가 모두 같은 버전을 쓴다. 신고는 화면에 보인 리뷰·게시글의 버전으로 보내고, 그사이 바뀌었으면 `REPORT_CONTENT_CHANGED`로 최신 내용을 다시 확인하게 한다. 리뷰를 쓰거나 고치거나 지울 때는 화면에서 본 리뷰를 `expectedReview`로 함께 보낸다(새 리뷰는 `null`, `reviewVersion(review)`). 그사이 다른 곳에서 바뀌었으면 `REVIEW_CHANGED`(conflict)이고, 화면은 쓰던 내용을 그대로 두고 최신 기록을 다시 읽는다. 리뷰를 바꾸지 않는 요청(저장·메모 등)에는 보내지 않는다.
+리뷰 버전: 대표 리뷰는 내용이 바뀔 때마다 `version`이 바뀐다. 작성자의 기록, 다른 회원이 읽는 리뷰, 신고가 모두 같은 버전을 쓴다. 신고는 화면에 보인 리뷰·게시글·프로필(`ProfileView.version`)의 버전으로 보내고, 그사이 바뀌었으면 `REPORT_CONTENT_CHANGED`로 최신 내용을 다시 확인하게 한다. 리뷰를 쓰거나 고치거나 지울 때는 화면에서 본 리뷰를 `expectedReview`로 함께 보낸다(새 리뷰는 `null`, `reviewVersion(review)`). 그사이 다른 곳에서 바뀌었으면 `REVIEW_CHANGED`(conflict)이고, 화면은 쓰던 내용을 그대로 두고 최신 기록을 다시 읽는다. 리뷰를 바꾸지 않는 요청(저장·메모 등)에는 보내지 않는다.
 
 규칙: 각 항목은 독립이다. 공개 범위는 전체 공개·친한 친구·나만 보기이고, 친한 친구 기록은 작성자가 친한 친구로 지정한 프로필만(비공개 프로필이면 그중 승인된 팔로워만) 본다. 저장을 해제하면 저장 아이콘만 지워지고 나머지는 남는다. 기록을 처음 만들면 공개 범위는 전체 공개로 시작하고 이후 유지된다. 빈 새 리뷰는 거절하고(`REVIEW_EMPTY`), 기존 리뷰를 모두 비우면 삭제한다. 고쳐도 리뷰 ID와 최초 작성 시각은 유지되고, 삭제 후 다시 쓰면 새 ID다. 노출 제한은 고쳐도 풀리지 않는다. 한도: 메모 500자(`MAX_MEMO`), 리뷰 2,000자(`MAX_REVIEW_TEXT`), 사진 10장(`MAX_REVIEW_PHOTOS`), 별점 1~5점 0.5점 단위.
 
@@ -136,7 +136,7 @@
 
 | 함수 | 하는 일 | 회원 API |
 |---|---|---|
-| `snapshot(target)` | 신고 화면을 열 때 대상의 내용 버전. API에 따로 없어서 대상(프로필·게시글·대표 리뷰)을 다시 읽어 그 `version`을 씀 | `GET /profiles/{id}`, `/posts/{id}`, `/representative-reviews/{id}` |
+| `snapshot(target)` | 화면에 버전이 없을 때만: 대상(프로필·게시글·대표 리뷰)을 다시 읽어 그 `version`과 신고 창에 보여줄 내용(`preview`)을 줌. 신고 창은 그 내용을 보여준 뒤 신고하게 함 | `GET /profiles/{id}`, `/posts/{id}`, `/representative-reviews/{id}` |
 | `report({ target, version, reason, note? })` | 신고 접수. 같은 버전을 다시 신고하면 기존 접수를 돌려줌(`alreadyReported`) | `POST /reports` (새 접수 201, 기존 접수 200) |
 
 대상은 프로필·게시글·대표 리뷰다. 화면을 연 뒤 내용이 바뀌었으면 `REPORT_CONTENT_CHANGED`. 설명은 1,000자(`MAX_REPORT_NOTE`).
