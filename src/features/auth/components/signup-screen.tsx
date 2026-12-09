@@ -7,7 +7,6 @@ import { AuthFrame } from "./auth-frame";
 import { SignupConsentStep } from "./signup-consent-step";
 import { SignupEmailStep } from "./signup-email-step";
 import { SignupProfileStep } from "./signup-profile-step";
-import { ExistingMemberNote } from "./existing-member-note";
 
 export function SignupScreen() {
   const signup = useSignup();
@@ -44,7 +43,6 @@ export function SignupScreen() {
             ][step]
           }
         </p>
-        {step === 0 && signup.method === "social" && <ExistingMemberNote />}
         {step === 0 && <SignupEmailStep signup={signup} />}
         {step === 1 && <SignupProfileStep signup={signup} />}
         {step === 2 && <SignupConsentStep signup={signup} />}

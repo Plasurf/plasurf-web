@@ -43,7 +43,6 @@ export function useSignup() {
   const error = requestError || contextQuery.error?.message || "";
   const [legal, setLegal] = useState<ConsentItem>();
   // The verified address already has an account: sign in with it and link instead.
-  const [emailInUse, setEmailInUse] = useState(false);
   useEffect(() => {
     if (!ready) return;
     if (session.state !== "signupRequired") {
@@ -58,13 +57,12 @@ export function useSignup() {
     try {
       await action();
     } catch (e) {
-      if (e instanceof DataError && e.code === "SIGNUP_EMAIL_IN_USE") setEmailInUse(true);
-      else setError((e as Error).message);
+      setError(e instanceof DataError && e.code === "SIGNUP_EMAIL_IN_USE" ? "이미 가입된 이메일이에요." : (e as Error).message);
     } finally {
       setBusy(false);
     }
   }
-  return { setError, refresh, notify, router, context, method, verifyEmail, step, setStep, form, email, code, username, nickname, password, sent, setSent, verified, setVerified, accepted, setAccepted, busy, error, setLegal, run, legal, emailInUse };
+  return { setError, refresh, notify, router, context, method, verifyEmail, step, setStep, form, email, code, username, nickname, password, sent, setSent, verified, setVerified, accepted, setAccepted, busy, error, setLegal, run, legal };
 }
 
 export type Signup = ReturnType<typeof useSignup>;
