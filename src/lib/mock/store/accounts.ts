@@ -4,7 +4,7 @@ import { DataError } from "../../data/errors";
 import type { MyProfile, NewAccount, SignupCode, SignupContext } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
-import { RECOVERY_DAYS, RECOVERY_SESSION_MINUTES, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
+import { RECOVERY_DAYS, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 import { DEMO_CODE } from "../demo-code";
 import { consents, expires, memberSession, otherProfiles, type MailPurpose, type OAuthProvider, type StoredChallenge } from "./database";
 import { providersOf, StoreCore, tooLong } from "./core";
@@ -89,7 +89,7 @@ export abstract class AccountsStore extends StoreCore {
     if (account.withdrawal) {
       if (Date.parse(account.withdrawal.recoveryDeadline) <= this.now()) throw wrong();
       this.db.session = { state: "anonymous" };
-      this.db.withdrawalRecovery = { accountId: key, expiresAt: this.now() + RECOVERY_SESSION_MINUTES * 60_000 };
+      this.db.withdrawalRecovery = this.recoveryCookie(key);
       this.persist();
       throw new DataError("WITHDRAWAL_PENDING", "탈퇴가 예약된 계정이에요.", "conflict");
     }

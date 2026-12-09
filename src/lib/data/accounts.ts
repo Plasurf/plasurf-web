@@ -15,8 +15,11 @@ export const RECOVERY_DAYS = 30;
 export const RESET_LINK_MINUTES = 30;
 /** Password links per address in the last hour. */
 export const RESET_PER_HOUR = 3;
-/** Signing in to a pending withdrawal allows taking it back for this long. */
-export const RECOVERY_SESSION_MINUTES = 30;
+/**
+ * Signing in to a pending withdrawal allows taking it back for this long, or
+ * until the recovery deadline when that comes first.
+ */
+export const RECOVERY_SESSION_MINUTES = 10;
 
 /**
  * Sign-in, sign-up and the session (product policy: 계정 가입과 인증).

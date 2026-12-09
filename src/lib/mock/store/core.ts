@@ -155,6 +155,15 @@ export abstract class StoreCore {
     }
   }
 
+  /**
+   * The recovery cookie a pending withdrawal gets on signing in: at most
+   * RECOVERY_SESSION_MINUTES, never past the withdrawal's recovery deadline.
+   */
+  protected recoveryCookie(accountId: string) {
+    const deadline = Date.parse(this.db.accounts[accountId]!.withdrawal!.recoveryDeadline);
+    return { accountId, expiresAt: Math.min(this.now() + RECOVERY_SESSION_MINUTES * 60_000, deadline) };
+  }
+
   /** Whether a profile of the account was deleted (its tokens can't be used any more). */
   profileDeleted(accountId: string, profileId: string) {
     return this.db.deletedProfiles?.[profileId] === accountId;
@@ -250,7 +259,7 @@ export abstract class StoreCore {
     if (account?.withdrawal) {
       this.db.session = { state: "anonymous" };
       const pending = Date.parse(account.withdrawal.recoveryDeadline) > this.now();
-      if (pending) this.db.withdrawalRecovery = { accountId: this.db.identity, expiresAt: this.now() + RECOVERY_SESSION_MINUTES * 60_000 };
+      if (pending) this.db.withdrawalRecovery = this.recoveryCookie(this.db.identity);
       this.persist();
       return pending ? "withdrawalPending" : "accountUnavailable";
     }

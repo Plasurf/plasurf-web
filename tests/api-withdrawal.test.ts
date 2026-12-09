@@ -105,3 +105,24 @@ test("withdrawal codes are limited to 5 sends per 10 minutes per account", async
   await assert.rejects(accounts.sendWithdrawalCode(), fails("EMAIL_CHALLENGE_RATE_LIMITED"));
   setMockEngine(undefined);
 });
+
+test("the recovery sign-in lasts 10 minutes, or until the recovery deadline when that comes first", async () => {
+  const engine = useEngine();
+  await accounts.session();
+  const sent = await accounts.sendWithdrawalCode();
+  await accounts.scheduleWithdrawal(sent.challengeId, DEMO_CODE);
+  await accounts.startSocialLogin("kakao");
+  engine.shiftClock(9 / 1440);
+  assert.ok(await accounts.withdrawalRecovery(), "within 10 minutes");
+  engine.shiftClock(2 / 1440);
+  await assert.rejects(accounts.withdrawalRecovery(), fails("WITHDRAWAL_RECOVERY_UNAVAILABLE"), "past 10 minutes");
+
+  // Signing in 3 minutes before the deadline: the cookie ends with the deadline.
+  engine.shiftClock(30 - 11 / 1440 - 3 / 1440);
+  await accounts.startSocialLogin("kakao");
+  assert.ok(await accounts.withdrawalRecovery());
+  engine.shiftClock(4 / 1440);
+  await assert.rejects(accounts.withdrawalRecovery(), fails("WITHDRAWAL_RECOVERY_UNAVAILABLE"));
+  assert.equal(engine.devSnapshot().recovery?.expired, true, "the cookie itself ended at the deadline");
+  setMockEngine(undefined);
+});
