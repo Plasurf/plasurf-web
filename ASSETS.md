@@ -17,7 +17,7 @@
 
 Pretendard Variable 1.3.9는 [공식 저장소](https://github.com/orioncactus/pretendard) 배포 파일을 사용한다. SIL Open Font License 1.1은 `public/fonts/OFL.txt`에 포함한다.
 
-Instagram 스타일 브랜치의 다음 사진은 가상 프로필을 위한 Unsplash 예시 이미지다. 이름과 계정, 소개는 실제 사진 속 인물과 무관하다.
+이전 비교안(커밋 `d0d1e50`)에서 쓰기 시작한 다음 사진은 가상 프로필을 위한 Unsplash 예시 이미지다. 이름과 계정, 소개는 실제 사진 속 인물과 무관하다.
 
 | 로컬 파일           | 원본 사진                                                    |
 | ------------------- | ------------------------------------------------------------ |
