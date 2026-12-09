@@ -60,13 +60,30 @@ export abstract class AccountsStore extends StoreCore {
     return { authorizationUrl: oauthResultPath(provider, result) };
   }
 
-  /** Email and password sign-in; a pending withdrawal gets the recovery cookie instead (409). */
+  /**
+   * Email and password sign-in; a pending withdrawal gets the recovery cookie
+   * instead (409). Repeated failures wait longer each time (429 with
+   * Retry-After); a success clears the address's count.
+   */
   signInWithPassword(input: string, password: string) {
     const email = input.trim().toLowerCase();
     const entry = Object.entries(this.db.accounts).find(([, item]) => !item.ownerId && item.email.toLowerCase() === email);
     const [key, account] = entry ?? [];
     const wrong = () => new DataError("INVALID_CREDENTIALS", "이메일 또는 비밀번호가 맞지 않아요.", "unauthenticated");
-    if (!key || !account?.password || account.password !== password.normalize("NFC")) throw wrong();
+    // The attempt limit comes first, the same for unknown addresses.
+    const failures = (this.db.loginFailures ??= {});
+    const now = this.now();
+    const record = failures[email];
+    if (record && record.blockedUntil > now) throw loginLimited(record.blockedUntil - now);
+    if (!key || !account?.password || account.password !== password.normalize("NFC")) {
+      const count = (record?.count ?? 0) + 1;
+      const wait = count >= LOGIN_FREE_FAILURES ? Math.min(LOGIN_FIRST_WAIT_SECONDS * 2 ** (count - LOGIN_FREE_FAILURES), LOGIN_MAX_WAIT_SECONDS) : 0;
+      failures[email] = { count, blockedUntil: now + wait * 1000 };
+      this.persist();
+      if (wait) throw loginLimited(wait * 1000);
+      throw wrong();
+    }
+    delete failures[email];
     this.db.identity = key;
     this.db.withdrawalRecovery = null;
     if (account.withdrawal) {
@@ -399,4 +416,15 @@ export abstract class AccountsStore extends StoreCore {
 /** Where the provider sends the browser back (GET /auth/oauth/{provider}/callback → 303). */
 function oauthResultPath(provider: OAuthProvider, result: string) {
   return `/auth/oauth/result?provider=${provider}&result=${result}`;
+}
+
+// The policy leaves the numbers to the implementation (로그인 실패 제한);
+// these are the mock store's: 5 failures in a row, then 30 s doubling to 15 min.
+export const LOGIN_FREE_FAILURES = 5;
+const LOGIN_FIRST_WAIT_SECONDS = 30;
+const LOGIN_MAX_WAIT_SECONDS = 15 * 60;
+
+function loginLimited(ms: number) {
+  const seconds = Math.ceil(ms / 1000);
+  return new DataError("LOGIN_RATE_LIMITED", `로그인 시도가 많아요. ${seconds}초 뒤에 다시 시도해 주세요.`, "invalid", seconds);
 }

@@ -126,6 +126,8 @@ export type Database = {
   reports: StoredReport[];
   /** Released usernames kept from others until the time given (ms). */
   usernameHolds: Record<string, number>;
+  /** Failed password sign-ins by address (lower case), for the attempt limit. */
+  loginFailures?: Record<string, { count: number; blockedUntil: number }>;
   /** Deleted profiles by id, with their account: their tokens answer PROFILE_UNAVAILABLE. */
   deletedProfiles?: Record<string, string>;
   /**

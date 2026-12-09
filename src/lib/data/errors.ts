@@ -4,6 +4,8 @@ export class DataError extends Error {
     readonly code: string,
     message: string,
     readonly kind: "invalid" | "unauthenticated" | "forbidden" | "notFound" | "conflict" | "unavailable",
+    /** Seconds to wait before trying again (an API 429's Retry-After). */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "DataError";

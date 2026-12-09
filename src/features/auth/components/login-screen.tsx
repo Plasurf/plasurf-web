@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { accounts } from "@/lib/data/accounts";
-import { isDataError } from "@/lib/data/errors";
+import { DataError, isDataError } from "@/lib/data/errors";
+import { useCountdown } from "@/shared/ui/use-countdown";
 import type { OAuthProvider } from "@/lib/data/types";
 import { routes } from "@/shared/routes";
 import { useRefreshSession } from "../hooks";
@@ -24,6 +25,8 @@ export function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  // The API's attempt limit: wait the seconds its Retry-After says.
+  const waiting = useCountdown();
 
   async function social(provider: OAuthProvider) {
     setBusy(provider);
@@ -49,7 +52,8 @@ export function LoginScreen() {
         router.push(routes.accountRecovery());
         return;
       }
-      setError((e as Error).message);
+      if (e instanceof DataError && e.retryAfterSeconds !== undefined) waiting.start(e.retryAfterSeconds);
+      else setError((e as Error).message);
       setBusy(null);
     }
   }
@@ -93,9 +97,11 @@ export function LoginScreen() {
           비밀번호
           <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={!!busy} />
         </label>
-        {error && <p className="field-error" role="alert">{error}</p>}
-        <button type="submit" className="button" disabled={!!busy}>
-          {busy === "email" ? "로그인하는 중…" : "로그인"}
+        {waiting.seconds > 0 ? (
+          <p className="field-error" role="alert">로그인 시도가 많아 잠시 쉬어 가요. {waiting.seconds}초 뒤에 다시 시도해 주세요.</p>
+        ) : error && <p className="field-error" role="alert">{error}</p>}
+        <button type="submit" className="button" disabled={!!busy || waiting.seconds > 0}>
+          {busy === "email" ? "로그인하는 중…" : waiting.seconds > 0 ? `${waiting.seconds}초 뒤 다시 시도` : "로그인"}
         </button>
       </form>
       <p className={styles.links}>

@@ -29,11 +29,14 @@ const KIND_BY_STATUS: Record<number, DataError["kind"]> = {
 };
 
 /** An API error response as the DataError the screens understand. */
-export function toDataError(status: number, body: unknown): DataError {
+export function toDataError(status: number, body: unknown, headers?: Headers): DataError {
   const error = body as Partial<ApiSchemas["Error"]> | undefined;
   const kind = KIND_BY_STATUS[status] ?? "unavailable";
-  if (!error?.code) return new DataError("UNEXPECTED_ERROR", "요청을 처리하지 못했어요.", kind);
-  return new DataError(error.code, error.message ?? "요청을 처리하지 못했어요.", kind);
+  // Retry-After in seconds (the API sends it with its limits, 429).
+  const retryAfter = Number(headers?.get("Retry-After") ?? NaN);
+  const wait = Number.isFinite(retryAfter) && retryAfter >= 0 ? Math.ceil(retryAfter) : undefined;
+  if (!error?.code) return new DataError("UNEXPECTED_ERROR", "요청을 처리하지 못했어요.", kind, wait);
+  return new DataError(error.code, error.message ?? "요청을 처리하지 못했어요.", kind, wait);
 }
 
 /**
@@ -48,6 +51,6 @@ export async function ok<T>(call: Promise<{ data?: T; error?: unknown; response:
     if (error instanceof DataError) throw error;
     throw new DataError("NETWORK_UNAVAILABLE", "연결을 확인하고 다시 시도해 주세요.", "unavailable");
   }
-  if (!result.response.ok) throw toDataError(result.response.status, result.error);
+  if (!result.response.ok) throw toDataError(result.response.status, result.error, result.response.headers);
   return result.data as T;
 }

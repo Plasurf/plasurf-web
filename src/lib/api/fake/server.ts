@@ -21,16 +21,17 @@ const STATUS_BY_KIND: Record<DataError["kind"], number> = {
 /** Errors whose API status the kind alone doesn't say. */
 const STATUS_BY_CODE: Record<string, number> = {
   EMAIL_CHALLENGE_RATE_LIMITED: 429,
+  LOGIN_RATE_LIMITED: 429,
 };
 
 let requestCount = 0;
 
 const PROFILE_GONE = "이 탭에서 쓰던 프로필이 삭제돼 기본 프로필로 바꿨어요. 내용을 확인하고 다시 시도해 주세요.";
 
-function json(status: number, body: unknown, requestId: string) {
+function json(status: number, body: unknown, requestId: string, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", "X-Request-Id": requestId },
+    headers: { "Content-Type": "application/json", "X-Request-Id": requestId, ...extra },
   });
 }
 
@@ -86,7 +87,8 @@ export async function fakeFetch(request: Request): Promise<Response> {
       if (error instanceof SyntaxError)
         return json(400, { code: "VALIDATION_FAILED", message: "요청 형식을 확인해 주세요.", requestId }, requestId);
       if (error instanceof DataError)
-        return json(STATUS_BY_CODE[error.code] ?? STATUS_BY_KIND[error.kind], { code: error.code, message: error.message, requestId }, requestId);
+        return json(STATUS_BY_CODE[error.code] ?? STATUS_BY_KIND[error.kind], { code: error.code, message: error.message, requestId }, requestId,
+          error.retryAfterSeconds !== undefined ? { "Retry-After": String(error.retryAfterSeconds) } : {});
       console.error("[fake api]", request.method, path, error);
       return json(500, { code: "UNEXPECTED_ERROR", message: "요청을 처리하지 못했어요.", requestId }, requestId);
     }

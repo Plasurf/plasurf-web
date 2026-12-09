@@ -151,3 +151,18 @@ test("a first social sign-in with another provider signs up with that provider",
   assert.deepEqual(await accounts.account(), { email: "g.user@example.com", providers: ["google"], hasPassword: false });
   setMockEngine(undefined);
 });
+
+test("repeated wrong passwords wait as Retry-After says, for unknown addresses too", async () => {
+  const engine = useEngine();
+  engine.setDemoPassword();
+  for (let i = 0; i < 4; i++) await assert.rejects(accounts.login("surfer@example.com", "wrong-password"), fails("INVALID_CREDENTIALS"));
+  const limited = await accounts.login("surfer@example.com", "wrong-password").catch((error: DataError) => error);
+  assert.equal(limited instanceof DataError && limited.code, "LOGIN_RATE_LIMITED");
+  assert.equal((limited as DataError).retryAfterSeconds, 30, "seconds from the 429's Retry-After");
+  await assert.rejects(accounts.login("surfer@example.com", DEMO_PASSWORD), (error: unknown) => error instanceof DataError && error.retryAfterSeconds! > 0, "even the right password waits");
+  for (let i = 0; i < 5; i++) await accounts.login("nobody@example.com", "x").catch(() => undefined);
+  await assert.rejects(accounts.login("nobody@example.com", "x"), fails("LOGIN_RATE_LIMITED"));
+  engine.shiftClock(1);
+  assert.equal((await accounts.login("surfer@example.com", DEMO_PASSWORD)).state, "authenticated");
+  setMockEngine(undefined);
+});
