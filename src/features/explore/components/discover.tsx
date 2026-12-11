@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { usePlaceOptions } from "@/features/places/queries";
+import { EmptyState, Loading } from "@/shared/ui/components";
 import type { CollectionId, ExploreUpdate } from "../curation";
 import { ExploreCollection, ExploreCuration } from "./explore-curation";
 import { ExploreResults } from "./explore-results";
@@ -15,9 +16,15 @@ export function ExploreScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const query = params.get("q")?.trim() ?? "";
-  const types = usePlaceOptions().data?.categories ?? [];
+  const options = usePlaceOptions();
+  const types = options.data?.categories ?? [];
   const requestedType = params.get("type");
   const type = types.find((t) => t.code === requestedType);
+  // A ?type= that is not (yet) one of the categories: wait, retry or say so, never fall back silently.
+  const typeIssue = requestedType && !type ? (options.isPending ? "loading" : options.error ? "error" : "missing") : null;
+  const retry = (
+    <button className="button" onClick={() => void options.refetch()}>다시 시도</button>
+  );
   const requestedCollection = params.get("collection");
   const collection: CollectionId | undefined = requestedCollection === "recommended" ? requestedCollection : undefined;
   const [draft, setDraft] = useState(query);
@@ -70,7 +77,17 @@ export function ExploreScreen() {
           </button>
         )}
       </form>
-      {query ? (
+      {typeIssue === "loading" ? (
+        <Loading text="장소 유형을 불러오고 있어요" />
+      ) : typeIssue === "error" ? (
+        <EmptyState title="장소 유형을 불러오지 못했어요" description={options.error!.message} action={retry} />
+      ) : typeIssue === "missing" ? (
+        <EmptyState
+          title="찾을 수 없는 장소 유형이에요"
+          description="없어졌거나 바뀐 유형이에요. 다른 유형을 골라 보세요."
+          action={<button className="button" onClick={() => update({ type: null })}>모든 유형 보기</button>}
+        />
+      ) : query ? (
         <ExploreResults
           query={query}
           type={type?.code}
@@ -81,7 +98,12 @@ export function ExploreScreen() {
       ) : collection || type ? (
         <ExploreCollection collection={collection} type={type} />
       ) : (
-        <ExploreCuration types={types} />
+        <>
+          {options.error && (
+            <EmptyState title="장소 유형을 불러오지 못했어요" description={options.error.message} action={retry} />
+          )}
+          <ExploreCuration types={types} />
+        </>
       )}
     </div>
   );
