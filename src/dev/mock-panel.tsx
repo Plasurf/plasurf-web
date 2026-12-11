@@ -240,7 +240,7 @@ export function MockPanel() {
             <input type="checkbox" checked={!!state.settings.linkConflict} onChange={(event) => act(() => store.setLinkConflict(event.target.checked))} />
             다음 소셜 연결은 충돌 (다른 계정에 연결된 소셜 계정)
           </label>
-          <p className={styles.note}>데모 계정은 카카오만 연결돼 있어요. 로그인 화면에서 네이버·구글을 누르면 연결이 필요하다는 결과가 나와요.</p>
+          <p className={styles.note}>데모 계정은 카카오만 연결돼 있어요. 로그인 화면에서 네이버·구글을 누르면 연결된 계정이 없는 소셜 계정으로 보고 새 가입으로 넘어가요.</p>
         </Section>
 
         <Section title="메일함">
