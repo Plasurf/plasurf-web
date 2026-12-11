@@ -6,6 +6,9 @@ import type { Signup } from "../use-signup";
 /** Step 3: required consents, then create the account. */
 export function SignupConsentStep({ signup }: { signup: Signup }) {
   const { refresh, notify, router, context, setStep, email, username, nickname, accepted, setAccepted, busy, error, setLegal, run } = signup;
+  const consents = context?.requiredConsents ?? [];
+  // With no required documents there is nothing to tick: no "agree to all" shown checked.
+  const allAccepted = consents.length > 0 && accepted.length === consents.length;
   return (
     <form
       onSubmit={(e) => {
@@ -17,7 +20,7 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
             username: normalizeUsername(username),
             nickname: nickname.trim() || null,
             ...(signup.method === "email" ? { password: signup.password } : {}),
-            acceptedConsents: context.requiredConsents.map((c) => ({
+            acceptedConsents: consents.map((c) => ({
               key: c.key,
               version: c.version,
             })),
@@ -28,53 +31,48 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
         });
       }}
     >
-      <label className="consent-all">
-        <input
-          type="checkbox"
-          checked={
-            !!context &&
-            accepted.length === context.requiredConsents.length
-          }
-          onChange={(e) =>
-            setAccepted(
-              e.target.checked
-                ? (context?.requiredConsents.map((c) => c.key) ?? [])
-                : [],
-            )
-          }
-        />
-        <span>필수 항목에 모두 동의해요</span>
-      </label>
-      <div className="consent-list">
-        {context?.requiredConsents.map((c) => (
-          <div key={c.key}>
-            <label>
-              <input
-                type="checkbox"
-                required
-                checked={accepted.includes(c.key)}
-                onChange={(e) =>
-                  setAccepted((prev) =>
-                    e.target.checked
-                      ? [...prev, c.key]
-                      : prev.filter((k) => k !== c.key),
-                  )
-                }
-              />
-              <span>
-                <em>[필수]</em> {c.title}
-              </span>
-            </label>
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => setLegal(c)}
-            >
-              보기
-            </button>
+      {consents.length > 0 && (
+        <>
+          <label className="consent-all">
+            <input
+              type="checkbox"
+              checked={allAccepted}
+              onChange={(e) => setAccepted(e.target.checked ? consents.map((c) => c.key) : [])}
+            />
+            <span>필수 항목에 모두 동의해요</span>
+          </label>
+          <div className="consent-list">
+            {consents.map((c) => (
+              <div key={c.key}>
+                <label>
+                  <input
+                    type="checkbox"
+                    required
+                    checked={accepted.includes(c.key)}
+                    onChange={(e) =>
+                      setAccepted((prev) =>
+                        e.target.checked
+                          ? [...prev, c.key]
+                          : prev.filter((k) => k !== c.key),
+                      )
+                    }
+                  />
+                  <span>
+                    <em>[필수]</em> {c.title}
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => setLegal(c)}
+                >
+                  보기
+                </button>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
+        </>
+      )}
       <p className="form-note">
         프로토타입의 동의 항목이에요. 실제 서비스 가입이나 법적 동의는
         처리되지 않아요.
@@ -95,11 +93,7 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
         <button
           className="button"
           type="submit"
-          disabled={
-            busy ||
-            !context ||
-            accepted.length !== context.requiredConsents.length
-          }
+          disabled={busy || !context || accepted.length !== consents.length}
         >
           {busy ? "가입 중…" : "Plasurf 시작하기"}
         </button>
