@@ -1,5 +1,6 @@
 "use client";
 import { accounts } from "@/lib/data/accounts";
+import { usesFakeServer } from "@/lib/data/mode";
 import { normalizeUsername } from "@/lib/data/username";
 import type { Signup } from "../use-signup";
 
@@ -73,10 +74,13 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
           </div>
         </>
       )}
-      <p className="form-note">
-        프로토타입의 동의 항목이에요. 실제 서비스 가입이나 법적 동의는
-        처리되지 않아요.
-      </p>
+      {/* True only of the mock: a real API records the sign-up and its consents. */}
+      {usesFakeServer && (
+        <p className="form-note">
+          프로토타입의 동의 항목이에요. 실제 서비스 가입이나 법적 동의는
+          처리되지 않아요.
+        </p>
+      )}
       {error && (
         <p className="field-error" role="alert">
           {error}
