@@ -2,7 +2,7 @@ import { api, ok } from "../api/client";
 import { clearAccess, refreshAccess, setAccess } from "../api/session";
 import { DataError } from "./errors";
 import { dataClient } from "./run";
-import type { AccountInfo, ConsentKey, NewAccount, OAuthProvider, Session, SignupCode, SignupContext } from "./types";
+import type { AccountInfo, ConsentDocument, ConsentKey, NewAccount, OAuthProvider, Session, SignupCode, SignupContext } from "./types";
 
 /** Codes are 6 digits, valid 10 minutes, 10 tries each (policy: 이메일 본인 확인). */
 export const SIGNUP_CODE_MINUTES = 10;
@@ -39,6 +39,8 @@ export type AccountsClient = {
   /** Starts an email sign-up (the social one starts from a first social sign-in). */
   startEmailSignup(): Promise<void>;
   signupContext(): Promise<SignupContext>;
+  /** A published consent document version (its documentUrl's page); public, NOT_FOUND when not published. */
+  consentDocument(code: string, version: string): Promise<ConsentDocument>;
   /**
    * Sends a new code (the previous one stops working). Emails are compared
    * without regard to case; checking does not hold the address.
@@ -112,6 +114,8 @@ export const accounts = dataClient<AccountsClient>("accounts", {
   async startEmailSignup() {
     await ok(api.POST("/signup-sessions"));
   },
+  consentDocument: (code, version) =>
+    ok(api.GET("/consent-documents/{code}/{version}", { params: { path: { code, version } } })),
   async signupContext() {
     const signup = await ok(api.GET("/signup-sessions/current"));
     return {

@@ -1,0 +1,62 @@
+.root {
+  display: grid;
+  gap: 20px;
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.header p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.body {
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.body h2,
+.body h3,
+.body h4 {
+  margin: 24px 0 8px;
+  font-size: 16px;
+}
+
+.body h2:first-child,
+.body h3:first-child {
+  margin-top: 0;
+}
+
+.body p,
+.body ul,
+.body ol {
+  margin: 0 0 12px;
+}
+
+.body ul,
+.body ol {
+  padding-left: 20px;
+}
+
+.body blockquote {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.body blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.body hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 20px 0;
+}

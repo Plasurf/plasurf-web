@@ -32,6 +32,7 @@
 | `validateResetLink(token)` | 링크를 아직 쓸 수 있는지(만료 시각). 아니면 `LINK_INVALID` | `POST /auth/link-validations` |
 | `resetPassword(token, password)` | 새 비밀번호 설정. 계정의 모든 세션이 끝나고 다시 로그인 | `POST /auth/password-resets` |
 | `signupContext()` | 가입 중인 세션의 만료 시각, 현재 필수 동의 문서(코드·버전·제목·링크), 인증된 이메일. 화면은 API가 준 제목과 링크를 표시하고 동의는 코드·버전으로 제출 | `GET /signup-sessions/current` |
+| `consentDocument(code, version)` | 게시된 동의 문서 한 버전의 제목과 원문(Markdown). 로그인 없이 읽으며 결과가 같음. 없거나 게시 전·보관이 끝난 버전은 `NOT_FOUND`. 가입 동의의 링크 `/legal/{code}/{version}` 화면이 씀 | `GET /consent-documents/{code}/{version}` |
 | `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음. 가입된 주소인지는 알려주지 않음 | `POST /signup-sessions/current/email-challenges` |
 | `verifySignupCode(email, code)` | 지금 가입 세션의 인증 요청(`challengeId`)에 코드를 확인. 성공한 코드는 다시 쓸 수 없음 | `POST /signup-sessions/current/email-verifications` |
 | `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀. 이메일 가입은 비밀번호를 함께 보냄 | `POST /signup-sessions/current/complete` |

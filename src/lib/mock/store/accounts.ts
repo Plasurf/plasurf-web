@@ -6,7 +6,7 @@ import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
 import { RECOVERY_DAYS, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 import { DEMO_CODE } from "../demo-code";
-import { consents, expires, memberSession, otherProfiles, type MailPurpose, type OAuthProvider, type StoredChallenge } from "./database";
+import { consentContents, consents, expires, memberSession, otherProfiles, type MailPurpose, type OAuthProvider, type StoredChallenge } from "./database";
 import { providersOf, StoreCore, tooLong } from "./core";
 import { MAX_NICKNAME } from "../../data/profiles";
 import { passwordProblem } from "../../data/password";
@@ -260,6 +260,15 @@ export abstract class AccountsStore extends StoreCore {
     this.db.verifiedEmail = challenge.email;
     this.persist();
     return { verifiedEmail: challenge.email };
+  }
+
+  /** A published consent document's text: by exact code and version, no sign-in needed. */
+  consentDocument(code: string, version: string) {
+    const content = consentContents[`${code}@${version}`];
+    const title = consents.find((item) => item.key === code && item.version === version)?.title;
+    if (content === undefined || !title)
+      throw new DataError("NOT_FOUND", "문서를 찾을 수 없어요.", "notFound");
+    return { code, version, title, content };
   }
 
   /** The current sign-up: method, verified email and the challenge in use (API: SignupSession). */

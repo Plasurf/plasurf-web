@@ -40,6 +40,8 @@ const scoped = <T extends unknown[]>(accountId: string | null, scope: Scope, ...
 
 export const keys = {
   session: ["session"] as const,
+  /** Public and fixed per version: not under an account. */
+  consentDocument: (code: string, version: string) => ["consent-document", code, version] as const,
   account,
 
   // Mine

@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { accounts } from "@/lib/data/accounts";
+import { DataError } from "@/lib/data/errors";
 import { keys } from "../../shared/query/keys";
 import { sessionScope } from "../../shared/query/account";
 
@@ -31,6 +32,15 @@ export function useSignupContext(enabled: boolean) {
     queryKey: keys.signupContext(session?.state === "signupRequired" ? session.expiresAt : null),
     queryFn: accounts.signupContext,
     enabled: enabled && session?.state === "signupRequired",
+  });
+}
+export function useConsentDocument(code: string, version: string) {
+  return useQuery({
+    queryKey: keys.consentDocument(code, version),
+    queryFn: () => accounts.consentDocument(code, version),
+    // A published version does not change.
+    staleTime: Infinity,
+    retry: (count, error) => !(error instanceof DataError && error.kind === "notFound") && count < 2,
   });
 }
 export function useVerifyEmail() {
