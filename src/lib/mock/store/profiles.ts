@@ -53,10 +53,10 @@ export abstract class ProfilesStore extends AccountsStore {
     account.profile = next;
     // The released name stays unavailable to others for 30 days.
     if (released) this.db.usernameHolds[released] = this.now() + USERNAME_HOLD_DAYS * 86_400_000;
-    // Turning public approves every waiting request (no new-follower notice).
+    // Turning public approves every waiting request: each sender hears it, no new-follower notice.
     if (previous.visibility === "private" && next.visibility === "public")
       for (const request of this.db.followRequests)
-        if (request.recipientId === next.id && request.state === "pending") request.state = "approved";
+        if (request.recipientId === next.id && request.state === "pending") this.approveFollowRequest(request);
     this.persist();
     return this.myProfile();
   }
