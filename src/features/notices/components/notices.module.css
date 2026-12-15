@@ -1,0 +1,58 @@
+.page {
+  width: min(720px, 100%);
+  margin: 0 auto;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.list a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.list a:hover {
+  background: var(--surface-soft);
+}
+
+.title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.date {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 20px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.header h1 {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.35;
+}
+
+.header p {
+  margin: 6px 0 0;
+}

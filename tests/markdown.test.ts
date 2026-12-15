@@ -9,7 +9,7 @@ const html = (text: string) => renderToStaticMarkup(createElement(Markdown, { te
 test("markdown: blocks and inline marks of a consent text", () => {
   assert.equal(
     html("## 제1조\n\n첫 줄\n이어지는 줄\n\n- **필수:** 이메일\n- 닉네임\n\n1. 하나\n2. 둘\n\n> 예시 문서\n\n---"),
-    "<div><h3>제1조</h3><p>첫 줄 이어지는 줄</p><ul><li><strong>필수:</strong> 이메일</li><li>닉네임</li></ul>"
+    "<div class=\"prose\"><h3>제1조</h3><p>첫 줄 이어지는 줄</p><ul><li><strong>필수:</strong> 이메일</li><li>닉네임</li></ul>"
       + "<ol><li>하나</li><li>둘</li></ol><blockquote><p>예시 문서</p></blockquote><hr/></div>",
   );
 });
