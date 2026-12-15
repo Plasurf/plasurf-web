@@ -61,7 +61,7 @@ test("an edit that leaves neither text nor photos fails and keeps the post", () 
   fails(() => store.updatePost(post.id, { text: "   ", photoIds: [] }), "POST_EMPTY");
   assert.equal(store.getPost(post.id).text, "지우면 안 되는 글");
   fails(() => store.updatePost(post.id, { text: "가".repeat(2001) }), "POST_TOO_LONG");
-  fails(() => store.updatePost(post.id, { photoIds: ["foreign"] }), "MEDIA_NOT_AVAILABLE");
+  fails(() => store.updatePost(post.id, { photoIds: ["foreign"] }), "VALIDATION_FAILED");
   fails(() => store.updatePost(post.id, { text: "다른 장소", placeId: "p2" } as never), "VALIDATION_FAILED");
   assert.equal(store.getPost(post.id).place.id, "p1");
 });

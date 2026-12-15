@@ -28,8 +28,6 @@ export abstract class ProfilesStore extends AccountsStore {
       const problem = usernameProblem(name);
       if (problem) throw new DataError("USERNAME_INVALID", problem, "invalid");
       if (name !== next.username) {
-        if (this.usernameTaken(name))
-          throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
         released = next.username;
         next.username = name;
       }
@@ -45,15 +43,11 @@ export abstract class ProfilesStore extends AccountsStore {
       if (textLength(bio) > MAX_BIO) throw tooLong("BIO_TOO_LONG", "소개는", MAX_BIO);
       next.bio = bio || null;
     }
-    if (patch.photoId !== undefined) {
-      if (patch.photoId === null) next.photo = null;
-      else {
-        const media = this.db.media[patch.photoId];
-        if (!media || media.profileId !== account.profile.id)
-          throw new DataError("MEDIA_NOT_AVAILABLE", "사용할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
-        next.photo = { id: patch.photoId, url: media.url };
-      }
-    }
+    if (patch.photoId !== undefined)
+      next.photo = patch.photoId === null ? null : this.attachable(account, [patch.photoId])[0];
+    // Checked last (API: 입력 → 사진 → 사용자명 사용 여부).
+    if (released && this.usernameTaken(next.username))
+      throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
     if (patch.visibility) next.visibility = patch.visibility;
     const previous = account.profile;
     account.profile = next;

@@ -164,6 +164,12 @@ export abstract class DevStore extends MediaStore {
     this.write();
   }
 
+  /** The next photo attachment answers 409 MEDIA_NOT_READY. */
+  setMediaNotReady(on: boolean) {
+    this.settings().mediaNotReady = on;
+    this.write();
+  }
+
   // ---- Profiles (policy: 여러 프로필 사용) ----
 
   /** Add profiles with made-up names up to `count` in all (at most MAX_PROFILES). */
