@@ -52,7 +52,9 @@ export function SignupScreen() {
       {legal && (
         <Modal title={legal.title} onClose={() => setLegal(undefined)} wide>
           <p className={`muted ${documentStyles.version}`}>{legal.version} 버전</p>
-          <ConsentDocumentText code={legal.key} version={legal.version} />
+          <div className={documentStyles.scroll} role="region" tabIndex={0} aria-label={`${legal.title} 원문`}>
+            <ConsentDocumentText code={legal.key} version={legal.version} />
+          </div>
           <div className="modal-actions">
             <button className="button" onClick={() => setLegal(undefined)}>
               확인
