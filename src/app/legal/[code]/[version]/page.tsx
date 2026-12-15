@@ -1,4 +1,4 @@
-import { ConsentDocumentScreen } from "@/features/auth/components/consent-document-screen";
+import { ConsentDocumentScreen } from "@/features/auth/components/consent-document";
 
 /** A published consent document version: the sign-up's documentUrl `/legal/{code}/{version}`. */
 export default async function ConsentDocumentPage({

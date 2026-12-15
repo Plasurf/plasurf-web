@@ -1,6 +1,22 @@
-.root {
-  display: grid;
-  gap: 20px;
+.page {
+  width: min(720px, 100%);
+  margin: 0 auto;
+  padding: 28px 20px 56px;
+}
+
+.brand {
+  display: inline-block;
+  margin-bottom: 32px;
+}
+
+.brand img {
+  height: 30px;
+}
+
+.header {
+  margin-bottom: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
 
 .header h1 {
@@ -59,4 +75,8 @@
   border: 0;
   border-top: 1px solid var(--line);
   margin: 20px 0;
+}
+
+.version {
+  margin: 0 0 16px;
 }
