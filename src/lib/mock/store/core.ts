@@ -31,6 +31,8 @@ export function profileUnavailable() {
 /** The mock store's state, persistence and helpers shared by every area. */
 export abstract class StoreCore {
   protected db: Database;
+  /** Uploads issued but not yet checked and converted (the fake API's media status pending). */
+  readonly pendingMedia = new Set<string>();
 
   constructor(private storage: Storage) {
     this.db = StoreCore.open(storage.getItem(STORAGE_KEY));
@@ -437,7 +439,7 @@ export abstract class StoreCore {
 
   protected otherProfile(account: Account, id: string) {
     if (id === account.profile.id)
-      throw new DataError("SELF_RELATIONSHIP", "내 프로필에는 할 수 없는 동작이에요.", "invalid");
+      throw new DataError("SELF_RELATIONSHIP", "내 프로필에는 할 수 없는 동작이에요.", "forbidden");
     if (!this.profileInfo(id)) throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
   }
 
@@ -459,15 +461,33 @@ export abstract class StoreCore {
         ids.some((id) => typeof id !== "string")) {
       throw new DataError("VALIDATION_FAILED", `사진은 중복 없이 최대 ${limit}장까지 첨부할 수 있어요.`, "invalid");
     }
-    return ids.map((id) => {
+    return this.attachable(account, ids, (id) => Object.values(account.records)
+      .flatMap((record) => record.representativeRecord?.photos ?? [])
+      .find((photo) => photo.id === id));
+  }
+
+  /**
+   * Images to attach (API: 첨부 사진). Missing, someone else's or failed images
+   * are 400 VALIDATION_FAILED; then any still being prepared is 409
+   * MEDIA_NOT_READY. `kept` finds images already attached elsewhere.
+   */
+  protected attachable(account: Account, ids: string[], kept: (id: string) => MediaRef | undefined = () => undefined): MediaRef[] {
+    const refs = ids.map((id) => {
+      if (this.pendingMedia.has(id)) return "pending" as const;
       const media = this.db.media[id];
-      if (media?.profileId === account.profile.id) return { id, url: media.url };
-      const attached = Object.values(account.records)
-        .flatMap((record) => record.representativeRecord?.photos ?? [])
-        .find((photo) => photo.id === id);
-      if (attached) return attached;
-      throw new DataError("MEDIA_NOT_AVAILABLE", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
+      return media?.profileId === account.profile.id ? { id, url: media.url } : kept(id);
     });
+    if (refs.some((ref) => ref === undefined))
+      throw new DataError("VALIDATION_FAILED", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
+    // The Mock panel can make the next attachment find its image still being prepared.
+    const forced = ids.length > 0 && !!this.db.dev?.mediaNotReady;
+    if (forced) {
+      this.db.dev!.mediaNotReady = false;
+      this.persist();
+    }
+    if (forced || refs.includes("pending"))
+      throw new DataError("MEDIA_NOT_READY", "사진을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.", "conflict");
+    return refs as MediaRef[];
   }
 
   /**

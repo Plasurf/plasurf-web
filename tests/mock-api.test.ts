@@ -62,7 +62,7 @@ test("multiple posts can link to a place without replacing its single review", a
   await assert.rejects(createPost(engine, { text: "장소 없는 게시글", photoIds: [] }), { code: "NOT_FOUND" });
   await assert.rejects(createPost(engine, { text: "없는 장소", photoIds: [], placeId: "invalid" }), { code: "NOT_FOUND" });
   await assert.rejects(createPost(engine, { text: " ", photoIds: [], placeId: "p1" }), { code: "POST_EMPTY" });
-  await assert.rejects(createPost(engine, { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { code: "MEDIA_NOT_AVAILABLE" });
+  await assert.rejects(createPost(engine, { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { code: "VALIDATION_FAILED" });
 
   const updated = await patchRecord(engine, "p1", {
     representativeRecord: { rating: 5, review: "수정한 장소 리뷰" },
@@ -495,7 +495,7 @@ test("invalid or another account's profile photo leaves all profile fields uncha
       photoId: "missing",
       nickname: "반영되면 안 되는 이름",
     }),
-    { code: "MEDIA_NOT_AVAILABLE" },
+    { code: "VALIDATION_FAILED" },
   );
   assert.deepEqual(await me(engine), before);
   const photo = await engine.uploadMedia(photoUpload());
@@ -520,7 +520,7 @@ test("invalid or another account's profile photo leaves all profile fields uncha
       photoId: photo.id,
       bio: "반영되면 안 되는 소개",
     }),
-    { code: "MEDIA_NOT_AVAILABLE" },
+    { code: "VALIDATION_FAILED" },
   );
   assert.deepEqual(await me(other), original);
 });
@@ -616,7 +616,7 @@ test("photo attachments reject unknown, duplicate and another account's media", 
     patchRecord(engine, "p1", {
       representativeRecord: { photoIds: ["missing"] },
     }),
-    { code: "MEDIA_NOT_AVAILABLE" },
+    { code: "VALIDATION_FAILED" },
   );
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
   snapshot.accounts.other = {
@@ -632,7 +632,7 @@ test("photo attachments reject unknown, duplicate and another account's media", 
     patchRecord(other, "p1", {
       representativeRecord: { photoIds: [uploaded.id] },
     }),
-    { code: "MEDIA_NOT_AVAILABLE" },
+    { code: "VALIDATION_FAILED" },
   );
 });
 

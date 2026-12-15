@@ -66,6 +66,7 @@ route("post", "/media/uploads", ({ engine, body }) => {
   if (problem) throw new DataError("IMAGE_INVALID", problem, "invalid");
   const mediaId = `media-${crypto.randomUUID()}`;
   uploads.set(mediaId, { contentType: body.contentType, status: "pending", errorCode: null });
+  engine.pendingMedia.add(mediaId);
   return {
     mediaId,
     status: "pending" as const,
@@ -101,6 +102,7 @@ export async function receiveUpload(engine: MockEngine, request: Request): Promi
   const upload = uploads.get(mediaId);
   if (!upload || request.method !== "PUT") return new Response(null, { status: 403 });
   const bytes = await request.arrayBuffer();
+  engine.pendingMedia.delete(mediaId);
   try {
     await engine.uploadMedia(new File([bytes], "upload", { type: upload.contentType }), mediaId);
     upload.status = "ready";

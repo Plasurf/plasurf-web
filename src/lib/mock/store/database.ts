@@ -219,6 +219,8 @@ export type DevSettings = {
   storageFull: boolean;
   /** The next social account linking conflicts (it belongs to another account). */
   linkConflict?: boolean;
+  /** The next photo attachment finds its image still being prepared (409 MEDIA_NOT_READY). */
+  mediaNotReady?: boolean;
   outbox: OutboxMail[];
 };
 

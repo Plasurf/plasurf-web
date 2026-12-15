@@ -277,6 +277,10 @@ export function MockPanel() {
             사진 변환 실패
           </label>
           <label className={styles.toggle}>
+            <input type="checkbox" checked={!!state.settings.mediaNotReady} onChange={(event) => act(() => store.setMediaNotReady(event.target.checked))} />
+            다음 사진 첨부는 아직 준비 중 (409 MEDIA_NOT_READY)
+          </label>
+          <label className={styles.toggle}>
             <input type="checkbox" checked={state.settings.storageFull} onChange={(event) => act(() => store.setStorageFull(event.target.checked))} />
             저장 공간 가득 참 (저장·변경 실패)
           </label>
