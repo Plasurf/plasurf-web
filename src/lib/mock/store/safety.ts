@@ -30,8 +30,8 @@ export abstract class SafetyStore extends RelationshipsStore {
     const account = this.account();
     const text = normalizeText(note ?? "");
     if (!REPORT_REASONS.includes(reason))
-      throw new DataError("REPORT_REASON_REQUIRED", "신고 사유를 골라 주세요.", "invalid");
-    if (textLength(text) > MAX_REPORT_NOTE) throw tooLong("REPORT_NOTE_TOO_LONG", "추가 설명은", MAX_REPORT_NOTE);
+      throw new DataError("VALIDATION_FAILED", "신고 사유를 골라 주세요.", "invalid");
+    if (textLength(text) > MAX_REPORT_NOTE) throw tooLong("추가 설명은", MAX_REPORT_NOTE);
     const current = this.reportable(account, target);
     if (current.authorId === account.profile.id)
       throw new DataError("REPORT_OWN_CONTENT", "내 프로필이나 내가 쓴 글은 신고할 수 없어요.", "invalid");

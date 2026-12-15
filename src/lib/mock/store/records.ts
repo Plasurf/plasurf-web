@@ -2,9 +2,9 @@ import type { PlaceRecord, RecordPatch } from "../../data/types";
 import { emptyRecord, places } from "../data";
 import { DataError } from "../../data/errors";
 import type { MyPlaceEntry, OwnReview, FeedReview, Page as DataPage, RecordVisibility, ReviewPatch } from "../../data/types";
-import { normalizeText, textLength, tooLongMessage } from "../../data/text";
+import { normalizeText, textLength } from "../../data/text";
 import { MAX_MEMO, MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "../../data/records";
-import { DEFAULT_PAGE, byId, nameKey } from "./core";
+import { DEFAULT_PAGE, byId, nameKey, tooLong } from "./core";
 import { reviewVersion as versionOf } from "./database";
 import { FeedStore } from "./feed";
 
@@ -145,7 +145,7 @@ function checkPatch(patch: RecordPatch) {
     throw invalid("저장 아이콘을 다시 골라 주세요.");
   if (patch.memo !== undefined && patch.memo !== null) {
     if (typeof patch.memo !== "string") throw invalid();
-    if (textLength(patch.memo) > MAX_MEMO) throw invalid(tooLongMessage("메모는", MAX_MEMO));
+    if (textLength(patch.memo) > MAX_MEMO) throw tooLong("메모는", MAX_MEMO);
   }
   if (patch.visitStatus !== undefined && ![null, "wantToGo", "visited"].includes(patch.visitStatus))
     throw invalid("방문 상태를 다시 골라 주세요.");
@@ -168,7 +168,7 @@ function checkPatch(patch: RecordPatch) {
     throw invalid("별점은 1~5점 사이 0.5점 단위로 입력해 주세요.");
   if (text !== undefined && text !== null) {
     if (typeof text !== "string") throw invalid();
-    if (textLength(text) > MAX_REVIEW_TEXT) throw invalid(tooLongMessage("리뷰는", MAX_REVIEW_TEXT));
+    if (textLength(text) > MAX_REVIEW_TEXT) throw tooLong("리뷰는", MAX_REVIEW_TEXT);
   }
   if (photoIds !== undefined && (!Array.isArray(photoIds) || photoIds.length > MAX_REVIEW_PHOTOS ||
       new Set(photoIds).size !== photoIds.length || photoIds.some((id) => typeof id !== "string")))

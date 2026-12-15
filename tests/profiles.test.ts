@@ -43,8 +43,8 @@ test("nickname and bio are trimmed, NFC-normalized and counted in code points; b
   const profile = store.updateMyProfile({ nickname: "  " + "😀".repeat(20) + " ", bio: " 첫 줄\n둘째 줄 " });
   assert.equal(profile.nickname, "😀".repeat(20));
   assert.equal(profile.bio, "첫 줄\n둘째 줄");
-  fails(() => store.updateMyProfile({ nickname: "😀".repeat(21) }), "NICKNAME_TOO_LONG");
-  fails(() => store.updateMyProfile({ bio: "가".repeat(201) }), "BIO_TOO_LONG");
+  fails(() => store.updateMyProfile({ nickname: "😀".repeat(21) }), "VALIDATION_FAILED");
+  fails(() => store.updateMyProfile({ bio: "가".repeat(201) }), "VALIDATION_FAILED");
   assert.equal(store.updateMyProfile({ nickname: "   " }).nickname, null, "empty means none");
   // A decomposed syllable is stored composed.
   assert.equal(store.updateMyProfile({ nickname: "가" }).nickname, "가");

@@ -24,8 +24,8 @@ function setup() {
   return new MockEngine(storage);
 }
 
-function fails(run: () => unknown, code: string) {
-  assert.throws(run, (error) => error instanceof DataError && error.code === code);
+function fails(run: () => unknown, code: string, kind?: DataError["kind"]) {
+  assert.throws(run, (error) => error instanceof DataError && error.code === code && (!kind || error.kind === kind));
 }
 
 const notifications = async (store: MockEngine) => store.notifications();
@@ -64,7 +64,7 @@ test("received requests wait while private, are decided once, and turning public
   store.decideFollowRequest(waiting[0].id, "approve");
   assert.equal(store.decideFollowRequest(waiting[0].id, "approve").status, "approved", "the same decision again");
   fails(() => store.decideFollowRequest(waiting[0].id, "reject"), "FOLLOW_REQUEST_RESOLVED");
-  fails(() => store.decideFollowRequest(waiting[1].id, "cancel"), "FOLLOW_REQUEST_NOT_YOURS");
+  fails(() => store.decideFollowRequest(waiting[1].id, "cancel"), "FORBIDDEN");
   const handled = (await notifications(store)).items.find((item) => item.actor?.id === waiting[0].from.id);
   assert.equal(handled?.followRequestId, null, "a decided request keeps its notice without an action");
 
@@ -76,7 +76,7 @@ test("received requests wait while private, are decided once, and turning public
 
 test("close friends must be followed and unfollowing removes the designation for good", () => {
   const store = setup();
-  fails(() => store.setCloseFriend("suggested-hana", true), "FOLLOW_REQUIRED");
+  fails(() => store.setCloseFriend("suggested-hana", true), "FORBIDDEN", "forbidden");
   store.setCloseFriend("friend-1", true);
   assert.equal(store.relationship("friend-1").closeFriend, true);
   store.unfollow("friend-1");
@@ -90,7 +90,7 @@ test("blocking ends relationships, hides records and search, and unblocking rest
   store.setBlocked("friend-1", true);
   assert.deepEqual(store.relationship("friend-1"), { follow: "none", requestId: null, closeFriend: false, blocked: true });
   await assert.rejects(savedPlaces(store, "friend-1"));
-  fails(() => store.follow("friend-1"), "FOLLOW_UNAVAILABLE");
+  fails(() => store.follow("friend-1"), "FORBIDDEN", "forbidden");
   const [blocked] = store.blockedProfiles();
   assert.equal(blocked.id, "friend-1");
   const search = store.searchProfiles(blocked.username);
@@ -120,7 +120,7 @@ test("reports are tied to the content version the reporter saw", async () => {
 
   const friend = { kind: "profile", profileId: "friend-1" } as const;
   const friendVersion = store.reportSnapshot(friend).version;
-  fails(() => store.report({ target: friend, version: friendVersion, reason: "nope" as never }), "REPORT_REASON_REQUIRED");
+  fails(() => store.report({ target: friend, version: friendVersion, reason: "nope" as never }), "VALIDATION_FAILED");
   fails(() => store.report({ target: { kind: "profile", profileId: "profile-demo" }, version: "1", reason: "spam" }), "REPORT_OWN_CONTENT");
   store.report({ target: friend, version: friendVersion, reason: "impersonation" });
 });
@@ -133,7 +133,7 @@ test("report notes are counted in code points after trimming and NFC (공통 입
   assert.equal(textLength(` ${"😀".repeat(1000)} `), 1000);
   store.report({ target, version, reason: "other", note: "😀".repeat(1000) });
   const other = { kind: "profile", profileId: "friend-3" } as const;
-  fails(() => store.report({ target: other, version: store.reportSnapshot(other).version, reason: "other", note: "😀".repeat(1001) }), "REPORT_NOTE_TOO_LONG");
+  fails(() => store.report({ target: other, version: store.reportSnapshot(other).version, reason: "other", note: "😀".repeat(1001) }), "VALIDATION_FAILED");
   // A decomposed Hangul syllable (2 code points) is one after NFC.
   assert.equal(textLength("\u1100\u1161"), 1);
 });
@@ -152,7 +152,7 @@ test("opening one notification reads it; listing them does not", async () => {
   assert.equal(after.items.find((item) => item.id === opened.id)?.read, true);
   store.openNotification(opened.id);
   assert.equal((await notifications(store)).unreadCount, after.unreadCount, "opening twice counts once");
-  fails(() => store.openNotification("missing"), "NOTIFICATION_NOT_FOUND");
+  fails(() => store.openNotification("missing"), "NOT_FOUND");
 });
 
 test("a review seen on a public profile I don't follow can be reported", async () => {

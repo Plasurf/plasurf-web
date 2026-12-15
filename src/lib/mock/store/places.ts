@@ -22,7 +22,7 @@ export abstract class PlacesStore extends RecordsStore {
     const term = nameKey(q);
     // An empty categoryCode is a code no place has, not an omitted one.
     if ((!term && categoryCode === undefined) || textLength(term) > MAX_PLACE_QUERY)
-      throw new DataError("SEARCH_QUERY_REQUIRED", "장소 이름을 입력해 주세요.", "invalid");
+      throw new DataError("VALIDATION_FAILED", "장소 이름을 입력해 주세요.", "invalid");
     const rank = (place: Place) => {
       const name = nameKey(place.name);
       return name === term ? 0 : name.startsWith(term) ? 1 : 2;

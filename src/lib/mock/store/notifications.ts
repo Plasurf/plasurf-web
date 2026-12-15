@@ -55,7 +55,7 @@ export abstract class NotificationsStore extends PlacesStore {
   openNotification(id: string): Notification {
     const account = this.account();
     const item = this.notificationItems(account).find((candidate) => candidate.id === id);
-    if (!item) throw new DataError("NOTIFICATION_NOT_FOUND", "알림을 찾을 수 없어요.", "notFound");
+    if (!item) throw new DataError("NOT_FOUND", "알림을 찾을 수 없어요.", "notFound");
     account.readNotificationIds ??= [];
     if (!account.readNotificationIds.includes(id)) {
       account.readNotificationIds.push(id);

@@ -24,7 +24,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
     const account = this.account();
     this.otherProfile(account, id);
     if (this.blocked(account, id))
-      throw new DataError("FOLLOW_UNAVAILABLE", "차단한 프로필은 팔로우할 수 없어요.", "conflict");
+      throw new DataError("FORBIDDEN", "차단한 프로필은 팔로우할 수 없어요.", "forbidden");
     if (account.followingIds.includes(id)) return "following";
     if (this.isPrivate(id)) {
       if (!this.pendingRequest(account.profile.id, id)) {
@@ -86,7 +86,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
     if (!request || (!received && !sent))
       throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
     if (received ? decision === "cancel" : decision !== "cancel")
-      throw new DataError("FOLLOW_REQUEST_NOT_YOURS", "이 요청을 처리할 수 없어요.", "forbidden");
+      throw new DataError("FORBIDDEN", "이 요청을 처리할 수 없어요.", "forbidden");
     // The other side hidden or a block either way: as if there were no request.
     const other = received ? request.senderId : request.recipientId;
     if (this.hidden(other) || this.blocked(account, other))
@@ -116,7 +116,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
     const account = this.account();
     this.otherProfile(account, id);
     if (closeFriend && !account.followingIds.includes(id))
-      throw new DataError("FOLLOW_REQUIRED", "내가 팔로우한 프로필만 친한 친구로 지정할 수 있어요.", "conflict");
+      throw new DataError("FORBIDDEN", "내가 팔로우한 프로필만 친한 친구로 지정할 수 있어요.", "forbidden");
     account.closeFriendIds = closeFriend
       ? [...new Set([...account.closeFriendIds, id])]
       : account.closeFriendIds.filter((item) => item !== id);

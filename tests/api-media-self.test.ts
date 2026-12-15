@@ -88,7 +88,7 @@ test("profile edit checks the photo before whether the username is free", async 
 test("relationship requests aimed at the current profile itself are 403", async () => {
   useEngine();
   const { id } = await profiles.me();
-  const forbidden = fails("SELF_RELATIONSHIP", "forbidden");
+  const forbidden = fails("FORBIDDEN", "forbidden");
   await assert.rejects(relationships.get(id), forbidden);
   await assert.rejects(relationships.follow(id), forbidden);
   await assert.rejects(relationships.unfollow(id), forbidden);
