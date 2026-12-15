@@ -1,16 +1,16 @@
 "use client";
 import Link from "next/link";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, Megaphone } from "lucide-react";
 import { Modal } from "@/shared/ui/components";
 
-/** 더 보기: profile settings and logout. */
+/** 더 보기: notices and logout (profile settings live on the profile page). */
 export function MoreMenu({ onClose, onLogout }: { onClose: () => void; onLogout: () => void }) {
   return (
     <Modal title="더 보기" onClose={onClose}>
       <div className="action-list">
-        <Link href="/profile" onClick={onClose}>
-          <UserRound size={19} />
-          프로필 설정
+        <Link href="/notices" onClick={onClose}>
+          <Megaphone size={19} />
+          공지사항
         </Link>
         <button onClick={onLogout}>
           <LogOut size={19} />

@@ -1,13 +1,13 @@
 import { Fragment, type ReactNode } from "react";
 
 /**
- * Renders the plain Markdown of published documents (consent texts) as React
+ * Renders the plain Markdown of published documents (consent texts, notices) as React
  * elements, never as HTML: headings, paragraphs, lists, quotes, rules, and
  * **bold**, *emphasis*, `code` and [links](https://…) inside them. Raw HTML in
  * the text shows as text.
  */
 export function Markdown({ text, className }: { text: string; className?: string }) {
-  return <div className={className}>{blocks(text.replace(/\r\n?/g, "\n"))}</div>;
+  return <div className={className ? `prose ${className}` : "prose"}>{blocks(text.replace(/\r\n?/g, "\n"))}</div>;
 }
 
 type Block =

@@ -3,7 +3,8 @@ import { useRefreshSession } from "@/features/auth/hooks";
 
 import { useState } from "react";
 import { TabList } from "@/shared/ui/tabs";
-import { LogOut, UserX } from "lucide-react";
+import { LogOut, Megaphone, UserX } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { accounts } from "@/lib/data/accounts";
 import type { MyProfile } from "@/lib/data/types";
@@ -130,6 +131,11 @@ export function ProfileSettings({
             </div>
           ) : (
             <>
+              {/* Mobile has no 더 보기 menu; notices are reached from here too. */}
+              <Link href="/notices" className={styles.logout}>
+                <Megaphone size={18} />
+                공지사항
+              </Link>
               <button type="button" className={styles.logout} onClick={() => setConfirming(true)}>
                 <LogOut size={18} />
                 로그아웃

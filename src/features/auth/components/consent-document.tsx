@@ -20,7 +20,7 @@ export function ConsentDocumentText({ code, version }: { code: string; version: 
         action={<button className="button" onClick={() => void query.refetch()}>다시 시도</button>}
       />
     );
-  return <Markdown text={query.data.content} className={styles.body} />;
+  return <Markdown text={query.data.content} />;
 }
 
 /** The documentUrl page (`/legal/{code}/{version}`): the text alone, readable without signing in. */
