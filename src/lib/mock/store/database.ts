@@ -97,6 +97,8 @@ export type StoredFollowRequest = {
   createdAt: string;
   /** Decided by the recipient (not by turning public): keeps its notification. */
   decidedByRecipient?: true;
+  /** Ended by a block: the recipient keeps the notification, without an action. */
+  endedByBlock?: true;
 };
 export type StoredReport = {
   id: string;

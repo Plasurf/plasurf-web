@@ -328,7 +328,9 @@ export abstract class StoreCore {
     const { id, username, nickname, photo, bio, followerCount, followingCount } = info;
     // Counts follow the lists' visibility (policy: 저장 수와 관계 수).
     const visible = this.listsVisible(viewer, id);
-    return { id, username, nickname, photo, bio, followerCount: visible ? followerCount : null, followingCount: visible ? followingCount : null };
+    // A block either way shows only the ProfileRef part: no bio.
+    const bioShown = id === viewer.profile.id || !this.blocked(viewer, id) ? bio : null;
+    return { id, username, nickname, photo, bio: bioShown, followerCount: visible ? followerCount : null, followingCount: visible ? followingCount : null };
   }
 
   /** Access to a profile's records: blocks and private profiles keep them. */
@@ -437,10 +439,37 @@ export abstract class StoreCore {
       request.senderId === senderId && request.recipientId === recipientId && request.state === "pending");
   }
 
-  protected otherProfile(account: Account, id: string) {
+  /**
+   * The target of a relationship request: hidden ones (withdrawing account,
+   * restricted profile) are 404 like missing ones; unblocking takes any that exists.
+   */
+  protected otherProfile(account: Account, id: string, { hiddenToo = false } = {}) {
     if (id === account.profile.id)
       throw new DataError("SELF_RELATIONSHIP", "내 프로필에는 할 수 없는 동작이에요.", "forbidden");
-    if (!this.profileInfo(id)) throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+    if (!this.profileInfo(id) || (!hiddenToo && this.hidden(id)))
+      throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+  }
+
+  /** Not shown to others: the account is withdrawing or the profile is restricted. */
+  protected hidden(id: string) {
+    return this.withdrawn(id) || !!this.accountForProfile(id)?.profile.restricted;
+  }
+
+  /**
+   * Approves a waiting request (by the recipient or by turning public): the
+   * sender follows the recipient and hears about it (FOLLOW_REQUEST_APPROVED).
+   */
+  protected approveFollowRequest(request: StoredFollowRequest) {
+    request.state = "approved";
+    const sender = this.accountForProfile(request.senderId);
+    if (sender && !sender.followingIds.includes(request.recipientId)) {
+      sender.followingIds = [...sender.followingIds, request.recipientId];
+      sender.profile.followingCount = sender.followingIds.length;
+    }
+    (this.db.events ??= []).push({
+      id: `event-${crypto.randomUUID()}`, kind: "followRequestApproved", actorId: request.recipientId,
+      recipientId: request.senderId, createdAt: new Date(this.now()).toISOString(),
+    });
   }
 
 

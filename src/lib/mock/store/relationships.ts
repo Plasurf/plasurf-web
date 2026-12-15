@@ -8,14 +8,15 @@ export abstract class RelationshipsStore extends NotificationsStore {
   relationship(id: string): Relationship {
     const account = this.account();
     this.otherProfile(account, id);
-    const blocked = this.blocked(account, id);
-    const following = !blocked && account.followingIds.includes(id);
-    const request = blocked ? undefined : this.pendingRequest(account.profile.id, id);
+    const eitherWay = this.blocked(account, id);
+    const following = !eitherWay && account.followingIds.includes(id);
+    const request = eitherWay ? undefined : this.pendingRequest(account.profile.id, id);
     return {
       follow: following ? "following" : request ? "requested" : "none",
       requestId: request?.id ?? null,
       closeFriend: following && account.closeFriendIds.includes(id),
-      blocked,
+      // Only my own block: being blocked is not shown.
+      blocked: account.blockedIds.includes(id),
     };
   }
 
@@ -39,6 +40,11 @@ export abstract class RelationshipsStore extends NotificationsStore {
       return "requested";
     }
     this.updateFollowing(account, [...account.followingIds, id], account.closeFriendIds);
+    (this.db.events ??= []).push({
+      id: `event-${crypto.randomUUID()}`, kind: "followerAdded", actorId: account.profile.id,
+      recipientId: id, createdAt: new Date(this.now()).toISOString(),
+    });
+    this.persist();
     return "following";
   }
 
@@ -64,8 +70,11 @@ export abstract class RelationshipsStore extends NotificationsStore {
         // Received requests only wait while the profile is private.
         ? request.recipientId === account.profile.id && account.profile.visibility === "private"
         : request.senderId === account.profile.id))
-      .filter((request) => !this.blocked(account, direction === "received" ? request.senderId : request.recipientId))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .filter((request) => {
+        const other = direction === "received" ? request.senderId : request.recipientId;
+        return !this.blocked(account, other) && !this.hidden(other);
+      })
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
       .map((request) => this.followRequest(request));
   }
 
@@ -78,9 +87,18 @@ export abstract class RelationshipsStore extends NotificationsStore {
       throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
     if (received ? decision === "cancel" : decision !== "cancel")
       throw new DataError("FOLLOW_REQUEST_NOT_YOURS", "이 요청을 처리할 수 없어요.", "forbidden");
-    if (request.state !== "pending")
-      throw new DataError("FOLLOW_REQUEST_ALREADY_HANDLED", "이미 처리된 팔로우 요청이에요.", "conflict");
-    request.state = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "cancelled";
+    // The other side hidden or a block either way: as if there were no request.
+    const other = received ? request.senderId : request.recipientId;
+    if (this.hidden(other) || this.blocked(account, other))
+      throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
+    const target = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "cancelled";
+    if (request.state !== "pending") {
+      // The same decision again answers the current state; another one lost the race.
+      if (request.state === target) return this.followRequest(request);
+      throw new DataError("FOLLOW_REQUEST_RESOLVED", "이미 처리된 팔로우 요청이에요.", "conflict");
+    }
+    if (target === "approved") this.approveFollowRequest(request);
+    else request.state = target;
     if (received) request.decidedByRecipient = true;
     this.persist();
     return this.followRequest(request);
@@ -88,8 +106,9 @@ export abstract class RelationshipsStore extends NotificationsStore {
 
   closeFriends(): ProfileRef[] {
     const account = this.account();
-    return account.closeFriendIds
-      .filter((id) => account.followingIds.includes(id))
+    // Newest designation first (ids are kept in designation order).
+    return [...account.closeFriendIds].reverse()
+      .filter((id) => account.followingIds.includes(id) && !this.hidden(id) && !this.blocked(account, id))
       .flatMap((id) => this.summaryOf(id) ?? []);
   }
 
@@ -105,12 +124,14 @@ export abstract class RelationshipsStore extends NotificationsStore {
   }
 
   blockedProfiles(): ProfileRef[] {
-    return this.account().blockedIds.flatMap((id) => this.summaryOf(id) ?? []);
+    // Newest block first (ids are kept in block order).
+    return [...this.account().blockedIds].reverse().flatMap((id) => this.summaryOf(id) ?? []);
   }
 
   setBlocked(id: string, blocked: boolean) {
     const account = this.account();
-    this.otherProfile(account, id);
+    // Unblocking takes anyone in the block list, hidden or not.
+    this.otherProfile(account, id, { hiddenToo: !blocked });
     if (!blocked) {
       account.blockedIds = account.blockedIds.filter((item) => item !== id);
       this.persist();
@@ -124,8 +145,12 @@ export abstract class RelationshipsStore extends NotificationsStore {
     account.profile.followingCount = account.followingIds.length;
     for (const request of this.db.followRequests) {
       if (request.state !== "pending") continue;
+      // Both ways end as cancelled; a received one keeps its notification, without an action.
       if (request.senderId === account.profile.id && request.recipientId === id) request.state = "cancelled";
-      if (request.senderId === id && request.recipientId === account.profile.id) request.state = "rejected";
+      if (request.senderId === id && request.recipientId === account.profile.id) {
+        request.state = "cancelled";
+        request.endedByBlock = true;
+      }
     }
     this.persist();
   }

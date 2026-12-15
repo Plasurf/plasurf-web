@@ -47,7 +47,8 @@ test("following a private profile sends one pending request that the sender can 
   await assert.rejects(savedPlaces(store, "suggested-taeo"));
 
   assert.equal(store.decideFollowRequest(requestId!, "cancel").status, "cancelled");
-  fails(() => store.decideFollowRequest(requestId!, "cancel"), "FOLLOW_REQUEST_ALREADY_HANDLED");
+  // The same decision again answers the current state.
+  assert.equal(store.decideFollowRequest(requestId!, "cancel").status, "cancelled");
   assert.equal(store.relationship("suggested-taeo").follow, "none");
 });
 
@@ -61,7 +62,8 @@ test("received requests wait while private, are decided once, and turning public
 
   const before = await followerCount(store);
   store.decideFollowRequest(waiting[0].id, "approve");
-  fails(() => store.decideFollowRequest(waiting[0].id, "reject"), "FOLLOW_REQUEST_ALREADY_HANDLED");
+  assert.equal(store.decideFollowRequest(waiting[0].id, "approve").status, "approved", "the same decision again");
+  fails(() => store.decideFollowRequest(waiting[0].id, "reject"), "FOLLOW_REQUEST_RESOLVED");
   fails(() => store.decideFollowRequest(waiting[1].id, "cancel"), "FOLLOW_REQUEST_NOT_YOURS");
   const handled = (await notifications(store)).items.find((item) => item.actor?.id === waiting[0].from.id);
   assert.equal(handled?.followRequestId, null, "a decided request keeps its notice without an action");
@@ -200,4 +202,91 @@ test("guests see OPEN only among map highlights", () => {
   store.logout();
   const kinds = new Set(store.placeHighlights().items.map((item) => item.kind));
   assert.deepEqual([...kinds], ["opened"]);
+});
+
+// ---- API rules (plasurf-docs social.md) between two profiles of one account ----
+
+/** Me (the demo profile) and a second profile I can switch to. */
+function twoProfiles() {
+  const store = setup();
+  const me = store.myProfile().id;
+  const other = store.createProfile({ username: "second.me" }).id;
+  const as = (id: string) => store.switchProfile(id);
+  return { store, me, other, as };
+}
+
+test("blocked is my own block only; a block either way hides the bio", () => {
+  const { store, me, other, as } = twoProfiles();
+  store.updateMyProfile({ bio: "내 소개" });
+  store.setBlocked(other, true);
+  assert.equal(store.relationship(other).blocked, true);
+  as(other);
+  assert.equal(store.relationship(me).blocked, false, "being blocked is not shown");
+  assert.equal(store.relationship(me).follow, "none");
+  assert.equal(store.profileView(me).profile.bio, null);
+});
+
+test("hidden profiles are 404 to relationship requests, except unblocking", () => {
+  const { store, other, as } = twoProfiles();
+  const me = store.myProfile().id;
+  store.setBlocked(other, true);
+  as(other);
+  store.setRestriction({ kind: "profile" }, true);
+  as(me);
+  fails(() => store.relationship(other), "NOT_FOUND");
+  fails(() => store.follow(other), "NOT_FOUND");
+  fails(() => store.setBlocked(other, true), "NOT_FOUND");
+  store.setBlocked(other, false);
+  assert.ok(!store.blockedProfiles().some(({ id }) => id === other));
+});
+
+test("approving makes the sender follow and tells them; a public follow tells the target", async () => {
+  const { store, me, other, as } = twoProfiles();
+  as(other);
+  store.updateMyProfile({ visibility: "private" });
+  as(me);
+  assert.equal(store.follow(other), "requested");
+  as(other);
+  const [request] = store.followRequests("received");
+  store.decideFollowRequest(request.id, "approve");
+  as(me);
+  assert.equal(store.relationship(other).follow, "following");
+  const approved = (await notifications(store)).items.find((item) => item.kind === "followRequestApproved" && item.actor?.id === other);
+  assert.ok(approved, "the sender hears about the approval");
+
+  // Follow back a public profile: the target gets FOLLOWER_ADDED.
+  as(other);
+  assert.equal(store.follow(me), "following");
+  as(me);
+  const added = (await notifications(store)).items.find((item) => item.kind === "followerAdded" && item.actor?.id === other);
+  assert.ok(added);
+});
+
+test("a block cancels waiting requests; the received notice stays without actor or action", async () => {
+  const { store, me, other, as } = twoProfiles();
+  as(other);
+  store.updateMyProfile({ visibility: "private" });
+  as(me);
+  store.follow(other);
+  as(other);
+  const [request] = store.followRequests("received");
+  store.setBlocked(me, true);
+  const notice = (await notifications(store)).items.find((item) => item.id === `notification-${request.id}`);
+  assert.ok(notice, "the notification stays");
+  assert.equal(notice.actor, null);
+  assert.equal(notice.followRequestId, null);
+  assert.equal(store.openNotification(notice.id).read, true, "and can still be read");
+  as(me);
+  assert.equal(store.followRequests("sent").length, 0);
+  assert.equal(store.relationship(other).follow, "none");
+});
+
+test("close friends and blocks list the newest first", () => {
+  const store = setup();
+  store.setCloseFriend("friend-1", true);
+  store.setCloseFriend("friend-2", true);
+  assert.deepEqual(store.closeFriends().map(({ id }) => id), ["friend-2", "friend-1"]);
+  store.setBlocked("suggested-hana", true);
+  store.setBlocked("suggested-taeo", true);
+  assert.deepEqual(store.blockedProfiles().map(({ id }) => id), ["suggested-taeo", "suggested-hana"]);
 });
