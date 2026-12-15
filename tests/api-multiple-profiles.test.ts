@@ -195,3 +195,24 @@ test("switching to a profile deleted elsewhere is refused; the tab keeps its pro
   setMockEngine(undefined);
 });
 
+
+test("deleting a non-default profile ignores a replacement sent with it", async () => {
+  useEngine();
+  const first = await profiles.me();
+  const second = await profiles.create({ username: "keeps.default" });
+  await profiles.setDefault(second.id);
+  const sent = await profiles.sendDeletionCode(first.id);
+  await profiles.delete(first.id, { challengeId: sent.challengeId, code: DEMO_CODE, replacementDefaultProfileId: "not-a-profile" });
+  const left = await profiles.mine();
+  assert.deepEqual(left.map(({ id }) => id), [second.id]);
+});
+
+test("deletion codes over the limit answer 429 with Retry-After", async () => {
+  useEngine();
+  await profiles.create({ username: "limit.check" });
+  const { id } = await profiles.me();
+  for (let i = 0; i < 5; i++) await profiles.sendDeletionCode(id);
+  await assert.rejects(profiles.sendDeletionCode(id), (error: unknown) =>
+    error instanceof DataError && error.code === "EMAIL_CHALLENGE_RATE_LIMITED" &&
+    !!error.retryAfterSeconds && error.retryAfterSeconds > 0 && error.retryAfterSeconds <= 600);
+});

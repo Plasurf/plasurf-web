@@ -70,6 +70,9 @@ export abstract class RecordsStore extends FeedStore {
     // Policy: a record starts PUBLIC when first created (memo-only too) and keeps its value.
     if (next.visibility === null) next.visibility = "public";
     account.records[placeId] = next;
+    account.savedAt ??= {};
+    if (!next.saved) delete account.savedAt[placeId];
+    else if (!current.saved) account.savedAt[placeId] = new Date(this.now()).toISOString();
     this.persist();
     return withVersion(next);
   }

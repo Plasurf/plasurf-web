@@ -77,8 +77,9 @@ export abstract class ProfilesStore extends AccountsStore {
       else candidates.set(profile.id, profile);
     }
     const matches = [...candidates.values()]
-      .filter(({ id, username }) => username.includes(term) && !this.blocked(viewer, id))
-      .sort((a, b) => Number(b.username === term) - Number(a.username === term) || a.username.localeCompare(b.username))
+      // Prefix match, in code point order of the username (API: 프로필 검색).
+      .filter(({ id, username }) => username.startsWith(term) && !this.blocked(viewer, id))
+      .sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0))
       .map(profileSummary);
     return this.page(matches, cursor, 20);
   }
@@ -88,8 +89,9 @@ export abstract class ProfilesStore extends AccountsStore {
     this.visibleProfile(viewer, id);
     if (!this.listsVisible(viewer, id))
       throw new DataError("CONNECTIONS_HIDDEN", "이 목록은 비공개예요.", "forbidden");
-    const people = this.connectionIds(id, direction)
-      .filter((personId) => !this.blocked(viewer, personId))
+    // Newest follow first (ids are kept in follow order); only profiles I can see.
+    const people = [...this.connectionIds(id, direction)].reverse()
+      .filter((personId) => !this.blocked(viewer, personId) && !this.hidden(personId))
       .flatMap((personId) => {
         const info = this.profileInfo(personId);
         return info ? [this.viewOf(viewer, info)] : [];
@@ -122,15 +124,23 @@ export abstract class ProfilesStore extends AccountsStore {
     };
   }
 
-  profileSavedPlaces(id: string): SavedPlace[] {
+  /**
+   * A profile's saved places I can see, newest save first then place ID
+   * descending; `q` matches the name like my records list (NFC, any case).
+   */
+  profileSavedPlaces(id: string, query = ""): SavedPlace[] {
     const viewer = this.account();
     const owner = this.recordOwner(viewer, id);
+    const term = normalizeText(query).toLowerCase();
+    const savedAt = (placeId: string) => owner?.savedAt?.[placeId] ?? "";
     return places
+      .filter((place) => !term || normalizeText(place.name).toLowerCase().includes(term))
       .filter((place) => {
         if (!owner) return savedByProfile(id, place.id);
         const record = owner.records[place.id];
         return record?.saved && this.canReadPlaceRecord(viewer, owner, record);
       })
+      .sort((a, b) => savedAt(b.id).localeCompare(savedAt(a.id)) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
       .map(({ id: placeId, name, address, position, primaryType, businessStatus, photo }) => ({
         id: placeId, name, address, position, primaryType, businessStatus, photo,
         effectiveIconCode: owner?.records[placeId]?.savedPlaceIconCode ?? primaryType.iconCode,
@@ -227,8 +237,11 @@ export abstract class ProfilesStore extends AccountsStore {
     this.db.withdrawalSends ??= {};
     const sendsKey = `profile:${accountId}`;
     const recent = (this.db.withdrawalSends[sendsKey] ?? []).filter((at) => now - at < SIGNUP_CODE_MINUTES * 60_000);
-    if (recent.length >= SIGNUP_SENDS_PER_10_MINUTES)
-      throw new DataError("EMAIL_CHALLENGE_RATE_LIMITED", "인증 메일은 10분에 5번까지 보낼 수 있어요. 잠시 후 다시 요청해 주세요.", "invalid");
+    if (recent.length >= SIGNUP_SENDS_PER_10_MINUTES) {
+      // Retry-After: until the oldest send in the window leaves it.
+      const wait = Math.max(1, Math.ceil((Math.min(...recent) + SIGNUP_CODE_MINUTES * 60_000 - now) / 1000));
+      throw new DataError("EMAIL_CHALLENGE_RATE_LIMITED", "인증 메일은 10분에 5번까지 보낼 수 있어요. 잠시 후 다시 요청해 주세요.", "invalid", wait);
+    }
     this.db.withdrawalSends[sendsKey] = [...recent, now];
     const challenge = { id: `challenge-${crypto.randomUUID()}`, accountId, email: owner.email, expiresAt: now + SIGNUP_CODE_MINUTES * 60_000, attempts: 0, profileId };
     this.db.profileDeletionChallenge = challenge;
@@ -261,7 +274,9 @@ export abstract class ProfilesStore extends AccountsStore {
     const now = this.now();
     // The owner entry keeps the sign-in methods: another profile moves into it.
     if (key === accountId) {
-      const movingKey = keys.find((item) => item !== accountId && this.db.accounts[item].profile.id === (replacement ?? this.db.accounts[item].profile.id))!;
+      // The new default moves in; deleting a non-default profile ignores the value sent.
+      const wanted = isDefault ? replacement : undefined;
+      const movingKey = keys.find((item) => item !== accountId && (!wanted || this.db.accounts[item].profile.id === wanted))!;
       const moving = this.db.accounts[movingKey];
       const { email, password, providers, withdrawal, defaultProfileId } = removed;
       this.db.accounts[accountId] = { ...moving, ownerId: undefined, email, password, providers, withdrawal, defaultProfileId };
