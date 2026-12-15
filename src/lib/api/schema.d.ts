@@ -417,6 +417,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/consent-documents/{code}/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 동의 문서의 특정 버전 원문 조회
+         * @description 로그인과 가입 쿠키 없이 코드와 버전이 정확히 일치하는 게시 원문을 읽는다. 가입에 적용 중인 버전이 아니어도 게시된 원문을 보관하고 있으면 반환한다. 인증 여부와 관계없이 같은 공개 응답을 반환한다.
+         */
+        get: operations["getConsentDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/signup-sessions/current/email-challenges": {
         parameters: {
             query?: never;
@@ -1399,8 +1419,19 @@ export interface components {
             version: string;
             /** @description 이 문서 버전의 표시 제목. */
             title: string;
-            /** Format: uri-reference */
+            /**
+             * Format: uri-reference
+             * @description 이 문서 버전의 원문을 보여 주는 회원 웹의 상대 경로 `/legal/{code}/{version}`.
+             */
             documentUrl: string;
+        };
+        ConsentDocumentContent: {
+            code: string;
+            version: string;
+            /** @description 이 문서 버전의 표시 제목. */
+            title: string;
+            /** @description 게시된 원문을 담은 Markdown 문자열. */
+            content: string;
         };
         SignupSession: {
             /** Format: date-time */
@@ -2032,7 +2063,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidRequest"];
-            /** @description 이메일 또는 비밀번호가 올바르지 않거나 탈퇴 복구 기한이 끝나 로그인할 수 없다. */
+            /** @description 이메일 또는 비밀번호가 올바르지 않거나 탈퇴 복구 기한이 끝나 로그인할 수 없다(INVALID_CREDENTIALS). */
             401: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2040,7 +2071,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @constant */
+                        code?: "INVALID_CREDENTIALS";
+                    };
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -2465,7 +2499,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
-            /** @description 사용자명을 사용할 수 없거나 현재 프로필을 사용할 수 없다. */
+            /** @description 사용자명이나 현재 프로필을 사용할 수 없거나 첨부할 이미지가 준비되지 않았다. */
             409: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -2475,7 +2509,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code?: "USERNAME_UNAVAILABLE" | "PROFILE_UNAVAILABLE";
+                        code?: "USERNAME_UNAVAILABLE" | "PROFILE_UNAVAILABLE" | "MEDIA_NOT_READY";
                     };
                 };
             };
@@ -2877,6 +2911,51 @@ export interface operations {
                 };
             };
             401: components["responses"]["SignupSessionUnavailable"];
+            default: components["responses"]["ApiError"];
+        };
+    };
+    getConsentDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 게시된 동의 문서 종류 코드. */
+                code: string;
+                /** @description 조회할 게시 버전. */
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 요청한 버전의 게시 원문. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    /** @description 버전별 공개 캐시를 1시간 허용한다. */
+                    "Cache-Control": "public, max-age=3600";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentDocumentContent"];
+                };
+            };
+            /** @description 해당 버전이 없거나 아직 게시되지 않았거나 원문 보관이 끝났다. */
+            404: components["responses"]["NotFound"];
+            /** @description 일시 장애로 문서 메타데이터나 보관 중인 원문을 읽을 수 없다. */
+            503: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @constant */
+                        code: "CONSENT_DOCUMENT_UNAVAILABLE";
+                    };
+                };
+            };
             default: components["responses"]["ApiError"];
         };
     };
@@ -3622,7 +3701,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code?: "IDEMPOTENCY_KEY_CONFLICT" | "IDEMPOTENCY_RESULT_GONE" | "IDEMPOTENCY_IN_PROGRESS" | "PROFILE_UNAVAILABLE";
+                        code?: "IDEMPOTENCY_KEY_CONFLICT" | "IDEMPOTENCY_RESULT_GONE" | "IDEMPOTENCY_IN_PROGRESS" | "PROFILE_UNAVAILABLE" | "MEDIA_NOT_READY";
                     };
                 };
             };
@@ -3727,7 +3806,20 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            409: components["responses"]["ProfileUnavailable"];
+            /** @description 현재 프로필을 사용할 수 없거나 첨부할 이미지가 아직 준비되지 않았다. */
+            409: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["PrivateNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"] & {
+                        /** @enum {string} */
+                        code: "PROFILE_UNAVAILABLE" | "MEDIA_NOT_READY";
+                    };
+                };
+            };
             default: components["responses"]["ApiError"];
         };
     };
@@ -3953,7 +4045,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"] & {
                         /** @enum {string} */
-                        code: "PROFILE_UNAVAILABLE" | "REVIEW_CHANGED";
+                        code: "PROFILE_UNAVAILABLE" | "REVIEW_CHANGED" | "MEDIA_NOT_READY";
                     };
                 };
             };
@@ -4223,6 +4315,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
@@ -4280,6 +4373,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
@@ -4445,6 +4539,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
@@ -4531,6 +4626,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
