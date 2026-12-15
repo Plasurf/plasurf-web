@@ -10,7 +10,6 @@ import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
 import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, reviewVersion, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
 
-/** The error for text over its limit (see tooLongMessage). */
 /** The API's default page size (limit 1–100, default 20). */
 export const DEFAULT_PAGE = 20;
 
@@ -19,8 +18,9 @@ export function providersOf(account: Account): OAuthProvider[] {
   return account.providers ?? ["kakao"];
 }
 
-export function tooLong(code: string, subject: string, max: number) {
-  return new DataError(code, tooLongMessage(subject, max), "invalid");
+/** Text over its limit: 400 VALIDATION_FAILED (API: 공통 오류), worded by tooLongMessage. */
+export function tooLong(subject: string, max: number) {
+  return new DataError("VALIDATION_FAILED", tooLongMessage(subject, max), "invalid");
 }
 
 /** Code point order (API: 코드 포인트 순서); UTF-16 `<` differs past the BMP. */
@@ -358,10 +358,10 @@ export abstract class StoreCore {
   protected recordOwner(viewer: Account, id: string) {
     this.visibleProfile(viewer, id);
     if (this.blocked(viewer, id))
-      throw new DataError("PROFILE_BLOCKED", "차단한 프로필의 기록은 볼 수 없어요.", "forbidden");
+      throw new DataError("FORBIDDEN", "차단한 프로필의 기록은 볼 수 없어요.", "forbidden");
     const owner = this.accountForProfile(id);
     if (!owner && privateMockProfiles.has(id) && !viewer.followingIds.includes(id))
-      throw new DataError("PROFILE_PRIVATE", "비공개 프로필이에요.", "forbidden");
+      throw new DataError("FORBIDDEN", "비공개 프로필이에요.", "forbidden");
     return owner;
   }
 
@@ -466,7 +466,7 @@ export abstract class StoreCore {
    */
   protected otherProfile(account: Account, id: string, { hiddenToo = false } = {}) {
     if (id === account.profile.id)
-      throw new DataError("SELF_RELATIONSHIP", "내 프로필에는 할 수 없는 동작이에요.", "forbidden");
+      throw new DataError("FORBIDDEN", "내 프로필에는 할 수 없는 동작이에요.", "forbidden");
     if (!this.profileInfo(id) || (!hiddenToo && this.hidden(id)))
       throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
   }

@@ -303,7 +303,7 @@ export abstract class AccountsStore extends StoreCore {
     if (this.usernameTaken(username))
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
     const nickname = normalizeText(form.nickname ?? "");
-    if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
+    if (textLength(nickname) > MAX_NICKNAME) throw tooLong("닉네임은", MAX_NICKNAME);
     // Email sign-ups sign in with a password; social ones with the provider.
     const method = this.db.signupMethod ?? { kind: "social" as const, provider: "kakao" as const };
     if (method.kind === "email") {

@@ -60,7 +60,7 @@ test("an edit that leaves neither text nor photos fails and keeps the post", () 
   const post = newPost(store, { placeId: "p1", text: "지우면 안 되는 글", photoIds: [] });
   fails(() => store.updatePost(post.id, { text: "   ", photoIds: [] }), "POST_EMPTY");
   assert.equal(store.getPost(post.id).text, "지우면 안 되는 글");
-  fails(() => store.updatePost(post.id, { text: "가".repeat(2001) }), "POST_TOO_LONG");
+  fails(() => store.updatePost(post.id, { text: "가".repeat(2001) }), "VALIDATION_FAILED");
   fails(() => store.updatePost(post.id, { photoIds: ["foreign"] }), "VALIDATION_FAILED");
   fails(() => store.updatePost(post.id, { text: "다른 장소", placeId: "p2" } as never), "VALIDATION_FAILED");
   assert.equal(store.getPost(post.id).place.id, "p1");
@@ -70,10 +70,10 @@ test("only the author edits or deletes; a missing post is not found", () => {
   const store = setup();
   const theirs = store.placePosts("p1").items.find((post) => post.author.id !== store.myProfile().id);
   assert.ok(theirs, "a friend's sample post at p1");
-  fails(() => store.updatePost(theirs.id, { text: "남의 글" }), "POST_NOT_YOURS");
-  fails(() => store.deletePost(theirs.id), "POST_NOT_YOURS");
-  fails(() => store.updatePost("missing", { text: "없음" }), "POST_NOT_FOUND");
-  fails(() => store.getPost("missing"), "POST_NOT_FOUND");
+  fails(() => store.updatePost(theirs.id, { text: "남의 글" }), "FORBIDDEN");
+  fails(() => store.deletePost(theirs.id), "FORBIDDEN");
+  fails(() => store.updatePost("missing", { text: "없음" }), "NOT_FOUND");
+  fails(() => store.getPost("missing"), "NOT_FOUND");
 });
 
 test("deleting my post removes it from the place", () => {
@@ -81,6 +81,6 @@ test("deleting my post removes it from the place", () => {
   const post = newPost(store, { placeId: "p1", text: "지울 글", photoIds: [] });
   store.deletePost(post.id);
   assert.ok(!store.placePosts("p1").items.some(({ id }) => id === post.id));
-  fails(() => store.getPost(post.id), "POST_NOT_FOUND");
-  fails(() => store.deletePost(post.id), "POST_NOT_FOUND");
+  fails(() => store.getPost(post.id), "NOT_FOUND");
+  fails(() => store.deletePost(post.id), "NOT_FOUND");
 });

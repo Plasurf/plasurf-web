@@ -34,13 +34,13 @@ export abstract class ProfilesStore extends AccountsStore {
     }
     if (patch.nickname !== undefined) {
       const nickname = normalizeText(patch.nickname ?? "");
-      if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
+      if (textLength(nickname) > MAX_NICKNAME) throw tooLong("닉네임은", MAX_NICKNAME);
       next.nickname = nickname || null;
     }
     if (patch.bio !== undefined) {
       // Trim the ends, keep inner line breaks and spaces.
       const bio = normalizeText(patch.bio ?? "");
-      if (textLength(bio) > MAX_BIO) throw tooLong("BIO_TOO_LONG", "소개는", MAX_BIO);
+      if (textLength(bio) > MAX_BIO) throw tooLong("소개는", MAX_BIO);
       next.bio = bio || null;
     }
     if (patch.photoId !== undefined)
@@ -70,7 +70,7 @@ export abstract class ProfilesStore extends AccountsStore {
     const viewer = this.account();
     const term = normalizeText(query).toLowerCase();
     if (!term || textLength(term) > MAX_USERNAME_QUERY)
-      throw new DataError("SEARCH_QUERY_REQUIRED", "사용자명 검색어를 확인해 주세요.", "invalid");
+      throw new DataError("VALIDATION_FAILED", "사용자명 검색어를 확인해 주세요.", "invalid");
     const candidates = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
     for (const { profile } of Object.values(this.db.accounts)) {
       if ((profile.restricted && profile.id !== viewer.profile.id) || this.withdrawn(profile.id)) candidates.delete(profile.id);
@@ -88,7 +88,7 @@ export abstract class ProfilesStore extends AccountsStore {
     const viewer = this.account();
     this.visibleProfile(viewer, id);
     if (!this.listsVisible(viewer, id))
-      throw new DataError("CONNECTIONS_HIDDEN", "이 목록은 비공개예요.", "forbidden");
+      throw new DataError("FORBIDDEN", "이 목록은 비공개예요.", "forbidden");
     // Newest follow first (ids are kept in follow order); only profiles I can see.
     const people = [...this.connectionIds(id, direction)].reverse()
       .filter((personId) => !this.blocked(viewer, personId) && !this.hidden(personId))
@@ -177,9 +177,9 @@ export abstract class ProfilesStore extends AccountsStore {
     if (this.usernameTaken(username))
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
     const nickname = normalizeText(input.nickname ?? "");
-    if (textLength(nickname) > MAX_NICKNAME) throw tooLong("NICKNAME_TOO_LONG", "닉네임은", MAX_NICKNAME);
+    if (textLength(nickname) > MAX_NICKNAME) throw tooLong("닉네임은", MAX_NICKNAME);
     const bio = normalizeText(input.bio ?? "");
-    if (textLength(bio) > MAX_BIO) throw tooLong("BIO_TOO_LONG", "소개는", MAX_BIO);
+    if (textLength(bio) > MAX_BIO) throw tooLong("소개는", MAX_BIO);
     const id = crypto.randomUUID();
     const profile: MyProfile = {
       id: `profile-${id}`, username, nickname: nickname || null, photo: null, bio: bio || null,

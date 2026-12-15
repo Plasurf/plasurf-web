@@ -157,7 +157,7 @@ test("connection pages match profile counts, follow changes and list visibility"
   };
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const privateEngine = new MockEngine(storage);
-  assert.throws(() => privateEngine.profileConnections("hidden-profile", "followers"), { code: "CONNECTIONS_HIDDEN" });
+  assert.throws(() => privateEngine.profileConnections("hidden-profile", "followers"), { code: "FORBIDDEN" });
   // Hidden lists hide their counts too.
   assert.deepEqual([privateEngine.profileView("hidden-profile").profile.followerCount, privateEngine.profileView("hidden-profile").profile.followingCount], [null, null]);
 });
@@ -178,7 +178,7 @@ test("profile search: username prefix in code point order, restricted profiles l
   assert.deepEqual(engine.searchProfiles("JIY").items.map((profile) => profile.username), ["jiy1", "jiy_1", "jiyoon.zip"]);
   assert.deepEqual(engine.searchProfiles("jiyoon.zip").items.map((profile) => profile.username), ["jiyoon.zip"], "restricted left out");
   assert.deepEqual(engine.searchProfiles("지윤").items, [], "usernames only");
-  assert.throws(() => engine.searchProfiles(" "), { code: "SEARCH_QUERY_REQUIRED" });
+  assert.throws(() => engine.searchProfiles(" "), { code: "VALIDATION_FAILED" });
 });
 
 test("public profile collections and records belong to the target profile and stay separate from my private data", async () => {
@@ -365,7 +365,7 @@ test("a new account only sees the people it follows across feed, place records, 
   );
   await assert.rejects(
     follow(engine, "other-profile"),
-    { code: "SELF_RELATIONSHIP" },
+    { code: "FORBIDDEN" },
   );
   assert.equal(
     (await me(engine))
@@ -903,7 +903,7 @@ test("name search returns matching locations, empty search results and consisten
   assert.equal(page[0].savedByMe, true);
   assert.ok(page[0].position.latitude);
   assert.deepEqual(engine.searchPlaces({ q: "없는장소" }).items, []);
-  assert.throws(() => engine.searchPlaces({ q: "  " }).items, { code: "SEARCH_QUERY_REQUIRED" });
+  assert.throws(() => engine.searchPlaces({ q: "  " }).items, { code: "VALIDATION_FAILED" });
 });
 
 test("closed places leave search but stay reachable; suspended ones stay in search; guests see public data only", async () => {

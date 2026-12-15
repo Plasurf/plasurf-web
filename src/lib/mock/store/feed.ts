@@ -52,7 +52,7 @@ export abstract class FeedStore extends ProfilesStore {
       if (!post) throw new DataError("IDEMPOTENCY_RESULT_GONE", "이미 올린 글이 삭제됐어요.", "conflict");
       return { post: postSummary(post, account.profile, place), created: false };
     }
-    if (textLength(body) > MAX_POST_TEXT) throw tooLong("POST_TOO_LONG", "게시글은", MAX_POST_TEXT);
+    if (textLength(body) > MAX_POST_TEXT) throw tooLong("게시글은", MAX_POST_TEXT);
     const photos = this.attachedPhotos(account, photoIds ?? [], MAX_POST_PHOTOS);
     if (!body && !photos.length)
       throw new DataError("POST_EMPTY", "글이나 사진을 추가해 주세요.", "invalid");
@@ -72,7 +72,7 @@ export abstract class FeedStore extends ProfilesStore {
 
   getPost(postId: string): Post {
     const post = this.visiblePosts(this.account()).find(({ id }) => id === postId);
-    if (!post) throw new DataError("POST_NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
+    if (!post) throw new DataError("NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
     return post;
   }
 
@@ -83,7 +83,7 @@ export abstract class FeedStore extends ProfilesStore {
     if ("placeId" in change)
       throw new DataError("VALIDATION_FAILED", "게시글의 장소는 바꿀 수 없어요.", "invalid");
     const text = change.text === undefined ? current.text : normalizeText(change.text);
-    if (textLength(text) > MAX_POST_TEXT) throw tooLong("POST_TOO_LONG", "게시글은", MAX_POST_TEXT);
+    if (textLength(text) > MAX_POST_TEXT) throw tooLong("게시글은", MAX_POST_TEXT);
     let photos: MediaRef[] = current.photos;
     if (change.photoIds !== undefined) {
       const ids = change.photoIds;
@@ -97,7 +97,7 @@ export abstract class FeedStore extends ProfilesStore {
     if (!text && !photos.length)
       throw new DataError("POST_EMPTY", "글이나 사진을 남겨 주세요.", "invalid");
     const place = places.find(({ id }) => id === current.placeId);
-    if (!place) throw new DataError("POST_NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
+    if (!place) throw new DataError("NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
     const changed = text !== current.text || photos.map(({ id }) => id).join() !== current.photos.map(({ id }) => id).join();
     if (!changed) return postSummary(current, account.profile, place);
     const next: StoredPost = {
@@ -121,7 +121,7 @@ export abstract class FeedStore extends ProfilesStore {
     const mine = index >= 0 && this.db.posts[index].profileId === account.profile.id;
     if (mine) return index;
     if (!this.visiblePosts(account).some(({ id }) => id === postId))
-      throw new DataError("POST_NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
-    throw new DataError("POST_NOT_YOURS", "내 게시글만 고치거나 지울 수 있어요.", "forbidden");
+      throw new DataError("NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
+    throw new DataError("FORBIDDEN", "내 게시글만 고치거나 지울 수 있어요.", "forbidden");
   }
 }

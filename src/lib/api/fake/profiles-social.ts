@@ -152,7 +152,7 @@ route("get", "/profiles/{profileId}/relationship", ({ engine, params }) => {
 route("put", "/me/follows/{profileId}", ({ engine, params }) => {
   requireMember(engine);
   const follow = engine.follow(params.profileId);
-  if (follow === "none") throw new DataError("FOLLOW_UNAVAILABLE", "팔로우할 수 없어요.", "conflict");
+  if (follow === "none") throw new DataError("FORBIDDEN", "팔로우할 수 없어요.", "forbidden");
   return { follow, requestId: engine.relationship(params.profileId).requestId };
 });
 
