@@ -127,8 +127,7 @@ test("map: nearest first with longitude scaled by latitude; the category narrows
 });
 
 test("highlights: NEW by when first written, OPEN by opening date, HOT by weekly saves", async () => {
-  const engine = useEngine();
-  engine.shiftClock((Date.parse("2026-12-01T00:00:00Z") - Date.now()) / 86_400_000);
+  useEngine();
   const { items } = await ok(api.GET("/discovery/map-highlights", { params: { query: { south: -90, west: -180, north: 90, east: 180 } } }));
   const fresh = items.filter((item) => item.kind === "new");
   const written = fresh.map((item) => item.kind === "new" ? item.reviewCreatedAt : "");

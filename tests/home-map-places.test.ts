@@ -12,9 +12,11 @@ import {
 } from "../src/features/home/map-places";
 import { feed, places } from "../src/lib/mock/data";
 import { isOpenNow, mapHighlights, newReviews } from "../src/lib/mock/highlights";
+import { seedTime } from "../src/lib/mock/seed-time";
 import type { PlaceDetail } from "../src/lib/data/types";
 
-const now = Date.parse("2026-12-02T09:00:00Z");
+// Seed times follow today (seed-time.ts); so does this moment.
+const now = Date.parse(seedTime("2026-12-02T09:00:00Z"));
 const place = (id: string) => places.find((p) => p.id === id)!;
 
 test("NEW reviews keep the last seven days, newest first", () => {
@@ -23,14 +25,14 @@ test("NEW reviews keep the last seven days, newest first", () => {
 });
 
 test("NEW reviews skip future and unparseable dates", () => {
-  const future = { ...feed[0], record: { ...feed[0].record, id: "future", writtenAt: "2026-12-03T00:00:00Z" } };
+  const future = { ...feed[0], record: { ...feed[0].record, id: "future", writtenAt: seedTime("2026-12-03T00:00:00Z") } };
   const invalid = { ...feed[0], record: { ...feed[0].record, id: "invalid", writtenAt: "not a date" } };
   const ids = newReviews([future, invalid, ...feed], now).map(({ record }) => record.id);
   assert.ok(!ids.includes("future") && !ids.includes("invalid"));
 });
 
 test("NEW counts from when a review was first written; an edit does not renew it", () => {
-  const edited = { ...feed[0], record: { ...feed[0].record, id: "edited", writtenAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-29T00:00:00Z" } };
+  const edited = { ...feed[0], record: { ...feed[0].record, id: "edited", writtenAt: seedTime("2026-11-01T00:00:00Z"), updatedAt: seedTime("2026-11-29T00:00:00Z") } };
   assert.ok(!newReviews([edited], now).some(({ record }) => record.id === "edited"));
 });
 
