@@ -4,7 +4,7 @@ import { friends, places, profileSummary } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import { RECOVERY_SESSION_MINUTES } from "../../data/accounts";
-import { tooLongMessage } from "../../data/text";
+import { normalizeText, tooLongMessage } from "../../data/text";
 import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
@@ -21,6 +21,27 @@ export function providersOf(account: Account): OAuthProvider[] {
 
 export function tooLong(code: string, subject: string, max: number) {
   return new DataError(code, tooLongMessage(subject, max), "invalid");
+}
+
+/** Code point order (API: 코드 포인트 순서); UTF-16 `<` differs past the BMP. */
+export function byCodePoint(a: string, b: string) {
+  const x = [...a];
+  const y = [...b];
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const difference = x[i].codePointAt(0)! - y[i].codePointAt(0)!;
+    if (difference) return difference;
+  }
+  return x.length - y.length;
+}
+
+/** IDs in ascending order (they are ASCII). */
+export function byId(a: string, b: string) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** A place name as `q` compares it: trimmed, NFC, case ignored (API: 장소 이름 검색). */
+export function nameKey(value: string) {
+  return normalizeText(value).toLowerCase();
 }
 
 /** A deleted profile was chosen (a renewal or a switch): 409 PROFILE_UNAVAILABLE. */
@@ -448,6 +469,17 @@ export abstract class StoreCore {
       throw new DataError("SELF_RELATIONSHIP", "내 프로필에는 할 수 없는 동작이에요.", "forbidden");
     if (!this.profileInfo(id) || (!hiddenToo && this.hidden(id)))
       throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+  }
+
+  /**
+   * Whether the viewer may read this profile's reviews at all (API: 리뷰 ID로
+   * 대표 리뷰 조회): not hidden, no block either way, a private sample
+   * profile only for its followers. profileReviews checks each record.
+   */
+  protected reviewsReadable(viewer: Account, id: string) {
+    if (id === viewer.profile.id) return true;
+    if (!this.profileInfo(id) || this.hidden(id) || this.blocked(viewer, id)) return false;
+    return !!this.accountForProfile(id) || !privateMockProfiles.has(id) || viewer.followingIds.includes(id);
   }
 
   /** Not shown to others: the account is withdrawing or the profile is restricted. */

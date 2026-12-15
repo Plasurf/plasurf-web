@@ -147,12 +147,11 @@ export abstract class ProfilesStore extends AccountsStore {
       }));
   }
 
-  profileReview(id: string, placeId: string): Review {
+  /** The profile's current review of the place, or null when there is none the viewer may read. */
+  profileReview(id: string, placeId: string): Review | null {
     const viewer = this.account();
-    this.recordOwner(viewer, id);
-    const [entry] = this.profileReviews(viewer, id, placeId);
-    if (!entry) throw new DataError("REVIEW_NOT_FOUND", "남긴 기록이 없어요.", "notFound");
-    return entry.record;
+    if (!this.reviewsReadable(viewer, id)) return null;
+    return this.profileReviews(viewer, id, placeId)[0]?.record ?? null;
   }
 
 

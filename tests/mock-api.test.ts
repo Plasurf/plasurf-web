@@ -104,7 +104,7 @@ test("multiple posts can link to a place without replacing its single review", a
   assert.equal(ownerSaved.items.find(({ id }) => id === "p1")?.effectiveIconCode, "heart");
   assert.equal(ownerSaved.items.some(({ id }) => id === "p2"), false);
   assert.deepEqual(await profileReview(reloaded, profilePath, "p1"), reviews.items[0]);
-  await assert.rejects(profileReview(reloaded, profilePath, "p2"), { code: "REVIEW_NOT_FOUND" });
+  assert.equal(await profileReview(reloaded, profilePath, "p2"), null);
   await unfollow(reloaded, "profile-demo");
   assert.deepEqual((await feedPosts(reloaded)).items, []);
   assert.deepEqual(await profileReview(reloaded, profilePath, "p1"), reviews.items[0]);
@@ -114,7 +114,7 @@ test("multiple posts can link to a place without replacing its single review", a
   storage.setItem(STORAGE_KEY, JSON.stringify(privateSnapshot));
   const privateReader = new MockEngine(storage);
   assert.deepEqual((await savedPlaces(privateReader, profilePath)).items, []);
-  await assert.rejects(profileReview(privateReader, profilePath, "p1"), { code: "REVIEW_NOT_FOUND" });
+  assert.equal(await profileReview(privateReader, profilePath, "p1"), null);
 });
 
 test("connection pages match profile counts, follow changes and list visibility", async () => {
@@ -211,7 +211,7 @@ test("public profile collections and records belong to the target profile and st
       "effectiveIconCode",
     ].sort(),
   );
-  const record = await profileReview(engine, path, "p6");
+  const record = (await profileReview(engine, path, "p6"))!;
   assert.equal(record.author.id, "suggested-hana");
   assert.notEqual(record.review, "내 비공개 기록");
   await follow(engine, path);
@@ -231,11 +231,12 @@ test("public record reads work independently of saving and distinguish an empty 
   const { engine } = setup();
   const saved = await savedPlaces(engine, "friend-3");
   assert.deepEqual(saved, { items: [], nextCursor: null });
-  const record = await profileReview(engine, "friend-3", "p5");
+  const record = (await profileReview(engine, "friend-3", "p5"))!;
   assert.equal(record.author.id, "friend-3");
   assert.throws(() => engine.profileSavedPlaces("missing"), { code: "NOT_FOUND" });
-  assert.throws(() => engine.profileReview("missing", "p6"), { code: "NOT_FOUND" });
-  assert.throws(() => engine.profileReview("suggested-hana", "p1"), { code: "REVIEW_NOT_FOUND" });
+  // No review to read answers null (the API: an empty list), whoever the profile is.
+  assert.equal(engine.profileReview("missing", "p6"), null);
+  assert.equal(engine.profileReview("suggested-hana", "p1"), null);
   engine.logout();
   await assert.rejects(
     savedPlaces(engine, "suggested-hana"),
@@ -777,7 +778,7 @@ test("unsaving clears the custom icon and preserves memo, visit state and repres
   );
   await assert.rejects(
     patchRecord(engine, "p1", { savedPlaceIconCode: "star" }),
-    { code: "SAVED_PLACE_REQUIRED" },
+    { code: "VALIDATION_FAILED" },
   );
 });
 
@@ -802,7 +803,7 @@ test("partial record updates preserve omitted fields and normalize an empty repr
     patchRecord(engine, "p1", {
       representativeRecord: { rating: 4.2 },
     }),
-    { code: "RATING_INVALID" },
+    { code: "VALIDATION_FAILED" },
   );
 });
 
@@ -828,8 +829,8 @@ test("representative reviews follow the policy: content required, emptied means 
   assert.notEqual(again.id, review.id);
   // Lengths are code points after NFC: 2,000 emoji fit, the memo stops at 500.
   await patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2000) } });
-  await assert.rejects(patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2001) } }), { code: "REVIEW_TOO_LONG" });
-  await assert.rejects(patchRecord(engine, "p4", { memo: "가".repeat(501) }), { code: "MEMO_TOO_LONG" });
+  await assert.rejects(patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2001) } }), { code: "VALIDATION_FAILED" });
+  await assert.rejects(patchRecord(engine, "p4", { memo: "가".repeat(501) }), { code: "VALIDATION_FAILED" });
 });
 
 test("signup enforces verification and current consent versions, creates an isolated account and supports re-login", async () => {

@@ -20,7 +20,8 @@ export abstract class SafetyStore extends RelationshipsStore {
     const authorId = reviewId.split(":")[0];
     const found = [...this.followingReviews(account), ...this.profileReviews(account, authorId), ...sampleReviews.map((entry) => this.withEdits(entry))]
       .find(({ record }) => record.id === reviewId);
-    if (!found || this.blocked(account, found.record.author.id))
+    // Out of reach, restricted, a hidden author or a block either way: 404 alike.
+    if (!found || !this.reviewsReadable(account, found.record.author.id))
       throw new DataError("NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
     return found.record;
   }
