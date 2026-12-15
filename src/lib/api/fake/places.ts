@@ -31,12 +31,12 @@ route("get", "/places/map", ({ engine, query }) => {
   const center = latitude !== undefined && longitude !== undefined ? { latitude, longitude }
     : { latitude: (bounds.south + bounds.north) / 2, longitude: (bounds.west + bounds.east) / 2 };
   const area = { bounds, center, limit: limit(query, MAP_PLACE_LIMIT, MAP_PLACE_LIMIT) };
-  const categoryCode = text(query, "categoryCode");
+  // The category narrows the candidates before the limit, as q does.
+  const filter = { q: text(query, "q"), categoryCode: text(query, "categoryCode") };
   const following = oneOf(query, "scope", ["following"] as const) === "following";
   if (following) requireMember(engine);
-  const result = following ? engine.followingPlacesInArea(area) : engine.placesInArea(area, text(query, "q") ?? "");
-  const items = categoryCode ? result.items.filter((place) => place.primaryType.code === categoryCode) : result.items;
-  return { items: items.map(apiPlaceSummary), truncated: result.truncated };
+  const result = following ? engine.followingPlacesInArea(area, filter) : engine.placesInArea(area, filter);
+  return { items: result.items.map(apiPlaceSummary), truncated: result.truncated };
 });
 
 route("get", "/places/{placeId}", ({ engine, params }) => {

@@ -1,4 +1,3 @@
-import { DataError } from "../../data/errors";
 import type { RecordPatch } from "../../data/types";
 import { apiPlaceSummary, apiRecord, apiRepresentativeReview } from "./convert";
 import { invalid, limit, oneOf, requireMember, text } from "./params";
@@ -6,6 +5,9 @@ import { route } from "./router";
 import { emptyRecord } from "../convert";
 
 // My place records and representative reviews (member.yaml → member/records.yaml).
+
+const RECORD_FIELDS = ["saved", "savedPlaceIconCode", "memo", "visitStatus", "visibility", "representativeReview", "expectedReview"];
+const REVIEW_FIELDS = ["rating", "text", "photoIds"];
 
 route("get", "/me/place-records", ({ engine, query }) => {
   requireMember(engine);
@@ -30,7 +32,12 @@ route("get", "/me/place-records/{placeId}", ({ engine, params }) => {
 
 route("patch", "/me/place-records/{placeId}", ({ engine, params, body }) => {
   requireMember(engine);
-  if (!body || typeof body !== "object") throw invalid();
+  // Fields the API does not define are 400; the store checks the rest of the form.
+  if (!body || typeof body !== "object" || Array.isArray(body) || !Object.keys(body).length ||
+      Object.keys(body).some((field) => !RECORD_FIELDS.includes(field))) throw invalid();
+  const sentReview = body.representativeReview;
+  if (sentReview && (typeof sentReview !== "object" || Object.keys(sentReview).some((field) => !REVIEW_FIELDS.includes(field))))
+    throw invalid();
   // Only the fields sent change, so copy exactly those.
   const patch: RecordPatch = {};
   if ("saved" in body) patch.saved = body.saved;
@@ -58,13 +65,9 @@ route("get", "/places/{placeId}/representative-reviews", ({ engine, params, quer
   if (profileId) {
     if (query.has("cursor") || query.has("limit")) throw invalid();
     engine.placeDetail(params.placeId);
-    try {
-      const review = engine.profileReview(profileId, params.placeId);
-      return { items: [apiRepresentativeReview(review)], nextCursor: null };
-    } catch (error) {
-      if (error instanceof DataError && error.code === "REVIEW_NOT_FOUND") return { items: [], nextCursor: null };
-      throw error;
-    }
+    // A review the viewer may not read answers an empty list, like none at all.
+    const review = engine.profileReview(profileId, params.placeId);
+    return { items: review ? [apiRepresentativeReview(review)] : [], nextCursor: null };
   }
   const page = engine.friendReviews(params.placeId, text(query, "cursor"), limit(query));
   return { items: page.items.map((review) => apiRepresentativeReview(review)), nextCursor: page.nextCursor };

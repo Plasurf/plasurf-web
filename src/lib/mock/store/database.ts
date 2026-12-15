@@ -90,6 +90,8 @@ export type Account = {
   readNotificationIds?: string[];
   /** When each place was saved (lists sort by it); seed records have none and sort last. */
   savedAt?: Record<string, string>;
+  /** When each place record last changed (my records sort by it); seed records have none. */
+  recordUpdatedAt?: Record<string, string>;
 };
 export type StoredFollowRequest = {
   id: string;

@@ -4,47 +4,59 @@ import { DataError } from "../../data/errors";
 import type { AreaPlaces, AreaQuery, MapBounds, MapHighlights, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
 import { placeInfo } from "../catalog";
-import { normalizeText, textLength } from "../../data/text";
+import { textLength } from "../../data/text";
 import { otherProfiles } from "./database";
-import { RecordsStore } from "./records";
-import { DEFAULT_PAGE } from "./core";
+import { RecordsStore, SAVED_PLACE_ICONS } from "./records";
+import { DEFAULT_PAGE, byCodePoint, byId, nameKey } from "./core";
 import { HIGHLIGHTS_PER_KIND, MAX_PLACE_QUERY } from "../../data/places";
 
 /** Places (lib/data/places.ts). Guests may call these. */
 export abstract class PlacesStore extends RecordsStore {
-  /** Name and/or category search; at least one is needed (API: GET /places). */
-  searchPlaces({ q = "", categoryCode }: { q?: string; categoryCode?: string }, cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
+  /**
+   * Name and/or category search; at least one is needed (API: GET /places).
+   * Names equal to `q`, then starting with it, then containing it — case
+   * ignored — each in code point order of the name, then place ID.
+   */
+  searchPlaces({ q = "", categoryCode }: PlaceFilter, cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
     const viewer = this.viewer();
-    const term = normalizeText(q);
-    if ((!term && !categoryCode) || textLength(term) > MAX_PLACE_QUERY)
+    const term = nameKey(q);
+    // An empty categoryCode is a code no place has, not an omitted one.
+    if ((!term && categoryCode === undefined) || textLength(term) > MAX_PLACE_QUERY)
       throw new DataError("SEARCH_QUERY_REQUIRED", "장소 이름을 입력해 주세요.", "invalid");
+    const rank = (place: Place) => {
+      const name = nameKey(place.name);
+      return name === term ? 0 : name.startsWith(term) ? 1 : 2;
+    };
     const matches = places
       // Closed places leave general search; suspended ones stay with a label.
-      .filter((place) => place.businessStatus !== "closed" && place.name.includes(term)
-        && (!categoryCode || place.primaryType.code === categoryCode))
-      .sort((a, b) => Number(b.name === term) - Number(a.name === term))
+      .filter((place) => place.businessStatus !== "closed" && matchesFilter(place, term, categoryCode))
+      .sort((a, b) => rank(a) - rank(b) || byCodePoint(a.name, b.name) || byId(a.id, b.id))
       .map((place) => this.placeFor(place, viewer));
     return this.page(matches, cursor, limit);
   }
 
-  placesInArea({ bounds, center, limit }: AreaQuery, query: string): AreaPlaces {
+  /** Open places in the area matching the filter, nearest the centre first (API: GET /places/map). */
+  placesInArea(area: AreaQuery, { q = "", categoryCode }: PlaceFilter = {}): AreaPlaces {
     const viewer = this.viewer();
-    const term = normalizeText(query);
-    const distance = (place: Place) =>
-      (place.position.latitude - center.latitude) ** 2 + (place.position.longitude - center.longitude) ** 2;
-    const matches = places
-      .filter((place) => place.businessStatus !== "closed" && place.name.includes(term) && this.inBounds(place, bounds))
-      .sort((a, b) => distance(a) - distance(b));
-    return { items: matches.slice(0, limit).map((place) => this.placeFor(place, viewer)), truncated: matches.length > limit };
+    const term = nameKey(q);
+    const matches = places.filter((place) => place.businessStatus !== "closed" &&
+      this.inBounds(place, area.bounds) && matchesFilter(place, term, categoryCode));
+    const { items, truncated } = nearest(matches, area);
+    return { items: items.map((place) => this.placeFor(place, viewer)), truncated };
   }
 
-  /** Places in the area saved by profiles I follow (members only). */
-  followingPlacesInArea({ bounds, limit }: AreaQuery): AreaPlaces {
+  /**
+   * Places in the area saved by profiles I follow (members only), closed ones
+   * included with their status, in the same order and filter as the map.
+   */
+  followingPlacesInArea(area: AreaQuery, { q = "", categoryCode }: PlaceFilter = {}): AreaPlaces {
     const viewer = this.viewer();
     if (!viewer) return { items: [], truncated: false };
-    const matches = places.filter((place) => this.inBounds(place, bounds) &&
+    const term = nameKey(q);
+    const matches = places.filter((place) => this.inBounds(place, area.bounds) && matchesFilter(place, term, categoryCode) &&
       viewer.followingIds.some((id) => savedByProfile(id, place.id)));
-    return { items: matches.slice(0, limit).map((place) => this.summary(place, viewer)), truncated: matches.length > limit };
+    const { items, truncated } = nearest(matches, area);
+    return { items: items.map((place) => this.summary(place, viewer)), truncated };
   }
 
   placeDetail(id: string): PlaceDetail {
@@ -73,12 +85,7 @@ export abstract class PlacesStore extends RecordsStore {
   placeOptions(): PlaceOptions {
     return {
       categories: types,
-      savedPlaceIcons: [
-        { code: "coffee", label: "커피" },
-        { code: "heart", label: "하트" },
-        { code: "star", label: "별" },
-        { code: "flag", label: "깃발" },
-      ],
+      savedPlaceIcons: SAVED_PLACE_ICONS,
     };
   }
 
@@ -111,8 +118,8 @@ export abstract class PlacesStore extends RecordsStore {
   }
 
   /**
-   * NEW·OPEN·HOT inside the bounds (all of them without bounds), at most
-   * HIGHLIGHTS_PER_KIND of each kind.
+   * NEW·OPEN·HOT inside the bounds (all of them without bounds), closed
+   * places left out, at most HIGHLIGHTS_PER_KIND of each kind.
    */
   placeHighlights(now = this.now(), bounds?: MapBounds): MapHighlights {
     const viewer = this.viewer();
@@ -122,6 +129,7 @@ export abstract class PlacesStore extends RecordsStore {
       : [];
     // Guests get OPEN only (scenario: 지도 하이라이트); NEW and HOT are member views.
     const all = mapHighlights(now, following)
+      .filter((item) => item.place.businessStatus !== "closed")
       .filter((item) => viewer || item.kind === "opened")
       .filter((item) => !bounds || this.inBounds(item.place, bounds))
       .map((item) => item.kind === "new" ? item : { ...item, place: this.placeFor(item.place, viewer) });
@@ -166,4 +174,23 @@ export abstract class PlacesStore extends RecordsStore {
         reason: `내가 팔로우하는 ${count}명이 팔로우`,
       }));
   }
+}
+
+export type PlaceFilter = { q?: string; categoryCode?: string };
+
+/** `term` is a nameKey; an empty one matches every name. */
+function matchesFilter(place: Place, term: string, categoryCode?: string) {
+  return (!term || nameKey(place.name).includes(term)) && (categoryCode === undefined || place.primaryType.code === categoryCode);
+}
+
+/**
+ * The `limit` places nearest the centre, ties by place ID (API: 지도 안의 장소
+ * 조회). Distance is planar, with longitude scaled by the centre's latitude.
+ */
+function nearest(candidates: Place[], { center, limit }: AreaQuery) {
+  const scale = Math.cos((center.latitude * Math.PI) / 180);
+  const distance = ({ position }: Place) =>
+    ((position.longitude - center.longitude) * scale) ** 2 + (position.latitude - center.latitude) ** 2;
+  const sorted = [...candidates].sort((a, b) => distance(a) - distance(b) || byId(a.id, b.id));
+  return { items: sorted.slice(0, limit), truncated: sorted.length > limit };
 }
