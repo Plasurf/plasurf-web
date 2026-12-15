@@ -33,6 +33,8 @@ for (const profile of featured) {
   members.slice(0, profile.followerCount).forEach((member) => follows(member.id).add(profile.id));
 }
 members.slice(0, demoProfile.followerCount - friends.length).forEach((member) => follows(member.id).add(demoProfile.id));
+// Every friend follows the suggested profiles: friends of friends for the demo profile.
+for (const friend of friends) for (const { profile } of suggestedProfiles) follows(friend.id).add(profile.id);
 
 export function mockFollowingIds(profileId: string) {
   return [...(following.get(profileId) ?? [])];

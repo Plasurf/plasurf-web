@@ -134,8 +134,7 @@ route("get", "/profiles/{profileId}/connections", ({ engine, params, query }) =>
 
 route("get", "/profiles/{profileId}/saved-places", ({ engine, params, query }) => {
   requireMember(engine);
-  const term = text(query, "q")?.trim();
-  const saved = engine.profileSavedPlaces(params.profileId).filter((place) => !term || place.name.includes(term));
+  const saved = engine.profileSavedPlaces(params.profileId, text(query, "q") ?? "");
   const page = pageOf(saved, query);
   return {
     items: page.items.map((place) => ({ place: apiPlaceSummary(engine.placeCard(place.id)), effectiveIconCode: place.effectiveIconCode })),

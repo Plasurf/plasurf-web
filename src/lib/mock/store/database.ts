@@ -88,6 +88,8 @@ export type Account = {
   removedFollowerIds: string[];
   /** Notifications opened one by one (policy: 앱 내 알림). */
   readNotificationIds?: string[];
+  /** When each place was saved (lists sort by it); seed records have none and sort last. */
+  savedAt?: Record<string, string>;
 };
 export type StoredFollowRequest = {
   id: string;

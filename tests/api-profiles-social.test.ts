@@ -197,3 +197,41 @@ test("feed review cards carry my visit status with the place; changing my record
   assert.equal(after?.kind === "review" && after.entry.place.visitStatus, "wantToGo", "whatever the record's visibility");
   setMockEngine(undefined);
 });
+
+test("suggestions are friends of friends, most shared first, with the reason", async () => {
+  useEngine();
+  const first = await relationships.suggestions();
+  assert.ok(first.length > 0);
+  assert.equal(first[0].reason, "내가 팔로우하는 3명이 팔로우");
+  const counts = first.map(({ reason }) => Number(/(\d+)명/.exec(reason ?? "")?.[1]));
+  assert.deepEqual(counts, [...counts].sort((a, b) => b - a), "most shared first");
+  const [top] = first;
+  // Following someone, or a waiting request, takes them out.
+  await relationships.follow(top.profile.id);
+  const after = await relationships.suggestions();
+  assert.ok(!after.some(({ profile }) => profile.id === top.profile.id));
+  const me = await profiles.me();
+  assert.ok(!after.some(({ profile }) => profile.id === me.id || profile.id.startsWith("friend-")), "not me nor whom I follow");
+});
+
+test("my following list shows the newest follow first", async () => {
+  useEngine();
+  const me = await profiles.me();
+  await relationships.follow("suggested-hana");
+  await relationships.follow("suggested-yujin");
+  const page = await profiles.connections(me.id, "following");
+  assert.deepEqual(page.items.slice(0, 2).map(({ id }) => id), ["suggested-yujin", "suggested-hana"]);
+});
+
+test("a profile's saved places show the newest save first", async () => {
+  const engine = useEngine();
+  const me = await profiles.me();
+  // Unsave first: seed saves have no time and come after any timed one.
+  for (const id of ["p3", "p4"]) await records.update(id, { saved: false });
+  // p4 then p3, a day apart: p3 is newer though its ID sorts lower.
+  await records.update("p4", { saved: true });
+  engine.shiftClock(1);
+  await records.update("p3", { saved: true });
+  const saved = await profiles.savedPlaces(me.id);
+  assert.deepEqual(saved.slice(0, 2).map(({ id }) => id), ["p3", "p4"]);
+});

@@ -4,7 +4,6 @@ import { DataError } from "../../data/errors";
 import type { AreaPlaces, AreaQuery, MapBounds, MapHighlights, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
 import { placeInfo } from "../catalog";
-import { suggestedProfiles } from "../suggestions";
 import { normalizeText, textLength } from "../../data/text";
 import { otherProfiles } from "./database";
 import { RecordsStore } from "./records";
@@ -144,10 +143,27 @@ export abstract class PlacesStore extends RecordsStore {
     return this.page(candidates, cursor, limit);
   }
 
-  /** Profiles to suggest following (members only), excluding blocks and myself. */
+  /**
+   * Profiles to suggest following (members only, API: 추천 프로필): friends of
+   * friends — profiles followed by the ones I follow and can see — counted by
+   * how many of them follow each, most first, then profile ID descending.
+   */
   suggestedProfiles(): ProfileSuggestion[] {
     const viewer = this.viewer();
     if (!viewer) return [];
-    return suggestedProfiles.filter(({ profile }) => profile.id !== viewer.profile.id && !this.blocked(viewer, profile.id));
+    const visible = (id: string) => !this.hidden(id) && !this.blocked(viewer, id) && !!this.profileInfo(id);
+    const mine = new Set(this.myProfiles().map(({ id }) => id));
+    const counts = new Map<string, number>();
+    for (const middle of viewer.followingIds.filter(visible))
+      for (const id of this.connectionIds(middle, "following"))
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+    return [...counts]
+      .filter(([id]) => !mine.has(id) && !viewer.followingIds.includes(id) &&
+        !this.pendingRequest(viewer.profile.id, id) && visible(id))
+      .sort(([a, x], [b, y]) => y - x || (b < a ? -1 : b > a ? 1 : 0))
+      .map(([id, count]) => ({
+        profile: this.viewOf(viewer, this.profileInfo(id)!),
+        reason: `내가 팔로우하는 ${count}명이 팔로우`,
+      }));
   }
 }

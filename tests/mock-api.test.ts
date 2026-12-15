@@ -162,23 +162,21 @@ test("connection pages match profile counts, follow changes and list visibility"
   assert.deepEqual([privateEngine.profileView("hidden-profile").profile.followerCount, privateEngine.profileView("hidden-profile").profile.followingCount], [null, null]);
 });
 
-test("profile search prioritizes exact usernames and excludes restricted profiles", async () => {
+test("profile search: username prefix in code point order, restricted profiles left out", async () => {
   const { storage } = setup();
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
   const demo = snapshot.accounts.demo;
-  snapshot.accounts.partial = {
-    ...demo,
-    profile: { ...demo.profile, id: "partial", username: "a.jiyoon.zip" },
-  };
-  snapshot.accounts.restricted = {
-    ...demo,
-    profile: { ...demo.profile, id: "restricted", username: "b.jiyoon.zip", restricted: true },
-  };
+  const add = (id: string, username: string, restricted = false) =>
+    (snapshot.accounts[id] = { ...demo, profile: { ...demo.profile, id, username, restricted } });
+  add("partial", "a.jiyoon.zip");
+  add("restricted", "jiyoon.zip.b", true);
+  add("x1", "jiy_1");
+  add("x2", "jiy1");
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const engine = new MockEngine(storage);
-  const found = engine.searchProfiles("JIYOON.ZIP");
-  assert.deepEqual(found.items.map((profile) => profile.username), ["jiyoon.zip", "a.jiyoon.zip"], "exact first, restricted left out");
-  assert.equal(found.nextCursor, null);
+  // Code points: "." (2E) < "1" (31) < "_" (5F); "a.jiyoon.zip" does not start with it.
+  assert.deepEqual(engine.searchProfiles("JIY").items.map((profile) => profile.username), ["jiy1", "jiy_1", "jiyoon.zip"]);
+  assert.deepEqual(engine.searchProfiles("jiyoon.zip").items.map((profile) => profile.username), ["jiyoon.zip"], "restricted left out");
   assert.deepEqual(engine.searchProfiles("지윤").items, [], "usernames only");
   assert.throws(() => engine.searchProfiles(" "), { code: "SEARCH_QUERY_REQUIRED" });
 });
