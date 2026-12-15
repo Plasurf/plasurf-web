@@ -14,24 +14,55 @@ export const consents: ConsentItem[] = [
     key: "termsOfService",
     version: "2026-11",
     title: "서비스 이용약관",
-    url: "/legal/terms",
+    url: "/legal/termsOfService/2026-11",
     required: true,
   },
   {
     key: "privacy",
     version: "2026-11",
     title: "개인정보 수집 및 이용",
-    url: "/legal/privacy",
+    url: "/legal/privacy/2026-11",
     required: true,
   },
   {
     key: "locationInformation",
     version: "2026-11",
     title: "위치정보 이용약관",
-    url: "/legal/location",
+    url: "/legal/locationInformation/2026-11",
     required: true,
   },
 ];
+/**
+ * Published consent documents by "code@version" (GET /consent-documents/{code}/{version}):
+ * the texts (Markdown) of the versions above, readable without signing in.
+ */
+export const consentContents: Record<string, string> = {
+  "termsOfService@2026-11": `## 제1조 (목적)
+
+이 약관은 Plasurf(이하 "서비스")를 이용하는 조건과 절차를 정합니다.
+
+## 제2조 (서비스 이용)
+
+- 회원은 장소를 모으고 기록하며, 다른 회원과 장소를 나눌 수 있습니다.
+- 다른 사람의 권리를 침해하는 기록은 제한될 수 있습니다.
+
+> 프로토타입의 예시 문서입니다. 실제 약관이 아닙니다.`,
+  "privacy@2026-11": `## 수집하는 항목
+
+1. **필수:** 이메일, 사용자명, 비밀번호(이메일 가입)
+2. **선택:** 닉네임, 소개, 프로필 사진
+
+## 이용 목적
+
+계정 확인, 서비스 제공과 문의 응대에 사용합니다.
+
+> 프로토타입의 예시 문서입니다. 실제 약관이 아닙니다.`,
+  "locationInformation@2026-11": `## 위치정보의 이용
+
+지도에서 내 주변 장소를 보여 줄 때만 기기 위치를 사용하며, 위치를 서버에 저장하지 않습니다.
+
+> 프로토타입의 예시 문서입니다. 실제 약관이 아닙니다.`,
+};
 export type Account = {
   email: string;
   /** Set when the account signs in with email and password (NFC, spaces kept). */

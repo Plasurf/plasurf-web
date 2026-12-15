@@ -351,6 +351,8 @@ export type Session =
 
 export type ConsentKey = "termsOfService" | "privacy" | "locationInformation";
 export type ConsentItem = { key: ConsentKey; version: string; title: string; url: string; required: true };
+/** A published consent document version: its text is Markdown. */
+export type ConsentDocument = { code: string; version: string; title: string; content: string };
 export type ConsentAcceptance = { key: ConsentKey; version: string };
 
 export type OAuthProvider = "kakao" | "naver" | "google";

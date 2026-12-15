@@ -107,6 +107,9 @@ route("post", "/auth/password-resets", ({ engine, body }) => {
   engine.resetPassword(body.token, body.password);
 }, { auth: "cookie" });
 
+// Public: the same answer signed in or not.
+route("get", "/consent-documents/{code}/{version}", ({ engine, params }) => engine.consentDocument(params.code, params.version));
+
 route("get", "/signup-sessions/current", ({ engine }) => inSignup(() => {
   const status = engine.signupStatus();
   return {

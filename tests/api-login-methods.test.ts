@@ -225,3 +225,23 @@ test("sign-up shows the consent titles and links the API gives; a taken address 
   await assert.rejects(accounts.verifySignupCode("surfer@example.com", DEMO_CODE), fails("SIGNUP_EMAIL_IN_USE"));
   setMockEngine(undefined);
 });
+
+test("consent documents: each sign-up document opens by its code and version, signed in or not", async () => {
+  const engine = useEngine();
+  engine.startEmailSignup();
+  const context = await accounts.signupContext();
+  for (const consent of context.requiredConsents) {
+    assert.equal(consent.url, `/legal/${consent.key}/${consent.version}`);
+    const document = await accounts.consentDocument(consent.key, consent.version);
+    assert.deepEqual([document.code, document.version, document.title], [consent.key, consent.version, consent.title]);
+    assert.ok(document.content.length > 0);
+  }
+  await assert.rejects(accounts.consentDocument("privacy", "1999-01"), fails("NOT_FOUND"), "an unpublished version");
+  await assert.rejects(accounts.consentDocument("unknown", consents[0].version), fails("NOT_FOUND"));
+  // Logged out and logged in read the same text.
+  engine.reset();
+  const [first] = consents;
+  const guest = await accounts.consentDocument(first.key, first.version);
+  engine.loginAsDemo();
+  assert.deepEqual(await accounts.consentDocument(first.key, first.version), guest);
+});

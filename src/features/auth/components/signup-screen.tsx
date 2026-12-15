@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { usesFakeServer } from "@/lib/data/mode";
 import { Modal } from "@/shared/ui/components";
 import { useSignup } from "../use-signup";
 import { AuthFrame } from "./auth-frame";
+import { ConsentDocumentText } from "./consent-document";
+import documentStyles from "./consent-document.module.css";
 import { SignupConsentStep } from "./signup-consent-step";
 import { SignupEmailStep } from "./signup-email-step";
 import { SignupProfileStep } from "./signup-profile-step";
@@ -49,25 +50,11 @@ export function SignupScreen() {
         {step === 2 && <SignupConsentStep signup={signup} />}
       </div>
       {legal && (
-        <Modal title={legal.title} onClose={() => setLegal(undefined)}>
-          <p className="muted">
-            {legal.version} 버전 ·{" "}
-            <a href={legal.url} target="_blank" rel="noreferrer" className="text-link">문서 열기</a>
-          </p>
-          {/* Only the mock keeps everything in this browser. */}
-          {usesFakeServer && (
-            <>
-              <p className="muted">
-                이 문서는 화면 흐름을 확인하기 위한 예시입니다. 실제 약관 본문은
-                정식 서비스 연결 시 제공됩니다.
-              </p>
-              <p>
-                데모에서 입력한 이메일과 프로필, 장소 기록은 이 브라우저의 저장
-                공간에만 보관됩니다. 외부 카카오 인증이나 메일 발송은 수행하지
-                않습니다.
-              </p>
-            </>
-          )}
+        <Modal title={legal.title} onClose={() => setLegal(undefined)} wide>
+          <p className={`muted ${documentStyles.version}`}>{legal.version} 버전</p>
+          <div className={documentStyles.scroll} role="region" tabIndex={0} aria-label={`${legal.title} 원문`}>
+            <ConsentDocumentText code={legal.key} version={legal.version} />
+          </div>
           <div className="modal-actions">
             <button className="button" onClick={() => setLegal(undefined)}>
               확인
