@@ -7,6 +7,7 @@ import {
   consents,
 } from "../src/lib/mock/engine";
 import type { NewPost, Post, ProfilePatch, ProfileView, RecordPatch } from "../src/lib/data/types";
+import { seedTime } from "../src/lib/mock/seed-time";
 
 function setup() {
   const data = new Map<string, string>();
@@ -945,7 +946,7 @@ test("expired sessions are rejected and a broken local snapshot recovers to the 
 
 test("home map highlights: NEW from followed profiles' recent reviews for members, none for guests", () => {
   const { engine } = setup();
-  const now = Date.parse("2026-12-02T09:00:00Z");
+  const now = Date.parse(seedTime("2026-12-02T09:00:00Z"));
   const fresh = engine.placeHighlights(now).items.filter((item) => item.kind === "new");
   assert.ok(fresh.length > 0);
   assert.ok(fresh.every((item) => item.kind === "new" && item.reviewId && item.reviewCreatedAt));

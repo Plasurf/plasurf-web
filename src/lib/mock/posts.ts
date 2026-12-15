@@ -2,6 +2,7 @@ import type { ProfileInfo } from "./data";
 import type { Place, Post } from "../data/types";
 import { places } from "./catalog";
 import { friends, profileSummary } from "./data";
+import { seedTime } from "./seed-time";
 
 export type StoredPost = Pick<Post, "id" | "text" | "photos" | "createdAt"> & {
   profileId: string;
@@ -18,7 +19,7 @@ export const samplePosts: StoredPost[] = [
     placeId: "p1",
     text: "오늘은 책 한 권이랑 노트만 챙겨 나왔어요. 창가에 앉아 해가 지는 걸 오래 봤어요.",
     photos: [{ id: "post-photo-seongsu", url: "/images/cafe-2.jpg" }],
-    createdAt: "2026-11-30T02:00:00Z",
+    createdAt: seedTime("2026-11-30T02:00:00Z"),
   },
   {
     id: "sample-post-walk",
@@ -26,7 +27,7 @@ export const samplePosts: StoredPost[] = [
     placeId: "p5",
     text: "퇴근길에 서울숲에 들렀어요. 산책로에 겨울 냄새가 나기 시작하네요.",
     photos: [],
-    createdAt: "2026-11-28T09:00:00Z",
+    createdAt: seedTime("2026-11-28T09:00:00Z"),
   },
   {
     id: "sample-post-books",
@@ -34,7 +35,7 @@ export const samplePosts: StoredPost[] = [
     placeId: "p3",
     text: "지난번에 눈여겨봤던 책을 데려왔어요. 주말엔 소파에 앉아서 이 책부터 읽으려고요.",
     photos: [places[2].photo!],
-    createdAt: "2026-11-26T08:00:00Z",
+    createdAt: seedTime("2026-11-26T08:00:00Z"),
   },
 ];
 

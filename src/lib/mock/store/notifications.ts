@@ -3,6 +3,7 @@ import { DataError } from "../../data/errors";
 import type { Notification, NotificationList } from "../../data/types";
 import type { Account } from "./database";
 import { PlacesStore } from "./places";
+import { seedTime } from "../seed-time";
 
 /** Notifications (lib/data/notifications.ts). */
 export abstract class NotificationsStore extends PlacesStore {
@@ -26,8 +27,8 @@ export abstract class NotificationsStore extends PlacesStore {
         }];
       });
     const samples: Omit<Notification, "read">[] = account.profile.id !== demoProfile.id ? [] : [
-      { id: "n1", kind: "followerAdded", createdAt: "2026-11-30T04:00:00Z", actor: this.actorFor(account, friends[0].id), followRequestId: null },
-      { id: "n2", kind: "followRequestApproved", createdAt: "2026-11-29T08:00:00Z", actor: this.actorFor(account, friends[1].id), followRequestId: null },
+      { id: "n1", kind: "followerAdded", createdAt: seedTime("2026-11-30T04:00:00Z"), actor: this.actorFor(account, friends[0].id), followRequestId: null },
+      { id: "n2", kind: "followRequestApproved", createdAt: seedTime("2026-11-29T08:00:00Z"), actor: this.actorFor(account, friends[1].id), followRequestId: null },
     ];
     // Follows and approvals: by other members (Mock panel scenarios) and in this app.
     const events = (this.db.events ?? [])

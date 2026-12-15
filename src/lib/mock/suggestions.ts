@@ -1,6 +1,7 @@
 import type { ProfileInfo } from "./data";
 import type { ReviewEntry } from "../data/types";
 import { friends, places, profileSummary } from "./data";
+import { seedTime } from "./seed-time";
 
 // A local editorial selection; no recommendation endpoint is invented.
 export const suggestedProfiles: {
@@ -76,8 +77,8 @@ export const suggestedFeed: ReviewEntry[] = suggestedProfiles.map((item) => {
       rating: 4.5,
       review: item.review,
       photos: place.photo ? [place.photo] : [],
-      updatedAt: "2026-11-30T05:00:00Z",
-      writtenAt: "2026-11-30T05:00:00Z",
+      updatedAt: seedTime("2026-11-30T05:00:00Z"),
+      writtenAt: seedTime("2026-11-30T05:00:00Z"),
       version: "1",
     },
   };

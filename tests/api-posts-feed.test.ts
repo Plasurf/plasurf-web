@@ -85,8 +85,6 @@ test("the home feed comes a page at a time", async () => {
 
 test("highlights stay inside the area; guests get OPEN only", async () => {
   const engine = useEngine();
-  // NEW needs reviews first written in the last week: set the clock just after the seed reviews.
-  engine.shiftClock((Date.parse("2026-12-01T00:00:00Z") - Date.now()) / 86_400_000);
   const everywhere = { south: -90, west: -180, north: 90, east: 180 };
   const all = await places.highlights(everywhere);
   assert.deepEqual(new Set(all.items.map(({ kind }) => kind)), new Set(["new", "opened", "trending"]));

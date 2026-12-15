@@ -4,6 +4,7 @@ import { suggestedFeed } from "../suggestions";
 import type { FollowRequest, MyProfile, ReportReason, ReportTarget } from "../../data/types";
 import { connectionProfiles } from "../connections";
 import { type StoredPost } from "../posts";
+import { seedTime } from "../seed-time";
 
 export const sampleReviews = [...feed, ...suggestedFeed];
 export const otherProfiles = connectionProfiles;
@@ -136,8 +137,8 @@ export const privateMockProfiles = new Set(["suggested-taeo"]);
 // Requests waiting for the demo profile; listed while it is private and
 // approved automatically when it turns public again (policy).
 export const seedFollowRequests = (): StoredFollowRequest[] => [
-  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-02T09:30:00Z" },
-  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: "2026-12-01T13:10:00Z" },
+  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: seedTime("2026-12-02T09:30:00Z") },
+  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: seedTime("2026-12-01T13:10:00Z") },
 ];
 export type StoredPostKey = { placeId: string; text: string; photoIds: string[]; postId: string; createdAt: string };
 
