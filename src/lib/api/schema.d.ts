@@ -508,7 +508,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 비밀번호 설정 링크 요청
-         * @description 활성 계정과 복구 마감 전의 탈퇴 예약 계정에서 사용할 수 있다. 탈퇴 예약 중 발급한 링크는 활성화부터 30분 뒤와 복구 마감 중 이른 시각에 만료한다. 공개 응답은 발송 대상과 실제 발송 여부에 관계없이 동일하다.
+         * @description 활성 계정과 복구 마감 전의 탈퇴 예약 계정에서 사용할 수 있다. 탈퇴 예약 중 발급한 링크는 활성화부터 30분 뒤와 복구 마감 중 이른 시각에 만료한다. 직전 60분의 회원 요청을 접속 출처 IP당 20회, 정규화된 대상 이메일당 3회까지 허용한다. 한도를 초과하면 발송을 생략한다. 공개 응답은 발송 대상, 한도 도달 여부와 실제 발송 결과에 관계없이 동일하다.
          */
         post: operations["requestPasswordReset"];
         delete?: never;
@@ -1335,6 +1335,7 @@ export interface components {
             message: string;
             /** @description 같은 응답의 X-Request-Id 헤더와 같은 값. */
             requestId: string;
+            /** @description 개별 API가 필드 값 검증 오류를 정의한 경우 반환한다. VALIDATION_FAILED에는 이 필드를 생략한다. */
             fieldErrors?: {
                 field: string;
                 code: string;
@@ -1474,6 +1475,7 @@ export interface components {
             latitude: number;
             longitude: number;
         };
+        /** @description 장소에 저장된 행정구역 이름. 첫 적재에서 가져온 상권정보의 지역명도 포함할 수 있다. */
         Region: {
             sido: string | null;
             sigungu: string | null;
@@ -1834,8 +1836,7 @@ export interface components {
             targetId: string;
             /** @description 사용자가 화면에서 확인한 내용과 함께 받은 버전. */
             version: components["schemas"]["ContentVersion"];
-            /** @enum {string} */
-            reason: "spam" | "harassment" | "hate" | "sexualContent" | "impersonation" | "other";
+            reason: components["schemas"]["ReportReason"];
             /** @description 앞뒤 공백 제거와 NFC 정규화 후 최대 1,000 코드 포인트. */
             description?: string;
         };
@@ -1847,9 +1848,14 @@ export interface components {
             alreadyReported: boolean;
         };
         VisitStatus: ("wantToGo" | "visited") | null;
+        /**
+         * @description 회원 신고 접수와 관리자 조회에서 사용하는 신고 사유 코드.
+         * @enum {string}
+         */
+        ReportReason: "spam" | "harassment" | "hate" | "sexualContent" | "impersonation" | "other";
     };
     responses: {
-        /** @description 요청 형식이나 필드 값이 올바르지 않다. */
+        /** @description 요청 형식이나 입력 값이 올바르지 않다. VALIDATION_FAILED에는 fieldErrors를 넣지 않는다. */
         InvalidRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1888,7 +1894,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description 현재 권한 또는 요청 출처로는 처리할 수 없다. */
+        /** @description 현재 권한으로 처리할 수 없거나 요청 출처 또는 CSRF 검증을 통과하지 못했다. */
         Forbidden: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1896,10 +1902,13 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["Error"];
+                "application/json": components["schemas"]["Error"] & {
+                    /** @enum {string} */
+                    code: "FORBIDDEN";
+                };
             };
         };
-        /** @description 대상을 찾을 수 없거나 현재 요청에서 볼 수 없다. */
+        /** @description 경로나 대상이 없거나 현재 요청에서 대상을 볼 수 없다. */
         NotFound: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1907,7 +1916,10 @@ export interface components {
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["Error"];
+                "application/json": components["schemas"]["Error"] & {
+                    /** @enum {string} */
+                    code: "NOT_FOUND";
+                };
             };
         };
         /** @description 토큰이 가리키거나 선택한 프로필이 삭제됐다. 유효한 갱신 쿠키로 profileId를 생략해 기본 프로필의 새 토큰을 받는다. */
@@ -1990,15 +2002,22 @@ export interface components {
                 };
             };
         };
-        /** @description 공통 오류 응답. requestId는 같은 응답의 X-Request-Id와 동일하다. */
+        /** @description 공통 오류 응답. 본문의 requestId는 같은 응답의 X-Request-Id와 일치한다.
+         *     개별 API가 같은 상태에 오류 코드를 정했으면 그 값을 쓴다. 기능별 정의가 없으면 상태별 공통 코드를 쓴다.
+         *     405 METHOD_NOT_ALLOWED, 406 NOT_ACCEPTABLE, 415 UNSUPPORTED_MEDIA_TYPE,
+         *     500 INTERNAL_ERROR, 503 SERVICE_UNAVAILABLE. */
         ApiError: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
                 "Cache-Control": components["headers"]["PrivateNoStore"];
+                /** @description 405 응답에 필수. 대상 경로가 지원하는 HTTP 메서드 목록. */
+                Allow?: string;
                 [name: string]: unknown;
             };
             content: {
-                "application/json": components["schemas"]["Error"];
+                "application/json": components["schemas"]["Error"] & {
+                    code?: string;
+                };
             };
         };
     };
@@ -2942,7 +2961,7 @@ export interface operations {
             };
             /** @description 해당 버전이 없거나 아직 게시되지 않았거나 원문 보관이 끝났다. */
             404: components["responses"]["NotFound"];
-            /** @description 일시 장애로 문서 메타데이터나 보관 중인 원문을 읽을 수 없다. */
+            /** @description 일시 장애로 문서 메타데이터나 보관 중인 원문을 읽을 수 없다. 문서 버전 행이 있는데 원문이 없거나 확인값과 다를 때도 같다. */
             503: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -3981,16 +4000,7 @@ export interface operations {
             400: components["responses"]["InvalidRequest"];
             401: components["responses"]["Unauthorized"];
             /** @description 장소가 없다. */
-            404: {
-                headers: {
-                    "X-Request-Id": components["headers"]["RequestId"];
-                    "Cache-Control": components["headers"]["PrivateNoStore"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
+            404: components["responses"]["NotFound"];
             409: components["responses"]["ProfileUnavailable"];
             default: components["responses"]["ApiError"];
         };
@@ -4704,7 +4714,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 동일 프로필의 같은 대상·버전 신고가 이미 있다. */
+            /** @description 동일 프로필의 같은 대상·버전 신고가 아직 파기되지 않아 기존 신고를 반환한다. */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
