@@ -98,7 +98,7 @@ export async function fakeFetch(request: Request): Promise<Response> {
         return json(STATUS_BY_CODE[error.code] ?? STATUS_BY_KIND[error.kind], { code: error.code, message: error.message, requestId }, requestId,
           error.retryAfterSeconds !== undefined ? { "Retry-After": String(error.retryAfterSeconds) } : {});
       console.error("[fake api]", request.method, path, error);
-      return json(500, { code: "UNEXPECTED_ERROR", message: "요청을 처리하지 못했어요.", requestId }, requestId);
+      return json(500, { code: "INTERNAL_ERROR", message: "요청을 처리하지 못했어요.", requestId }, requestId);
     }
   }
   return json(404, { code: "FAKE_ROUTE_MISSING", message: `가짜 서버에 ${request.method} ${path} 처리가 없어요.`, requestId }, requestId);
