@@ -1,8 +1,6 @@
-import type { RecordPatch } from "../../data/types";
-import { apiPlaceSummary, apiRecord, apiRepresentativeReview } from "./convert";
+import type * as Api from "../contract";
 import { invalid, limit, oneOf, requireMember, text } from "./params";
 import { route } from "./router";
-import { emptyRecord } from "../convert";
 
 // My place records and representative reviews (member.yaml → member/records.yaml).
 
@@ -12,22 +10,17 @@ const REVIEW_FIELDS = ["rating", "text", "photoIds"];
 route("get", "/me/place-records", ({ engine, query }) => {
   requireMember(engine);
   const view = oneOf(query, "view", ["all", "saved", "recorded"] as const, { required: true })!;
-  const page = engine.myPlaceRecords(view, {
+  return engine.myPlaceRecords(view, {
     visitStatus: oneOf(query, "visitStatus", ["wantToGo", "visited", "unset"] as const),
     visibility: oneOf(query, "visibility", ["public", "closeFriends", "private"] as const),
     q: text(query, "q"),
   }, text(query, "cursor"), limit(query));
-  return {
-    items: page.items.map(({ place, record }) => ({ place: apiPlaceSummary(place), record: apiRecord(record) })),
-    nextCursor: page.nextCursor,
-  };
 });
 
 route("get", "/me/place-records/{placeId}", ({ engine, params }) => {
   requireMember(engine);
-  // 404 only when the place is missing (placeDetail); no record yet answers the defaults, creating nothing.
-  const { place, myRecord } = engine.placeDetail(params.placeId);
-  return apiRecord(myRecord ?? emptyRecord(place.id));
+  // 404 only when the place is missing; no record yet answers the defaults, creating nothing.
+  return engine.myPlaceRecord(params.placeId);
 });
 
 route("patch", "/me/place-records/{placeId}", ({ engine, params, body }) => {
@@ -39,7 +32,7 @@ route("patch", "/me/place-records/{placeId}", ({ engine, params, body }) => {
   if (sentReview && (typeof sentReview !== "object" || Object.keys(sentReview).some((field) => !REVIEW_FIELDS.includes(field))))
     throw invalid();
   // Only the fields sent change, so copy exactly those.
-  const patch: RecordPatch = {};
+  const patch: Api.RecordPatch = {};
   if ("saved" in body) patch.saved = body.saved;
   if ("savedPlaceIconCode" in body) patch.savedPlaceIconCode = body.savedPlaceIconCode;
   if ("memo" in body) patch.memo = body.memo;
@@ -48,13 +41,13 @@ route("patch", "/me/place-records/{placeId}", ({ engine, params, body }) => {
   if ("expectedReview" in body) patch.expectedReview = body.expectedReview;
   if ("representativeReview" in body) {
     const review = body.representativeReview;
-    patch.representativeRecord = review === null || review === undefined ? null : {
+    patch.representativeReview = review === null || review === undefined ? null : {
       ...("rating" in review ? { rating: review.rating } : {}),
-      ...("text" in review ? { review: review.text } : {}),
+      ...("text" in review ? { text: review.text } : {}),
       ...("photoIds" in review ? { photoIds: review.photoIds } : {}),
     };
   }
-  return apiRecord(engine.updatePlaceRecord(params.placeId, patch));
+  return engine.updatePlaceRecord(params.placeId, patch);
 });
 
 route("get", "/places/{placeId}/representative-reviews", ({ engine, params, query }) => {
@@ -67,14 +60,12 @@ route("get", "/places/{placeId}/representative-reviews", ({ engine, params, quer
     engine.placeDetail(params.placeId);
     // A review the viewer may not read answers an empty list, like none at all.
     const review = engine.profileReview(profileId, params.placeId);
-    return { items: review ? [apiRepresentativeReview(review)] : [], nextCursor: null };
+    return { items: review ? [review] : [], nextCursor: null };
   }
-  const page = engine.friendReviews(params.placeId, text(query, "cursor"), limit(query));
-  return { items: page.items.map((review) => apiRepresentativeReview(review)), nextCursor: page.nextCursor };
+  return engine.friendReviews(params.placeId, text(query, "cursor"), limit(query));
 });
 
 route("get", "/representative-reviews/{reviewId}", ({ engine, params }) => {
   requireMember(engine);
-  const review = engine.visibleReview(params.reviewId);
-  return apiRepresentativeReview(review);
+  return engine.visibleReview(params.reviewId);
 });

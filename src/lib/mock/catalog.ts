@@ -1,7 +1,8 @@
-import type { Category, Place, PlaceInfo, Region } from "../data/types";
+import type * as Api from "../api/contract";
+import type { StoredPlace } from "./store/model";
 
 // Initial categories and their default icons (policy: 공용 장소 정보).
-export const types: Category[] = [
+export const categories: Api.PlaceCategory[] = [
   { code: "restaurant", name: "음식점", iconCode: "utensils" },
   { code: "cafe", name: "카페·디저트", iconCode: "coffee" },
   { code: "bar", name: "술집", iconCode: "wine" },
@@ -116,23 +117,6 @@ const samples = [
   ["p23", "드로잉 아틀리에", "서울 성동구 성수일로4길 19", 37.5459, 127.0523, "education", null, 10],
 ] as const;
 
-export const places: Place[] = (samples as readonly (readonly [string, string, string | null, number, number, string, string | null, number])[]).map(
-  ([id, name, address, latitude, longitude, type, photo, count]) => ({
-    id,
-    name,
-    address,
-    position: { latitude, longitude },
-    primaryType: types.find((t) => t.code === type)!,
-    // One closed and one suspended example (policy: 영업 상태).
-    businessStatus: id === "p8" ? "closed" : id === "p12" ? "suspended" : "operating",
-    photo: photo ? { id: `photo-${id}`, url: `/images/${photo}` } : null,
-    savedByMe: false,
-    savedByFollowing: ["p1", "p2", "p3", "p5", "p11"].includes(id),
-    savedMemberCount: count,
-    visitStatus: null,
-  }),
-);
-
 export const descriptions: Record<string, string> = {
   p1: "커피 한 잔과 느리게 흐르는 오후. 창가에 앉아 잠시 나만의 여백을 만들어 보세요.",
   p2: "오래된 공간에 스며든 새로운 취향. 좋은 커피와 갓 구운 빵이 기다리는 곳.",
@@ -170,7 +154,7 @@ const DONG_CENTERS = [
   { sido: "서울특별시", sigungu: "강남구", eupmyeondong: "신사동", latitude: 37.524, longitude: 127.023 },
 ];
 
-function regionOf({ latitude, longitude }: Place["position"]): Region | null {
+function regionOf({ latitude, longitude }: Api.Position): Api.Region | null {
   const km = (c: (typeof DONG_CENTERS)[number]) => {
     const rad = Math.PI / 180;
     const h = Math.sin(((c.latitude - latitude) * rad) / 2) ** 2 +
@@ -191,17 +175,32 @@ const extra: Record<string, { lotAddress?: string; locationDetail?: string; phot
   p18: { locationDetail: "지하 1층" },
 };
 
-/** The full public information of a place. */
-export function placeInfo(place: Place): Omit<PlaceInfo, "additionalTypes"> {
-  const { savedByMe: _saved, savedByFollowing: _following, savedMemberCount: _count, visitStatus: _visit, ...summary } = place;
-  const more = extra[place.id] ?? {};
-  const photos = more.photos?.map((file) => ({ url: `/images/${file}` })) ?? (place.photo ? [{ url: place.photo.url }] : []);
-  return {
-    ...summary,
-    lotAddress: more.lotAddress ?? null,
-    locationDetail: more.locationDetail ?? null,
-    region: regionOf(place.position),
-    photos,
-    description: descriptions[place.id] || null,
-  };
-}
+export const places: StoredPlace[] = (samples as readonly (readonly [string, string, string | null, number, number, string, string | null, number])[]).map(
+  ([id, name, roadAddress, latitude, longitude, category, photo, count]) => {
+    const more = extra[id] ?? {};
+    const position = { latitude, longitude };
+    return {
+      id,
+      name,
+      roadAddress,
+      lotAddress: more.lotAddress ?? null,
+      region: regionOf(position),
+      position,
+      primaryCategory: categories.find((item) => item.code === category)!,
+      // One closed and one temporarily closed example (policy: 영업 상태).
+      businessStatus: id === "p8" ? "closed" : id === "p12" ? "temporarilyClosed" : "operating",
+      photo: photo ? { url: `/images/${photo}` } : null,
+      locationDetail: more.locationDetail ?? null,
+      description: descriptions[id] || null,
+      photos: more.photos?.map((file) => ({ url: `/images/${file}` })) ?? (photo ? [{ url: `/images/${photo}` }] : []),
+      additionalCategories: [],
+      photoId: photo ? `photo-${id}` : null,
+      savedProfileCount: count,
+    };
+  },
+);
+
+/** The places' card photos as member images (seed reviews and posts show them). */
+export const placePhotoUrls: Record<string, string> = Object.fromEntries(
+  places.flatMap(({ photoId, photo }) => photoId && photo ? [[photoId, photo.url]] : []),
+);

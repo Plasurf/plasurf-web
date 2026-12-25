@@ -1,0 +1,109 @@
+import type * as Api from "../../api/contract";
+
+// What the mock store keeps, under the member API's names (contract.ts), and
+// the API values it answers with. The store stands in for the server: it
+// knows nothing of the screens' types (lib/data/types.ts).
+
+// ---- Member images ----
+
+/**
+ * Where the API hands out a member image: each path answers with a redirect
+ * to the image (the fake server's media routes).
+ */
+export const accessPaths = {
+  profilePhoto: (profileId: string, mediaId: string) => `/profiles/${profileId}/photo/${mediaId}`,
+  reviewPhoto: (reviewId: string, mediaId: string) => `/representative-reviews/${reviewId}/photos/${mediaId}`,
+  postPhoto: (postId: string, mediaId: string) => `/posts/${postId}/photos/${mediaId}`,
+  preview: (mediaId: string) => `/media/${mediaId}/preview`,
+};
+
+/** An uploaded image: whose it is and its display data URL, by media id. */
+export type StoredMedia = { profileId: string; url: string };
+
+// ---- Places ----
+
+/**
+ * A place of the catalog: its public information as the API shows it, plus
+ * what the seed stands for that a server would count.
+ */
+export type StoredPlace = Api.PlacePublicFields & {
+  locationDetail: string | null;
+  description: Api.PlaceDescription;
+  /** Public photos in the operators' order; the first is the card photo. */
+  photos: Api.PublicPhoto[];
+  /** Categories besides the primary one. */
+  additionalCategories: Api.PlaceCategory[];
+  /** The card photo as a member image id (seed reviews and posts show it), or null. */
+  photoId: string | null;
+  /** Saves by members outside the store (the server's count), before the viewer's own. */
+  savedProfileCount: number;
+};
+
+/** A map area and how many places to answer (API: 지도 안의 장소 조회). */
+export type MapBounds = { south: number; west: number; north: number; east: number };
+export type AreaQuery = { bounds: MapBounds; center: Api.Position; limit: number };
+
+// ---- Place records and representative reviews ----
+
+/** A profile's representative review of a place (one per profile and place). */
+export type StoredReview = {
+  /** Kept across edits; a review written again after deletion gets a new id. */
+  id: string;
+  rating: number | null;
+  text: string | null;
+  /** Media ids, in order. */
+  photoIds: string[];
+  /** First written: NEW counts from here; edits do not renew it. */
+  createdAt: string;
+  /** Last content change. */
+  updatedAt: string;
+  /** Changes with every content edit (expectedReview, reports). */
+  version: string;
+  /** Under an operator's visibility restriction. */
+  restricted: boolean;
+};
+
+/** A profile's record of one place; it exists once the profile first changed it. */
+export type StoredRecord = Omit<Api.PlaceRecord, "representativeReview"> & {
+  representativeReview: StoredReview | null;
+};
+
+/** A seeded review by a sample member (not a store account). */
+export type SeedReview = Omit<StoredReview, "restricted"> & { placeId: string; authorId: string };
+
+/** A review as others read it, with the place it is about. */
+export type ReviewEntry = { place: StoredPlace; review: Api.RepresentativeReview };
+
+// ---- Answers ----
+
+/** A member image as the API hands it out. */
+export function mediaRefs(ids: string[], path: (mediaId: string) => string): Api.MediaRef[] {
+  return ids.map((id) => ({ id, accessPath: path(id) }));
+}
+
+export function publicFields(place: StoredPlace): Api.PlacePublicFields {
+  const { id, name, roadAddress, lotAddress, region, position, primaryCategory, businessStatus, photo } = place;
+  return { id, name, roadAddress, lotAddress, region, position, primaryCategory, businessStatus, photo };
+}
+
+export function ownReview(review: StoredReview): Api.OwnReview {
+  const { id, rating, text, photoIds, createdAt, updatedAt, version, restricted } = review;
+  return {
+    id, rating, text, photos: mediaRefs(photoIds, (mediaId) => accessPaths.reviewPhoto(id, mediaId)),
+    createdAt, updatedAt, version, restricted,
+  };
+}
+
+export function placeRecord(record: StoredRecord): Api.PlaceRecord {
+  return { ...record, representativeReview: record.representativeReview && ownReview(record.representativeReview) };
+}
+
+/** The record a profile has before it first changes anything about a place. */
+export function defaultRecord(placeId: string): StoredRecord {
+  return {
+    placeId, saved: false, savedPlaceIconCode: null, memo: null, visitStatus: null,
+    // Policy: a record starts PUBLIC when first created.
+    visibility: "public",
+    representativeReview: null,
+  };
+}

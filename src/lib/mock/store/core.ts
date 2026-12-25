@@ -1,14 +1,15 @@
+import type * as Api from "../../api/contract";
 import type { ProfileInfo } from "../data";
-import type { PlaceRecord } from "../../data/types";
 import { friends, places, profileSummary } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import { RECOVERY_SESSION_MINUTES } from "../../data/accounts";
 import { normalizeText, tooLongMessage } from "../../data/text";
-import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
+import type { FollowRequest, Post, ProfileView, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { postSummary, samplePosts } from "../posts";
-import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, reviewVersion, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
+import { DATABASE_VERSION, STORAGE_KEY, seedMediaUrls, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
+import { accessPaths, mediaRefs, publicFields, type AreaQuery, type ReviewEntry, type SeedReview, type StoredPlace, type StoredRecord } from "./model";
 
 /** The API's default page size (limit 1–100, default 20). */
 export const DEFAULT_PAGE = 20;
@@ -67,7 +68,7 @@ export abstract class StoreCore {
     let db: Database;
     try {
       const saved = raw ? JSON.parse(raw) : null;
-      db = saved?.version === 1 && saved.accounts && saved.session ? saved : initial();
+      db = saved?.version === DATABASE_VERSION && saved.accounts && saved.session ? saved : initial();
     } catch {
       db = initial();
     }
@@ -324,10 +325,9 @@ export abstract class StoreCore {
     return key ? this.db.accounts[key] : undefined;
   }
 
-  /** A place as the viewer may see it: guests get no member records. */
-  protected placeFor(place: Place, viewer: Account | undefined): Place {
-    return viewer ? this.summary(place, viewer)
-      : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null, visitStatus: null };
+  /** A place as the viewer may see it: guests get no member records (viewer null). */
+  protected placeFor(place: StoredPlace, viewer: Account | undefined): Api.PlaceSummary {
+    return viewer ? this.summary(place, viewer) : { ...publicFields(place), viewer: null };
   }
 
 
@@ -387,22 +387,30 @@ export abstract class StoreCore {
       });
   }
 
-  protected inBounds(place: Place, bounds: AreaQuery["bounds"]) {
+  protected inBounds(place: StoredPlace, bounds: AreaQuery["bounds"]) {
     const { latitude, longitude } = place.position;
     return latitude >= bounds.south && latitude <= bounds.north && longitude >= bounds.west && longitude <= bounds.east;
   }
 
-  protected summary(place: (typeof places)[number], account: Account) {
+  /** A place with what the member's records say about it (API: PlaceSummary viewer). */
+  protected summary(place: StoredPlace, account: Account): Api.PlaceSummary {
     const saved = account.records[place.id]?.saved ?? false;
     return {
-      ...place,
-      savedByMe: saved,
-      savedByFollowing: account.followingIds.some((id) =>
-        savedByProfile(id, place.id),
-      ),
-      savedMemberCount: (place.savedMemberCount ?? 0) + (saved ? 1 : 0),
-      visitStatus: account.records[place.id]?.visitStatus ?? null,
+      ...publicFields(place),
+      viewer: {
+        savedByMe: saved,
+        savedByFollowing: account.followingIds.some((id) => savedByProfile(id, place.id)),
+        savedProfileCount: place.savedProfileCount + (saved ? 1 : 0),
+        visitStatus: account.records[place.id]?.visitStatus ?? null,
+      },
     };
+  }
+
+  /** A place of the catalog, or 404. */
+  protected place(id: string, message = "장소를 찾을 수 없어요."): StoredPlace {
+    const place = places.find((item) => item.id === id);
+    if (!place) throw new DataError("NOT_FOUND", message, "notFound");
+    return place;
   }
 
   protected connectionIds(profileId: string, direction: "followers" | "following") {
@@ -444,8 +452,26 @@ export abstract class StoreCore {
   }
 
   protected summaryOf(id: string): ProfileRef | undefined {
-    const info = this.profileInfo(id);
-    return info && profileSummary(info);
+    const base = this.profileBase(id);
+    return base && profileSummary({ ...base, followerCount: 0, followingCount: 0 });
+  }
+
+  /** A profile as the API references it (ProfileRef), or undefined when unknown. */
+  protected profileRef(id: string): Api.ProfileRef | undefined {
+    const base = this.profileBase(id);
+    if (!base) return undefined;
+    const { username, nickname, photo } = base;
+    return { id, username, nickname, photo: photo && { id: photo.id, accessPath: accessPaths.profilePhoto(id, photo.id) } };
+  }
+
+  /** A store account's or sample member's profile, without counts. */
+  protected profileBase(id: string) {
+    return this.accountForProfile(id)?.profile ?? otherProfiles.find((item) => item.id === id);
+  }
+
+  /** The display URL of a member image: uploaded ones and the seed's. */
+  mediaUrl(id: string): string | undefined {
+    return this.db.media[id]?.url ?? seedMediaUrls[id];
   }
 
   protected followRequest(request: StoredFollowRequest): FollowRequest {
@@ -506,8 +532,7 @@ export abstract class StoreCore {
 
 
   protected profileInfo(id: string): ProfileInfo | undefined {
-    const base = this.accountForProfile(id)?.profile ??
-      otherProfiles.find((item) => item.id === id);
+    const base = this.profileBase(id);
     if (!base) return undefined;
     const { username, nickname, photo, bio } = base;
     return {
@@ -517,14 +542,19 @@ export abstract class StoreCore {
     };
   }
 
-  protected attachedPhotos(account: Account, ids: unknown, limit: number): MediaRef[] {
+  /** Images to attach to a review or post: media ids, checked (see attachable). */
+  protected attachedPhotos(account: Account, ids: unknown, limit: number): string[] {
     if (!Array.isArray(ids) || ids.length > limit || new Set(ids).size !== ids.length ||
         ids.some((id) => typeof id !== "string")) {
       throw new DataError("VALIDATION_FAILED", `사진은 중복 없이 최대 ${limit}장까지 첨부할 수 있어요.`, "invalid");
     }
     return this.attachable(account, ids, (id) => Object.values(account.records)
-      .flatMap((record) => record.representativeRecord?.photos ?? [])
-      .find((photo) => photo.id === id));
+      .some((record) => record.representativeReview?.photoIds.includes(id)));
+  }
+
+  /** A media id as the screens' former image reference (posts and profiles keep these for now). */
+  protected legacyRef(id: string): MediaRef {
+    return { id, url: this.mediaUrl(id) ?? "" };
   }
 
   /**
@@ -532,11 +562,10 @@ export abstract class StoreCore {
    * are 400 VALIDATION_FAILED; then any still being prepared is 409
    * MEDIA_NOT_READY. `kept` finds images already attached elsewhere.
    */
-  protected attachable(account: Account, ids: string[], kept: (id: string) => MediaRef | undefined = () => undefined): MediaRef[] {
+  protected attachable(account: Account, ids: string[], kept: (id: string) => boolean = () => false): string[] {
     const refs = ids.map((id) => {
       if (this.pendingMedia.has(id)) return "pending" as const;
-      const media = this.db.media[id];
-      return media?.profileId === account.profile.id ? { id, url: media.url } : kept(id);
+      return this.db.media[id]?.profileId === account.profile.id || kept(id) ? id : undefined;
     });
     if (refs.some((ref) => ref === undefined))
       throw new DataError("VALIDATION_FAILED", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
@@ -548,7 +577,7 @@ export abstract class StoreCore {
     }
     if (forced || refs.includes("pending"))
       throw new DataError("MEDIA_NOT_READY", "사진을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.", "conflict");
-    return refs as MediaRef[];
+    return refs as string[];
   }
 
   /**
@@ -556,7 +585,7 @@ export abstract class StoreCore {
    * followers of a private profile), close-friend records only for profiles
    * the author named a close friend, private records for nobody else.
    */
-  protected canReadPlaceRecord(viewer: Account, owner: Account, record: PlaceRecord) {
+  protected canReadPlaceRecord(viewer: Account, owner: Account, record: StoredRecord) {
     if (viewer.profile.id === owner.profile.id) return true;
     if (owner.profile.restricted || this.blocked(viewer, owner.profile.id)) return false;
     if (owner.profile.visibility === "private" && !viewer.followingIds.includes(owner.profile.id)) return false;
@@ -568,35 +597,49 @@ export abstract class StoreCore {
     const owner = this.accountForProfile(profileId);
     if (owner?.withdrawal) return [];
     if (!owner) {
-      return sampleReviews.filter(({ record }) => record.author.id === profileId &&
-        (placeId === undefined || record.placeId === placeId)).map((entry) => this.withEdits(entry));
+      return sampleReviews.filter((review) => review.authorId === profileId &&
+        (placeId === undefined || review.placeId === placeId)).flatMap((review) => this.seedEntry(review));
     }
 
-    const author = profileSummary(owner.profile);
+    const author = this.profileRef(profileId)!;
     const isOwner = viewer.profile.id === profileId;
     const records = placeId === undefined ? Object.values(owner.records) : [owner.records[placeId]];
     return records.flatMap((savedRecord) => {
-      const review = savedRecord?.representativeRecord;
+      const review = savedRecord?.representativeReview;
       if (!review || (!isOwner && review.restricted) || !this.canReadPlaceRecord(viewer, owner, savedRecord)) return [];
       const place = places.find(({ id }) => id === savedRecord.placeId);
       if (!place) return [];
-      const { id, rating, review: text, photos, updatedAt } = review;
+      // Others read it under the author's id: one id across profiles.
+      const id = `${author.id}:${review.id}`;
+      const { rating, text, photoIds, createdAt, updatedAt, version } = review;
       return [{
         place,
-        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt, writtenAt: review.writtenAt ?? updatedAt, version: reviewVersion(review) },
+        review: {
+          id, rating, text, photos: mediaRefs(photoIds, (mediaId) => accessPaths.reviewPhoto(id, mediaId)),
+          createdAt, updatedAt, version, author, placeId: place.id,
+        },
       }];
     });
   }
 
-  /** A seeded review as edited since (its author edited it in another tab). */
-  protected withEdits(entry: ReviewEntry): ReviewEntry {
-    const edit = this.db.reviewEdits?.[entry.record.id];
-    return edit ? { ...entry, record: { ...entry.record, ...edit } } : entry;
+  /** A seeded review as edited since (its author edited it in another tab), as others read it. */
+  protected seedEntry(seed: SeedReview): ReviewEntry[] {
+    const place = places.find(({ id }) => id === seed.placeId);
+    const author = this.profileRef(seed.authorId);
+    if (!place || !author) return [];
+    const { id, rating, text, photoIds, createdAt, updatedAt, version } = { ...seed, ...this.db.reviewEdits?.[seed.id] };
+    return [{
+      place,
+      review: {
+        id, rating, text, photos: mediaRefs(photoIds, (mediaId) => accessPaths.reviewPhoto(id, mediaId)),
+        createdAt, updatedAt, version, author, placeId: place.id,
+      },
+    }];
   }
 
   protected followingReviews(viewer: Account, placeId?: string) {
     return [...new Set(viewer.followingIds)]
       .flatMap((profileId) => this.profileReviews(viewer, profileId, placeId))
-      .sort((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt));
+      .sort((a, b) => b.review.updatedAt.localeCompare(a.review.updatedAt));
   }
 }

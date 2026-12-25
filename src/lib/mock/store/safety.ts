@@ -1,5 +1,6 @@
 import { DataError } from "../../data/errors";
-import type { ReportReason, ReportReceipt, ReportSnapshot, ReportTarget, Review } from "../../data/types";
+import type * as Api from "../../api/contract";
+import type { ReportReason, ReportReceipt, ReportSnapshot, ReportTarget } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { samplePosts } from "../posts";
 import { REPORT_REASONS, contentVersion, sampleReviews, type Account, type StoredReport } from "./database";
@@ -15,15 +16,20 @@ export abstract class SafetyStore extends RelationshipsStore {
   }
 
   /** A representative review the current profile may see, by id (GET /representative-reviews/{id}). */
-  visibleReview(reviewId: string): Review {
+  visibleReview(reviewId: string): Api.RepresentativeReview {
     const account = this.account();
-    const authorId = reviewId.split(":")[0];
-    const found = [...this.followingReviews(account), ...this.profileReviews(account, authorId), ...sampleReviews.map((entry) => this.withEdits(entry))]
-      .find(({ record }) => record.id === reviewId);
+    const found = this.reviewById(account, reviewId);
     // Out of reach, restricted, a hidden author or a block either way: 404 alike.
-    if (!found || !this.reviewsReadable(account, found.record.author.id))
+    if (!found || !this.reviewsReadable(account, found.review.author.id))
       throw new DataError("NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
-    return found.record;
+    return found.review;
+  }
+
+  /** A review by its id as others read it: ids of the store's reviews are "author:review". */
+  private reviewById(account: Account, reviewId: string) {
+    const authorId = reviewId.split(":")[0];
+    return [...this.followingReviews(account), ...this.profileReviews(account, authorId), ...sampleReviews.flatMap((seed) => this.seedEntry(seed))]
+      .find(({ review }) => review.id === reviewId);
   }
 
   report({ target, version, reason, note }: { target: ReportTarget; version: string; reason: ReportReason; note?: string }): ReportReceipt {
@@ -73,12 +79,10 @@ export abstract class SafetyStore extends RelationshipsStore {
       // Posts cannot be edited yet: one version.
       return { authorId: post.profileId, version: String(post.version ?? 1) };
     }
-    // Review ids are "author:review": any review the reporter can see now.
-    const authorId = target.reviewId.split(":")[0];
-    const review = [...this.followingReviews(account), ...this.profileReviews(account, authorId), ...sampleReviews.map((entry) => this.withEdits(entry))]
-      .find(({ record }) => record.id === target.reviewId);
-    if (!review || this.blocked(account, review.record.author.id)) throw missing();
+    // Any review the reporter can see now.
+    const found = this.reviewById(account, target.reviewId);
+    if (!found || this.blocked(account, found.review.author.id)) throw missing();
     // The author's own version of it: the one they edit and delete with.
-    return { authorId: review.record.author.id, version: review.record.version };
+    return { authorId: found.review.author.id, version: found.review.version };
   }
 }

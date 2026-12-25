@@ -25,19 +25,19 @@ export const accessPaths = {
 };
 
 function redirectTo(mediaId: string, stored?: string) {
-  const url = urls.get(mediaId) ?? stored;
+  const url = stored ?? urls.get(mediaId);
   if (!url) throw new DataError("NOT_FOUND", "사진을 찾을 수 없어요.", "notFound");
   return { redirect: url };
 }
 
 route("get", "/profiles/{profileId}/photo/{mediaId}", ({ engine, params }) =>
-  redirectTo(params.mediaId, engine.storedMediaUrl(params.mediaId)));
+  redirectTo(params.mediaId, engine.mediaUrl(params.mediaId)));
 route("get", "/representative-reviews/{reviewId}/photos/{mediaId}", ({ engine, params }) =>
-  redirectTo(params.mediaId, engine.storedMediaUrl(params.mediaId)));
+  redirectTo(params.mediaId, engine.mediaUrl(params.mediaId)));
 route("get", "/posts/{postId}/photos/{mediaId}", ({ engine, params }) =>
-  redirectTo(params.mediaId, engine.storedMediaUrl(params.mediaId)));
+  redirectTo(params.mediaId, engine.mediaUrl(params.mediaId)));
 route("get", "/media/{mediaId}/preview", ({ engine, params }) =>
-  redirectTo(params.mediaId, engine.storedMediaUrl(params.mediaId)));
+  redirectTo(params.mediaId, engine.mediaUrl(params.mediaId)));
 
 // ---- Uploads: issue → send to object storage → status (policy: 이미지 업로드) ----
 

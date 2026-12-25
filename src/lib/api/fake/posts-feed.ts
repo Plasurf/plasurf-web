@@ -1,8 +1,8 @@
 import { DataError } from "../../data/errors";
-import type { FeedItem, Post } from "../../data/types";
+import type { Post } from "../../data/types";
 import type * as Api from "../contract";
 import { accessPaths, apiMedia } from "./media";
-import { apiPlaceSummary, apiProfileRef, apiRepresentativeReview } from "./convert";
+import { apiProfileRef } from "./convert";
 import { invalid, limit, number, requireMember, text } from "./params";
 import { route, withStatus } from "./router";
 import type { MockEngine } from "../../mock/engine";
@@ -12,7 +12,7 @@ import type { MockEngine } from "../../mock/engine";
 function apiPost(engine: MockEngine, post: Post): Api.Post {
   return {
     id: post.id,
-    place: apiPlaceSummary(engine.placeCard(post.place.id)),
+    place: engine.placeCard(post.place.id),
     author: apiProfileRef(post.author),
     text: post.text || null,
     photos: post.photos.map((photo) => apiMedia(photo, accessPaths.postPhoto(post.id, photo.id))),
@@ -22,14 +22,13 @@ function apiPost(engine: MockEngine, post: Post): Api.Post {
   };
 }
 
-function apiFeedItem(engine: MockEngine, item: FeedItem): Api.FeedItem {
+function apiFeedItem(engine: MockEngine, item: ReturnType<MockEngine["homeFeed"]>["items"][number]): Api.FeedItem {
   if (item.kind === "post") return { kind: "post", post: apiPost(engine, item.post) };
-  return { kind: "review", place: apiPlaceSummary(item.entry.place), review: apiRepresentativeReview(item.entry.record) };
+  return item;
 }
 
 route("get", "/discovery/places", ({ engine, query }) => {
-  const page = engine.recommendedPlaces(text(query, "cursor"), limit(query));
-  return { items: page.items.map(apiPlaceSummary), nextCursor: page.nextCursor };
+  return engine.recommendedPlaces(text(query, "cursor"), limit(query));
 });
 
 route("get", "/discovery/map-highlights", ({ engine, query }) => {
@@ -40,21 +39,7 @@ route("get", "/discovery/map-highlights", ({ engine, query }) => {
     east: number(query, "east", { required: true })!,
   };
   if (bounds.south > bounds.north || bounds.west > bounds.east) throw invalid("지도 영역을 확인해 주세요.");
-  const result = engine.placeHighlights(undefined, bounds);
-  return {
-    items: result.items.map((item): Api.MapHighlight => {
-      const place = apiPlaceSummary(item.place);
-      switch (item.kind) {
-        case "new":
-          return { kind: "new", place, reviewId: item.reviewId, reviewCreatedAt: item.reviewCreatedAt };
-        case "opened":
-          return { kind: "open", place, openedOn: item.openedOn };
-        case "trending":
-          return { kind: "hot", place, weeklySaves: item.weeklySaves };
-      }
-    }),
-    truncated: result.truncated,
-  };
+  return engine.placeHighlights(undefined, bounds);
 });
 
 route("get", "/places/{placeId}/posts", ({ engine, params, query }) => {
@@ -108,7 +93,7 @@ route("get", "/feed/following-reviews", ({ engine, query }) => {
   if (!Number.isSafeInteger(offset) || offset < 0)
     throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
   return {
-    items: reviews.slice(offset, offset + size).map(({ place, record }) => ({ place: apiPlaceSummary(place), review: apiRepresentativeReview(record) })),
+    items: reviews.slice(offset, offset + size),
     nextCursor: offset + size < reviews.length ? String(offset + size) : null,
   };
 });

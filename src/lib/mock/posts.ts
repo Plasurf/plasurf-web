@@ -1,5 +1,6 @@
 import type { ProfileInfo } from "./data";
-import type { Place, Post } from "../data/types";
+import type { Post } from "../data/types";
+import type { StoredPlace } from "./store/model";
 import { places } from "./catalog";
 import { friends, profileSummary } from "./data";
 import { seedTime } from "./seed-time";
@@ -34,18 +35,18 @@ export const samplePosts: StoredPost[] = [
     profileId: friends[1].id,
     placeId: "p3",
     text: "지난번에 눈여겨봤던 책을 데려왔어요. 주말엔 소파에 앉아서 이 책부터 읽으려고요.",
-    photos: [places[2].photo!],
+    photos: [{ id: places[2].photoId!, url: places[2].photo!.url }],
     createdAt: seedTime("2026-11-26T08:00:00Z"),
   },
 ];
 
-export function postSummary(post: StoredPost, author: ProfileInfo, place: Place): Post {
+export function postSummary(post: StoredPost, author: ProfileInfo, place: StoredPlace): Post {
   const { profileId: _profileId, placeId: _placeId, updatedAt, version, ...content } = post;
   return {
     ...content,
     updatedAt: updatedAt ?? post.createdAt,
     version: String(version ?? 1),
     author: profileSummary(author),
-    place: { id: place.id, name: place.name, address: place.address },
+    place: { id: place.id, name: place.name, address: place.roadAddress },
   };
 }

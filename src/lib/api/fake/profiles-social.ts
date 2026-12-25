@@ -2,7 +2,7 @@ import { DataError } from "../../data/errors";
 import type { MyProfile, Notification, ProfilePatch, ProfileView, ReportTarget } from "../../data/types";
 import type { MockEngine } from "../../mock/engine";
 import type * as Api from "../contract";
-import { apiPlaceSummary, apiProfileRef } from "./convert";
+import { apiProfileRef } from "./convert";
 import { invalid, limit, oneOf, pageOf, requireMember, text } from "./params";
 import { route, withStatus } from "./router";
 
@@ -134,12 +134,7 @@ route("get", "/profiles/{profileId}/connections", ({ engine, params, query }) =>
 
 route("get", "/profiles/{profileId}/saved-places", ({ engine, params, query }) => {
   requireMember(engine);
-  const saved = engine.profileSavedPlaces(params.profileId, text(query, "q") ?? "");
-  const page = pageOf(saved, query);
-  return {
-    items: page.items.map((place) => ({ place: apiPlaceSummary(engine.placeCard(place.id)), effectiveIconCode: place.effectiveIconCode })),
-    nextCursor: page.nextCursor,
-  };
+  return pageOf(engine.profileSavedPlaces(params.profileId, text(query, "q") ?? ""), query);
 });
 
 // ---- Relationships ----

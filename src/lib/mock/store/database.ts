@@ -1,13 +1,25 @@
-import type { ConsentItem, PlaceRecord, Session } from "../../data/types";
+import type { ConsentItem, Session } from "../../data/types";
 import { demoProfile, feed, friends, seedRecords } from "../data";
 import { suggestedFeed } from "../suggestions";
 import type { FollowRequest, MyProfile, ReportReason, ReportTarget } from "../../data/types";
 import { connectionProfiles } from "../connections";
-import { type StoredPost } from "../posts";
+import { placePhotoUrls } from "../catalog";
+import { samplePosts, type StoredPost } from "../posts";
 import { seedTime } from "../seed-time";
+import type { SeedReview, StoredMedia, StoredRecord } from "./model";
 
-export const sampleReviews = [...feed, ...suggestedFeed];
+export const sampleReviews: SeedReview[] = [...feed, ...suggestedFeed];
 export const otherProfiles = connectionProfiles;
+
+/** Seed images by media id (place photos, avatars, post photos): served like uploads. */
+export const seedMediaUrls: Record<string, string> = Object.fromEntries([
+  ...Object.entries(placePhotoUrls),
+  ...connectionProfiles.flatMap(({ photo }) => photo ? [[photo.id, photo.url]] : []),
+  ...samplePosts.flatMap(({ photos }) => photos.map((photo) => [photo.id, photo.url])),
+]);
+
+/** The saved data's format: saves of another one start over from the seed. */
+export const DATABASE_VERSION = 2;
 
 export const STORAGE_KEY = "plasurf.prototype.v1";
 export const consents: ConsentItem[] = [
@@ -81,7 +93,7 @@ export type Account = {
   /** The profile a new sign-in starts with (owner entries); its own profile when unset. */
   defaultProfileId?: string;
   profile: MyProfile;
-  records: Record<string, PlaceRecord>;
+  records: Record<string, StoredRecord>;
   followingIds: string[];
   closeFriendIds: string[];
   blockedIds: string[];
@@ -115,15 +127,6 @@ export type StoredReport = {
   note: string | null;
   createdAt: string;
 };
-/**
- * A representative review's version: the one its author edits and deletes
- * with (expectedReview) and the one readers report (one review, one version).
- * Reviews kept before versions existed count as the first version.
- */
-export function reviewVersion(review: { version?: string } | null | undefined) {
-  return review?.version ?? "1";
-}
-
 /** A short opaque version for content without its own revision counter. */
 export const contentVersion = (content: string) => {
   let hash = 5381;
@@ -143,8 +146,9 @@ export const seedFollowRequests = (): StoredFollowRequest[] => [
 export type StoredPostKey = { placeId: string; text: string; photoIds: string[]; postId: string; createdAt: string };
 
 export type Database = {
-  version: 1;
-  media: Record<string, { profileId: string; url: string }>;
+  version: typeof DATABASE_VERSION;
+  /** Uploaded images by media id. */
+  media: Record<string, StoredMedia>;
   posts: StoredPost[];
   accounts: Record<string, Account>;
   session: Session;
@@ -176,7 +180,7 @@ export type Database = {
   /** Failed password sign-ins by address (lower case), for the attempt limit. */
   loginFailures?: Record<string, { count: number; blockedUntil: number }>;
   /** Edits to seeded reviews (Mock panel: a friend edits a review), by review id. */
-  reviewEdits?: Record<string, { review: string; updatedAt: string; version: string }>;
+  reviewEdits?: Record<string, { text: string; updatedAt: string; version: string }>;
   /** Deleted profiles by id, with their account: their tokens answer PROFILE_UNAVAILABLE. */
   deletedProfiles?: Record<string, string>;
   /**
@@ -244,7 +248,7 @@ export const memberSession = (id: string, profileId: string, now = Date.now()): 
   expiresAt: expires(now),
 });
 export const initial = (): Database => ({
-  version: 1,
+  version: DATABASE_VERSION,
   media: {},
   posts: [],
   accounts: {

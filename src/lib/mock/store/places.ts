@@ -1,11 +1,12 @@
-import { emptyRecord, places, profileSummary, types } from "../data";
+import type * as Api from "../../api/contract";
+import { categories, places } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
-import type { AreaPlaces, AreaQuery, MapBounds, MapHighlights, Page as DataPage, Place, PlaceDetail, PlaceOptions, ProfileRef, ProfileSuggestion } from "../../data/types";
+import type { ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
-import { placeInfo } from "../catalog";
 import { textLength } from "../../data/text";
 import { otherProfiles, type Account } from "./database";
+import { placeRecord, publicFields, type AreaQuery, type MapBounds, type StoredPlace } from "./model";
 import { RecordsStore, SAVED_PLACE_ICONS } from "./records";
 import { DEFAULT_PAGE, byCodePoint, byId, nameKey } from "./core";
 import { HIGHLIGHTS_PER_KIND, MAX_PLACE_QUERY } from "../../data/places";
@@ -20,13 +21,13 @@ export abstract class PlacesStore extends RecordsStore {
    * Names equal to `q`, then starting with it, then containing it — case
    * ignored — each in code point order of the name, then place ID.
    */
-  searchPlaces({ q = "", categoryCode }: PlaceFilter, cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
+  searchPlaces({ q = "", categoryCode }: PlaceFilter, cursor?: string, limit = DEFAULT_PAGE): Api.PlacePage {
     const viewer = this.viewer();
     const term = nameKey(q);
     // An empty categoryCode is a code no place has, not an omitted one.
     if ((!term && categoryCode === undefined) || textLength(term) > MAX_PLACE_QUERY)
       throw new DataError("VALIDATION_FAILED", "장소 이름을 입력해 주세요.", "invalid");
-    const rank = (place: Place) => {
+    const rank = (place: StoredPlace) => {
       const name = nameKey(place.name);
       return name === term ? 0 : name.startsWith(term) ? 1 : 2;
     };
@@ -39,7 +40,7 @@ export abstract class PlacesStore extends RecordsStore {
   }
 
   /** Open places in the area matching the filter, nearest the centre first (API: GET /places/map). */
-  placesInArea(area: AreaQuery, { q = "", categoryCode }: PlaceFilter = {}): AreaPlaces {
+  placesInArea(area: AreaQuery, { q = "", categoryCode }: PlaceFilter = {}): Api.MapPlaces {
     const viewer = this.viewer();
     const term = nameKey(q);
     const matches = places.filter((place) => place.businessStatus !== "closed" &&
@@ -52,7 +53,7 @@ export abstract class PlacesStore extends RecordsStore {
    * Places in the area saved by profiles I follow (members only), closed ones
    * included with their status, in the same order and filter as the map.
    */
-  followingPlacesInArea(area: AreaQuery, { q = "", categoryCode }: PlaceFilter = {}): AreaPlaces {
+  followingPlacesInArea(area: AreaQuery, { q = "", categoryCode }: PlaceFilter = {}): Api.MapPlaces {
     const viewer = this.viewer();
     if (!viewer) return { items: [], truncated: false };
     const term = nameKey(q);
@@ -62,80 +63,72 @@ export abstract class PlacesStore extends RecordsStore {
     return { items: items.map((place) => this.summary(place, viewer)), truncated };
   }
 
-  placeDetail(id: string): PlaceDetail {
+  /**
+   * A place's page (API: GET /places/{placeId}): public information, and
+   * for members what their records say (viewer) and their own record (null
+   * until they first change something).
+   */
+  placeDetail(id: string): Api.PlaceDetail {
     const viewer = this.viewer();
-    const place = places.find((item) => item.id === id);
-    if (!place) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    const place = this.place(id);
+    const { description, photos, locationDetail, primaryCategory, additionalCategories } = place;
     return {
-      place: { ...placeInfo(place), additionalTypes: [] },
-      savedMemberCount: viewer ? this.summary(place, viewer).savedMemberCount : null,
-      following: null, // the fake server answers these from placeViewer()
-      myRecord: viewer ? viewer.records[place.id] ?? emptyRecord(place.id) : null,
+      place: {
+        ...publicFields(place), description, photos, locationDetail,
+        categories: [primaryCategory, ...additionalCategories], labels: [],
+      },
+      viewer: viewer ? this.detailViewer(place, viewer) : null,
+      myRecord: viewer?.records[id] ? placeRecord(viewer.records[id]) : null,
+    };
+  }
+
+  /** What the member's records and the people they follow say about a place (API: PlaceDetailViewer). */
+  private detailViewer(place: StoredPlace, viewer: Account): Api.PlaceDetailViewer {
+    const following = otherProfiles.filter((profile) => viewer.followingIds.includes(profile.id) && savedByProfile(profile.id, place.id));
+    return {
+      ...this.summary(place, viewer).viewer!,
+      followingSavedProfileCount: following.length,
+      followingReviewCount: this.followingReviews(viewer, place.id).length,
     };
   }
 
   /** Profiles I follow who saved the place (members only), a page at a time. */
-  placeSavers(id: string, cursor?: string, limit = DEFAULT_PAGE): DataPage<ProfileRef> {
+  placeSavers(id: string, cursor?: string, limit = DEFAULT_PAGE): Api.ProfilePage {
     const viewer = this.viewer();
-    if (!places.some((place) => place.id === id)) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
+    this.place(id);
     if (!viewer) return { items: [], nextCursor: null };
     const all = otherProfiles
       .filter((profile) => viewer.followingIds.includes(profile.id) && savedByProfile(profile.id, id))
-      .map(profileSummary);
+      .map((profile) => this.profileRef(profile.id)!);
     return this.page(all, cursor, limit);
   }
 
-  placeOptions(): PlaceOptions {
+  placeOptions(): Api.PlaceOptions {
     return {
-      categories: types,
+      categories,
       savedPlaceIcons: SAVED_PLACE_ICONS,
     };
   }
 
   /** A place as the viewer may see it in lists (a post's place, for example). */
-  placeCard(id: string): Place {
-    const place = places.find((item) => item.id === id);
-    if (!place) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
-    return this.placeFor(place, this.viewer());
-  }
-
-  /**
-   * What the viewer's member records say about a place (API: PlaceDetail
-   * viewer). Null for guests.
-   */
-  placeViewer(id: string) {
-    const viewer = this.viewer();
-    const place = places.find((item) => item.id === id);
-    if (!place) throw new DataError("NOT_FOUND", "장소를 찾을 수 없어요.", "notFound");
-    if (!viewer) return null;
-    const summary = this.summary(place, viewer);
-    const following = otherProfiles.filter((profile) => viewer.followingIds.includes(profile.id) && savedByProfile(profile.id, id));
-    return {
-      savedByMe: summary.savedByMe,
-      savedByFollowing: summary.savedByFollowing,
-      savedProfileCount: summary.savedMemberCount ?? 0,
-      visitStatus: summary.visitStatus,
-      followingSavedProfileCount: following.length,
-      followingReviewCount: this.followingReviews(viewer, id).length,
-    };
+  placeCard(id: string): Api.PlaceSummary {
+    return this.placeFor(this.place(id), this.viewer());
   }
 
   /**
    * NEW·OPEN·HOT inside the bounds (all of them without bounds), closed
    * places left out, at most HIGHLIGHTS_PER_KIND of each kind.
    */
-  placeHighlights(now = this.now(), bounds?: MapBounds): MapHighlights {
+  placeHighlights(now = this.now(), bounds?: MapBounds): Api.MapHighlights {
     const viewer = this.viewer();
     // NEW is about people I follow: members only.
-    const following = viewer
-      ? this.followingReviews(viewer).map((entry) => ({ ...entry, place: this.summary(entry.place, viewer) }))
-      : [];
+    const following = viewer ? this.followingReviews(viewer) : [];
     // Guests get OPEN only (scenario: 지도 하이라이트); NEW and HOT are member views.
     const all = mapHighlights(now, following)
       .filter((item) => item.place.businessStatus !== "closed")
-      .filter((item) => viewer || item.kind === "opened")
+      .filter((item) => viewer || item.kind === "open")
       .filter((item) => !bounds || this.inBounds(item.place, bounds))
-      .map((item) => item.kind === "new" ? item : { ...item, place: this.placeFor(item.place, viewer) });
+      .map((item): Api.MapHighlight => ({ ...item, place: this.placeFor(item.place, viewer) }));
     const kept = new Map<string, number>();
     const items = all.filter(({ kind }) => {
       const count = (kept.get(kind) ?? 0) + 1;
@@ -151,9 +144,9 @@ export abstract class PlacesStore extends RecordsStore {
    * descending; closed places and the viewer's saved ones left out. Guests
    * get none (no order made from saves), their cursor still checked.
    */
-  recommendedPlaces(cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
+  recommendedPlaces(cursor?: string, limit = DEFAULT_PAGE): Api.PlacePage {
     const viewer = this.viewer();
-    if (!viewer) return this.page<Place>([], cursor, limit);
+    if (!viewer) return this.page<Api.PlaceSummary>([], cursor, limit);
     const candidates = places
       .filter((place) => place.businessStatus !== "closed" && !viewer.records[place.id]?.saved)
       .map((place) => ({ place, saves: this.publicSaves(viewer, place) }))
@@ -168,11 +161,11 @@ export abstract class PlacesStore extends RecordsStore {
    * other members' public saves; the store's own profiles add theirs when the
    * profile is public and shown, the record public, and no block either way.
    */
-  private publicSaves(viewer: Account, place: Place) {
+  private publicSaves(viewer: Account, place: StoredPlace) {
     const own = Object.values(this.db.accounts).filter(({ profile, records }) =>
       profile.id !== viewer.profile.id && records[place.id]?.saved && records[place.id]?.visibility === "public" &&
       !this.isPrivate(profile.id) && !this.hidden(profile.id) && !this.blocked(viewer, profile.id)).length;
-    return (place.savedMemberCount ?? 0) + own;
+    return place.savedProfileCount + own;
   }
 
   /**
@@ -203,17 +196,17 @@ export abstract class PlacesStore extends RecordsStore {
 export type PlaceFilter = { q?: string; categoryCode?: string };
 
 /** `term` is a nameKey; an empty one matches every name. */
-function matchesFilter(place: Place, term: string, categoryCode?: string) {
-  return (!term || nameKey(place.name).includes(term)) && (categoryCode === undefined || place.primaryType.code === categoryCode);
+function matchesFilter(place: StoredPlace, term: string, categoryCode?: string) {
+  return (!term || nameKey(place.name).includes(term)) && (categoryCode === undefined || place.primaryCategory.code === categoryCode);
 }
 
 /**
  * The `limit` places nearest the centre, ties by place ID (API: 지도 안의 장소
  * 조회). Distance is planar, with longitude scaled by the centre's latitude.
  */
-function nearest(candidates: Place[], { center, limit }: AreaQuery) {
+function nearest(candidates: StoredPlace[], { center, limit }: AreaQuery) {
   const scale = Math.cos((center.latitude * Math.PI) / 180);
-  const distance = ({ position }: Place) =>
+  const distance = ({ position }: StoredPlace) =>
     ((position.longitude - center.longitude) * scale) ** 2 + (position.latitude - center.latitude) ** 2;
   const sorted = [...candidates].sort((a, b) => distance(a) - distance(b) || byId(a.id, b.id));
   return { items: sorted.slice(0, limit), truncated: sorted.length > limit };

@@ -1,27 +1,28 @@
 import { places } from "../data";
 import { DataError } from "../../data/errors";
-import type { FeedItem, MediaRef, NewPost, Page as DataPage, Post, PostChange, ReviewEntry } from "../../data/types";
+import type * as Api from "../../api/contract";
+import type { MediaRef, NewPost, Page as DataPage, Post, PostChange } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { MAX_POST_PHOTOS, MAX_POST_TEXT, POST_KEY_HOURS } from "../../data/posts";
-import { compareFeedItems } from "../../data/feed-order";
 import { postSummary, type StoredPost } from "../posts";
 import { ProfilesStore } from "./profiles";
 import { DEFAULT_PAGE, tooLong } from "./core";
 
 /** Feed and posts (lib/data/feed.ts, posts.ts). */
 export abstract class FeedStore extends ProfilesStore {
-  feedReviews(): ReviewEntry[] {
+  /** Reviews by the profiles I follow that I may see, newest change first (API: FollowingReviewPage items). */
+  feedReviews(): { place: Api.PlaceSummary; review: Api.RepresentativeReview }[] {
     const account = this.account();
-    return this.followingReviews(account).map((entry) => ({ ...entry, place: this.summary(entry.place, account) }));
+    return this.followingReviews(account).map(({ place, review }) => ({ place: this.summary(place, account), review }));
   }
 
-  homeFeed(cursor?: string, limit = DEFAULT_PAGE): DataPage<FeedItem> {
+  homeFeed(cursor?: string, limit = DEFAULT_PAGE): DataPage<HomeFeedItem> {
     const account = this.account();
     // Posts of profiles I follow, as in the feed's review rule (policy: 홈 피드).
     const following = new Set(account.followingIds);
-    const items: FeedItem[] = [
-      ...this.feedReviews().map((entry): FeedItem => ({ kind: "review", entry })),
-      ...this.visiblePosts(account).filter((post) => following.has(post.author.id)).map((post): FeedItem => ({ kind: "post", post })),
+    const items: HomeFeedItem[] = [
+      ...this.feedReviews().map((entry): HomeFeedItem => ({ kind: "review", ...entry })),
+      ...this.visiblePosts(account).filter((post) => following.has(post.author.id)).map((post): HomeFeedItem => ({ kind: "post", post })),
     ];
     return this.page(items.sort(compareFeedItems), cursor, limit);
   }
@@ -53,7 +54,7 @@ export abstract class FeedStore extends ProfilesStore {
       return { post: postSummary(post, account.profile, place), created: false };
     }
     if (textLength(body) > MAX_POST_TEXT) throw tooLong("게시글은", MAX_POST_TEXT);
-    const photos = this.attachedPhotos(account, photoIds ?? [], MAX_POST_PHOTOS);
+    const photos = this.attachedPhotos(account, photoIds ?? [], MAX_POST_PHOTOS).map((id) => this.legacyRef(id));
     if (!body && !photos.length)
       throw new DataError("POST_EMPTY", "글이나 사진을 추가해 주세요.", "invalid");
     const post: StoredPost = {
@@ -92,7 +93,7 @@ export abstract class FeedStore extends ProfilesStore {
       // Photos already on the post stay attachable; new ones must be mine.
       const kept = new Map(current.photos.map((photo) => [photo.id, photo]));
       const added = this.attachedPhotos(account, ids.filter((id) => !kept.has(id)), MAX_POST_PHOTOS);
-      photos = ids.map((id) => kept.get(id) ?? added.find((photo) => photo.id === id)!);
+      photos = ids.map((id) => kept.get(id) ?? this.legacyRef(added.find((photo) => photo === id)!));
     }
     if (!text && !photos.length)
       throw new DataError("POST_EMPTY", "글이나 사진을 남겨 주세요.", "invalid");
@@ -124,4 +125,20 @@ export abstract class FeedStore extends ProfilesStore {
       throw new DataError("NOT_FOUND", "게시글을 찾을 수 없어요.", "notFound");
     throw new DataError("FORBIDDEN", "내 게시글만 고치거나 지울 수 있어요.", "forbidden");
   }
+}
+
+type HomeFeedItem = { kind: "review"; place: Api.PlaceSummary; review: Api.RepresentativeReview } | { kind: "post"; post: Post };
+
+const feedTime = (item: HomeFeedItem) => Date.parse(item.kind === "review" ? item.review.updatedAt : item.post.createdAt);
+const feedId = (item: HomeFeedItem) => (item.kind === "review" ? item.review.id : item.post.id);
+
+/**
+ * Home feed order (policy: 홈 피드): newest first — posts by creation,
+ * reviews by their last content change; on a tie posts first; within a
+ * kind, the higher id first.
+ */
+function compareFeedItems(a: HomeFeedItem, b: HomeFeedItem) {
+  return feedTime(b) - feedTime(a) ||
+    Number(b.kind === "post") - Number(a.kind === "post") ||
+    feedId(b).localeCompare(feedId(a));
 }

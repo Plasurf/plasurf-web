@@ -96,7 +96,7 @@ test("blocking ends relationships, hides records and search, and unblocking rest
   const search = store.searchProfiles(blocked.username);
   assert.ok(!search.items.some(({ id }) => id === "friend-1"));
   const feed = await reviewFeed(store);
-  assert.ok(!feed.items.some(({ record }) => record.author.id === "friend-1"));
+  assert.ok(!feed.items.some(({ review }) => review.author.id === "friend-1"));
 
   store.setBlocked("friend-1", false);
   assert.deepEqual(store.relationship("friend-1"), { follow: "none", requestId: null, closeFriend: false, blocked: false });
@@ -105,7 +105,7 @@ test("blocking ends relationships, hides records and search, and unblocking rest
 test("reports are tied to the content version the reporter saw", async () => {
   const store = setup();
   const feed = await reviewFeed(store);
-  const review = { kind: "review", reviewId: feed.items[0].record.id } as const;
+  const review = { kind: "review", reviewId: feed.items[0].review.id } as const;
   const { version } = store.reportSnapshot(review);
   const first = store.report({ target: review, version, reason: "spam" });
   assert.equal(first.alreadyReported, false);
@@ -158,7 +158,7 @@ test("opening one notification reads it; listing them does not", async () => {
 test("a review seen on a public profile I don't follow can be reported", async () => {
   const store = setup();
   const [saved] = store.profileSavedPlaces("suggested-hana");
-  const review = store.profileReview("suggested-hana", saved.id)!;
+  const review = store.profileReview("suggested-hana", saved.place.id)!;
   const target = { kind: "review" as const, reviewId: review.id };
   const receipt = store.report({ target, version: store.reportSnapshot(target).version, reason: "spam" });
   assert.equal(receipt.alreadyReported, false);
@@ -174,12 +174,12 @@ test("close-friend records: only profiles the author named close friends (policy
   const reader = store.myProfile().id;
   store.loginAsDemo();
   const demo = store.myProfile().id;
-  store.updatePlaceRecord("p13", { saved: true, visibility: "closeFriends", representativeRecord: { review: "친한 친구에게만" }, expectedReview: null });
+  store.updatePlaceRecord("p13", { saved: true, visibility: "closeFriends", representativeReview: { text: "친한 친구에게만" }, expectedReview: null });
   store.follow(reader);
   const readerSeesIt = () => {
     store.loginAs(reader);
     try {
-      return store.profileSavedPlaces(demo).some((place) => place.id === "p13");
+      return store.profileSavedPlaces(demo).some(({ place }) => place.id === "p13");
     } finally {
       store.loginAsDemo();
     }
@@ -201,7 +201,7 @@ test("guests see OPEN only among map highlights", () => {
   const store = setup();
   store.logout();
   const kinds = new Set(store.placeHighlights().items.map((item) => item.kind));
-  assert.deepEqual([...kinds], ["opened"]);
+  assert.deepEqual([...kinds], ["open"]);
 });
 
 // ---- API rules (plasurf-docs social.md) between two profiles of one account ----

@@ -2,7 +2,8 @@ import type { ProfileInfo } from "../data";
 import { places, profileSummary } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
-import type { MyProfile, Page as DataPage, ProfilePatch, ProfileView, SavedPlace, Review, ProfileRef } from "../../data/types";
+import type * as Api from "../../api/contract";
+import type { MyProfile, Page as DataPage, ProfilePatch, ProfileView, ProfileRef } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../../data/username";
 import { otherProfiles } from "./database";
@@ -44,7 +45,7 @@ export abstract class ProfilesStore extends AccountsStore {
       next.bio = bio || null;
     }
     if (patch.photoId !== undefined)
-      next.photo = patch.photoId === null ? null : this.attachable(account, [patch.photoId])[0];
+      next.photo = patch.photoId === null ? null : this.legacyRef(this.attachable(account, [patch.photoId])[0]);
     // Checked last (API: 입력 → 사진 → 사용자명 사용 여부).
     if (released && this.usernameTaken(next.username))
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
@@ -128,7 +129,7 @@ export abstract class ProfilesStore extends AccountsStore {
    * A profile's saved places I can see, newest save first then place ID
    * descending; `q` matches the name like my records list (NFC, any case).
    */
-  profileSavedPlaces(id: string, query = ""): SavedPlace[] {
+  profileSavedPlaces(id: string, query = ""): Api.ProfileSavedPlacesPage["items"] {
     const viewer = this.account();
     const owner = this.recordOwner(viewer, id);
     const term = normalizeText(query).toLowerCase();
@@ -141,17 +142,17 @@ export abstract class ProfilesStore extends AccountsStore {
         return record?.saved && this.canReadPlaceRecord(viewer, owner, record);
       })
       .sort((a, b) => savedAt(b.id).localeCompare(savedAt(a.id)) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
-      .map(({ id: placeId, name, address, position, primaryType, businessStatus, photo }) => ({
-        id: placeId, name, address, position, primaryType, businessStatus, photo,
-        effectiveIconCode: owner?.records[placeId]?.savedPlaceIconCode ?? primaryType.iconCode,
+      .map((place) => ({
+        place: this.summary(place, viewer),
+        effectiveIconCode: owner?.records[place.id]?.savedPlaceIconCode ?? place.primaryCategory.iconCode,
       }));
   }
 
   /** The profile's current review of the place, or null when there is none the viewer may read. */
-  profileReview(id: string, placeId: string): Review | null {
+  profileReview(id: string, placeId: string): Api.RepresentativeReview | null {
     const viewer = this.account();
     if (!this.reviewsReadable(viewer, id)) return null;
-    return this.profileReviews(viewer, id, placeId)[0]?.record ?? null;
+    return this.profileReviews(viewer, id, placeId)[0]?.review ?? null;
   }
 
 

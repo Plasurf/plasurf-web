@@ -1,26 +1,35 @@
 import { NEW_DAYS, OPEN_DAYS } from "../data/places";
-import type { MapHighlight, ReviewEntry } from "../data/types";
 import { places } from "./catalog";
+import type { StoredPlace } from "./store/model";
 
-// Home map highlights (places.highlights()). The store decides NEW and the
-// OPEN window here, as the server will; the screen only displays them.
+// Home map highlights (GET /discovery/map-highlights). The store decides NEW
+// and the OPEN window here, as the server will; the screen only displays them.
 
 const DAY = 86_400_000;
 const place = (id: string) => places.find((p) => p.id === id)!;
+
+/** A review and its place, as NEW reads them. */
+type Entry = { place: StoredPlace; review: { id: string; createdAt: string } };
+
+/** A highlight before its place is shown to the viewer (API: MapHighlight). */
+export type StoredHighlight =
+  | { kind: "new"; place: StoredPlace; reviewId: string; reviewCreatedAt: string }
+  | { kind: "open"; place: StoredPlace; openedOn: string }
+  | { kind: "hot"; place: StoredPlace; weeklySaves: number };
 
 /**
  * NEW: reviews first written in the last NEW_DAYS (168 hours; an edit does
  * not renew them), most recently written first, ties by review ID
  * descending. Future or unreadable dates are left out.
  */
-export function newReviews(entries: ReviewEntry[], now: number): ReviewEntry[] {
+export function newReviews<T extends Entry>(entries: T[], now: number): T[] {
   const cutoff = now - NEW_DAYS * DAY;
   return entries
-    .filter(({ record }) => {
-      const time = Date.parse(record.writtenAt);
+    .filter(({ review }) => {
+      const time = Date.parse(review.createdAt);
       return Number.isFinite(time) && time >= cutoff && time <= now;
     })
-    .sort((a, b) => Date.parse(b.record.writtenAt) - Date.parse(a.record.writtenAt) || descending(a.record.id, b.record.id));
+    .sort((a, b) => Date.parse(b.review.createdAt) - Date.parse(a.review.createdAt) || descending(a.review.id, b.review.id));
 }
 
 /**
@@ -38,17 +47,17 @@ export function isOpenNow(openedOn: string, now: number) {
 const descending = (a: string, b: string) => (b < a ? -1 : b > a ? 1 : 0);
 
 /** Highlights for a viewer, given the reviews of the profiles they follow. */
-export function mapHighlights(now = Date.now(), followingReviews: ReviewEntry[] = []): MapHighlight[] {
-  const byPlace = new Map<string, ReviewEntry>();
+export function mapHighlights(now = Date.now(), followingReviews: Entry[] = []): StoredHighlight[] {
+  const byPlace = new Map<string, Entry>();
   // One NEW per place: its most recently written review (newReviews' order).
   for (const entry of newReviews(followingReviews, now))
     if (!byPlace.has(entry.place.id)) byPlace.set(entry.place.id, entry);
-  const fresh: MapHighlight[] = [...byPlace.values()].map((latest) =>
-    ({ kind: "new", place: latest.place, reviewId: latest.record.id, reviewCreatedAt: latest.record.writtenAt }));
+  const fresh: StoredHighlight[] = [...byPlace.values()].map((latest) =>
+    ({ kind: "new", place: latest.place, reviewId: latest.review.id, reviewCreatedAt: latest.review.createdAt }));
 
   // Opening dates are relative so the demo always has fresh openings.
   const opened = (id: string, daysAgo: number) => ({
-    kind: "opened" as const,
+    kind: "open" as const,
     place: place(id),
     openedOn: new Date(now - daysAgo * DAY).toISOString().slice(0, 10),
   });
@@ -57,10 +66,10 @@ export function mapHighlights(now = Date.now(), followingReviews: ReviewEntry[] 
     .filter((item) => isOpenNow(item.openedOn, now))
     .sort((a, b) => descending(a.openedOn, b.openedOn) || descending(a.place.id, b.place.id));
   const trending = [
-    { kind: "trending" as const, place: place("p11"), weeklySaves: 42 },
-    { kind: "trending" as const, place: place("p12"), weeklySaves: 35 },
-    { kind: "trending" as const, place: place("p2"), weeklySaves: 28 },
-    { kind: "trending" as const, place: place("p5"), weeklySaves: 51 },
+    { kind: "hot" as const, place: place("p11"), weeklySaves: 42 },
+    { kind: "hot" as const, place: place("p12"), weeklySaves: 35 },
+    { kind: "hot" as const, place: place("p2"), weeklySaves: 28 },
+    { kind: "hot" as const, place: place("p5"), weeklySaves: 51 },
   ].sort((a, b) => b.weeklySaves - a.weeklySaves || descending(a.place.id, b.place.id));
   return [...fresh, ...openings, ...trending];
 }

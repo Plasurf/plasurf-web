@@ -79,10 +79,10 @@ export abstract class DevStore extends MediaStore {
         }
         : null,
       myReviews: account
-        ? Object.values(account.records).flatMap((record) => record.representativeRecord ? [{
+        ? Object.values(account.records).flatMap((record) => record.representativeReview ? [{
           placeId: record.placeId,
           placeName: places.find(({ id }) => id === record.placeId)?.name ?? record.placeId,
-          restricted: record.representativeRecord.restricted,
+          restricted: record.representativeReview.restricted,
         }] : [])
         : [],
       sentRequests: account
@@ -288,15 +288,15 @@ export abstract class DevStore extends MediaStore {
     const account = this.account();
     const [entry] = this.followingReviews(account);
     if (!entry) throw new DataError("REVIEW_NOT_FOUND", "지인의 리뷰가 없어요.", "notFound");
-    const { record, place } = entry;
+    const { review, place } = entry;
     const now = new Date(this.now()).toISOString();
-    const text = `${record.review ?? ""} (작성자가 방금 고쳤어요)`.trim();
-    const version = String(Number(record.version) + 1);
-    const stored = this.accountForProfile(record.author.id)?.records[record.placeId]?.representativeRecord;
-    if (stored) Object.assign(stored, { review: text, updatedAt: now, version });
-    else (this.db.reviewEdits ??= {})[record.id] = { review: text, updatedAt: now, version };
+    const text = `${review.text ?? ""} (작성자가 방금 고쳤어요)`.trim();
+    const version = String(Number(review.version) + 1);
+    const stored = this.accountForProfile(review.author.id)?.records[review.placeId]?.representativeReview;
+    if (stored) Object.assign(stored, { text, updatedAt: now, version });
+    else (this.db.reviewEdits ??= {})[review.id] = { text, updatedAt: now, version };
     this.write();
-    return `@${record.author.username}님의 ${place.name} 리뷰`;
+    return `@${review.author.username}님의 ${place.name} 리뷰`;
   }
 
   // ---- Operator actions ----
@@ -309,7 +309,7 @@ export abstract class DevStore extends MediaStore {
     const account = this.account();
     if (target.kind === "profile") account.profile.restricted = restricted;
     else {
-      const review = account.records[target.placeId]?.representativeRecord;
+      const review = account.records[target.placeId]?.representativeReview;
       if (!review) throw new DataError("REVIEW_NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
       review.restricted = restricted;
     }
