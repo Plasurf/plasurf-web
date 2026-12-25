@@ -5,10 +5,13 @@ import type { AreaPlaces, AreaQuery, MapBounds, MapHighlights, Page as DataPage,
 import { mapHighlights } from "../highlights";
 import { placeInfo } from "../catalog";
 import { textLength } from "../../data/text";
-import { otherProfiles } from "./database";
+import { otherProfiles, type Account } from "./database";
 import { RecordsStore, SAVED_PLACE_ICONS } from "./records";
 import { DEFAULT_PAGE, byCodePoint, byId, nameKey } from "./core";
 import { HIGHLIGHTS_PER_KIND, MAX_PLACE_QUERY } from "../../data/places";
+
+/** Public profiles a place needs to be recommended (API: 추천 장소). */
+const RECOMMEND_MIN_SAVES = 5;
 
 /** Places (lib/data/places.ts). Guests may call these. */
 export abstract class PlacesStore extends RecordsStore {
@@ -142,13 +145,34 @@ export abstract class PlacesStore extends RecordsStore {
     return { items, truncated: items.length < all.length };
   }
 
-  /** Places to suggest: not closed and not already saved by the viewer. */
+  /**
+   * Places to suggest (API: 추천 장소): saved publicly by at least
+   * RECOMMEND_MIN_SAVES public profiles, most saves first, then place ID
+   * descending; closed places and the viewer's saved ones left out. Guests
+   * get none (no order made from saves), their cursor still checked.
+   */
   recommendedPlaces(cursor?: string, limit = DEFAULT_PAGE): DataPage<Place> {
     const viewer = this.viewer();
+    if (!viewer) return this.page<Place>([], cursor, limit);
     const candidates = places
-      .filter((place) => place.businessStatus !== "closed" && !viewer?.records[place.id]?.saved)
-      .map((place) => this.placeFor(place, viewer));
+      .filter((place) => place.businessStatus !== "closed" && !viewer.records[place.id]?.saved)
+      .map((place) => ({ place, saves: this.publicSaves(viewer, place) }))
+      .filter(({ saves }) => saves >= RECOMMEND_MIN_SAVES)
+      .sort((a, b) => b.saves - a.saves || byId(b.place.id, a.place.id))
+      .map(({ place }) => this.placeFor(place, viewer));
     return this.page(candidates, cursor, limit);
+  }
+
+  /**
+   * The saves a recommendation counts: the seed's member count stands for
+   * other members' public saves; the store's own profiles add theirs when the
+   * profile is public and shown, the record public, and no block either way.
+   */
+  private publicSaves(viewer: Account, place: Place) {
+    const own = Object.values(this.db.accounts).filter(({ profile, records }) =>
+      profile.id !== viewer.profile.id && records[place.id]?.saved && records[place.id]?.visibility === "public" &&
+      !this.isPrivate(profile.id) && !this.hidden(profile.id) && !this.blocked(viewer, profile.id)).length;
+    return (place.savedMemberCount ?? 0) + own;
   }
 
   /**

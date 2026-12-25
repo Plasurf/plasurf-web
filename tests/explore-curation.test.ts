@@ -7,7 +7,6 @@ import { places } from "../src/lib/data/places";
 import { records } from "../src/lib/data/records";
 import { accounts } from "../src/lib/data/accounts";
 import { DataError } from "../src/lib/data/errors";
-import { recommendationCopy } from "../src/features/explore/curation";
 
 // Explore's sources (API: 회원 탐색 장소 조회): recommendations from
 // /discovery/places, a category's places from /places?categoryCode.
@@ -37,7 +36,7 @@ test("a category's places come a page at a time, saved ones included", async () 
   setMockEngine(undefined);
 });
 
-test("recommendations leave my saved places out; the copy follows who is looking", async () => {
+test("recommendations leave my saved places out", async () => {
   useEngine();
   await accounts.session();
   const before = await places.recommended();
@@ -45,7 +44,6 @@ test("recommendations leave my saved places out; the copy follows who is looking
   assert.ok(first && !first.savedByMe);
   await records.update(first.id, { saved: true });
   assert.ok(!(await places.recommended()).items.some(({ id }) => id === first.id));
-  assert.notEqual(recommendationCopy(true).title, recommendationCopy(false).title);
   setMockEngine(undefined);
 });
 

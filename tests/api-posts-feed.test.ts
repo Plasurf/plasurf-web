@@ -8,6 +8,8 @@ import { feed } from "../src/lib/data/feed";
 import { places } from "../src/lib/data/places";
 import { posts } from "../src/lib/data/posts";
 import { records } from "../src/lib/data/records";
+import { accounts } from "../src/lib/data/accounts";
+import { profiles } from "../src/lib/data/profiles";
 import { DataError } from "../src/lib/data/errors";
 import "../src/lib/data/mock";
 
@@ -103,5 +105,34 @@ test("recommended places leave out the ones I saved", async () => {
   const recommended = await places.recommended();
   assert.ok(!recommended.items.some(({ id }) => id === "p2"));
   assert.ok(recommended.items.every(({ businessStatus }) => businessStatus !== "closed"));
+  setMockEngine(undefined);
+});
+
+test("recommended places: five public saves or more, most first, then place ID descending; none for guests", async () => {
+  const engine = useEngine();
+  await accounts.session();
+  const counted = (await places.recommended()).items;
+  assert.ok(counted.length > 1);
+  assert.ok(counted.every(({ savedMemberCount }) => (savedMemberCount ?? 0) >= 5));
+  assert.ok(!counted.some(({ id }) => id === "p17"), "three saves are too few");
+  for (const [a, b] of counted.slice(1).map((place, i) => [counted[i], place]))
+    assert.ok(a.savedMemberCount! > b.savedMemberCount! || (a.savedMemberCount === b.savedMemberCount && a.id > b.id));
+
+  // Two more public profiles saving it publicly make five; a close-friends save does not count.
+  const me = (await profiles.me()).id;
+  const others = [await profiles.create({ username: "rec.one" }), await profiles.create({ username: "rec.two" })];
+  for (const { id } of others) {
+    await accounts.switchProfile(id);
+    await records.update("p17", { saved: true, visibility: "public" });
+  }
+  await accounts.switchProfile(me);
+  assert.ok((await places.recommended()).items.some(({ id }) => id === "p17"));
+  await accounts.switchProfile(others[1].id);
+  await records.update("p17", { visibility: "closeFriends" });
+  await accounts.switchProfile(me);
+  assert.ok(!(await places.recommended()).items.some(({ id }) => id === "p17"));
+
+  engine.logout();
+  assert.deepEqual((await places.recommended()).items, []);
   setMockEngine(undefined);
 });

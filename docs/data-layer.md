@@ -64,7 +64,7 @@
 | `savers(placeId, cursor?)` | 이 장소를 저장한 지인(페이지) | `GET /places/{placeId}/savers?scope=following` |
 | `options()` | 카테고리와 저장 아이콘 목록 | `GET /place-options` |
 | `highlights(bounds)` | 지도 영역 안의 NEW·OPEN·HOT(종류마다 최대 20곳). NEW는 리뷰 ID와 최초 작성 시각만, HOT은 이번 주 저장 수만 준다. 비회원에게는 OPEN만 | `GET /discovery/map-highlights` |
-| `recommended(cursor?)` | 장소 추천(폐업·내가 저장한 곳 제외). 피드 옆 추천과 탐색 첫 화면의 추천 영역(결과가 있을 때만)이 첫 페이지(100곳)를 씀 | `GET /discovery/places` |
+| `recommended(cursor?)` | 장소 추천: 공개 프로필 5곳 이상이 전체 공개로 저장한 곳을 저장 수 내림차순, 같으면 장소 ID 내림차순(폐업·내가 저장한 곳 제외, 비회원은 빈 목록이라 요청하지 않음). 피드 옆 추천과 탐색 첫 화면의 추천 영역(결과가 있을 때만)이 첫 페이지(100곳)를 씀 | `GET /discovery/places` |
 
 위치: 장소 요약의 `address`는 도로명주소이며 없으면 `null`이다. 상세 화면은 도로명 → 지번 → 확인된 행정구역 순으로 위치를 보여주고, 주소가 있을 때만 복사할 수 있다(`features/places/location.ts`).
 

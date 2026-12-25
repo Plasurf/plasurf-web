@@ -8,7 +8,7 @@ import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { usePlacesInCategory } from "@/features/places/queries";
 import type { Category } from "@/lib/data/types";
 import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
-import { recommendationCopy, type CollectionId } from "../curation";
+import { RECOMMENDATION_COPY, type CollectionId } from "../curation";
 import { ExplorePlaceCard } from "./explore-place-card";
 import cardStyles from "./explore-place-card.module.css";
 import styles from "./explore.module.css";
@@ -19,12 +19,12 @@ export function ExploreCuration({ types }: { types: Category[] }) {
   const discovery = useDiscoveryPlaces();
   const guest = !useAccountId();
   const recommended = discovery.data ?? [];
-  const copy = recommendationCopy(guest);
+  const copy = RECOMMENDATION_COPY;
 
   return (
     <div className={styles.curation}>
-      {/* The recommendation row only when there is something to recommend. */}
-      {discovery.isPending ? (
+      {/* The recommendation row for members, only when there is something to recommend. */}
+      {guest ? null : discovery.isPending ? (
         <Loading />
       ) : discovery.error ? (
         <p className="field-error" role="alert">
@@ -101,12 +101,11 @@ export function ExploreCollection({
   collection?: CollectionId;
   type?: Category;
 }) {
-  const guest = !useAccountId();
   const discovery = useDiscoveryPlaces();
   const inType = usePlacesInCategory(collection ? undefined : type?.code);
   const query = type && !collection ? inType : discovery;
   const shown = (type && !collection ? inType.data : discovery.data) ?? [];
-  const title = type && !collection ? type.name : recommendationCopy(guest).title;
+  const title = type && !collection ? type.name : RECOMMENDATION_COPY.title;
 
   return (
     <section aria-labelledby="explore-collection-heading">
