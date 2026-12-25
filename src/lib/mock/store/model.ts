@@ -71,6 +71,23 @@ export type StoredRecord = Omit<Api.PlaceRecord, "representativeReview"> & {
 /** A seeded review by a sample member (not a store account). */
 export type SeedReview = Omit<StoredReview, "restricted"> & { placeId: string; authorId: string };
 
+/** A post: several per place are allowed; it follows the author's profile visibility. */
+export type StoredPost = {
+  id: string;
+  profileId: string;
+  /** Posts saved before places were required have none: they are left out. */
+  placeId: string | null;
+  /** Normalized; empty when the post has only photos. */
+  text: string;
+  /** Media ids, in order. */
+  photoIds: string[];
+  createdAt: string;
+  /** Last edit; equals createdAt until the post is edited. */
+  updatedAt: string;
+  /** Counts up with every edit. */
+  version: number;
+};
+
 /** A review as others read it, with the place it is about. */
 export type ReviewEntry = { place: StoredPlace; review: Api.RepresentativeReview };
 

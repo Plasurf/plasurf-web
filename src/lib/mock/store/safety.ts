@@ -77,7 +77,7 @@ export abstract class SafetyStore extends RelationshipsStore {
       const post = [...this.db.posts, ...samplePosts].find(({ id }) => id === target.postId);
       if (!post || this.blocked(account, post.profileId)) throw missing();
       // Posts cannot be edited yet: one version.
-      return { authorId: post.profileId, version: String(post.version ?? 1) };
+      return { authorId: post.profileId, version: String(post.version) };
     }
     // Any review the reporter can see now.
     const found = this.reviewById(account, target.reviewId);

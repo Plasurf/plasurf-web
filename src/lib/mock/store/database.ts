@@ -4,9 +4,9 @@ import { suggestedFeed } from "../suggestions";
 import type { FollowRequest, MyProfile, ReportReason, ReportTarget } from "../../data/types";
 import { connectionProfiles } from "../connections";
 import { placePhotoUrls } from "../catalog";
-import { samplePosts, type StoredPost } from "../posts";
+import { postPhotoUrls } from "../posts";
 import { seedTime } from "../seed-time";
-import type { SeedReview, StoredMedia, StoredRecord } from "./model";
+import type { SeedReview, StoredMedia, StoredPost, StoredRecord } from "./model";
 
 export const sampleReviews: SeedReview[] = [...feed, ...suggestedFeed];
 export const otherProfiles = connectionProfiles;
@@ -15,7 +15,7 @@ export const otherProfiles = connectionProfiles;
 export const seedMediaUrls: Record<string, string> = Object.fromEntries([
   ...Object.entries(placePhotoUrls),
   ...connectionProfiles.flatMap(({ photo }) => photo ? [[photo.id, photo.url]] : []),
-  ...samplePosts.flatMap(({ photos }) => photos.map((photo) => [photo.id, photo.url])),
+  ...Object.entries(postPhotoUrls),
 ]);
 
 /** The saved data's format: saves of another one start over from the seed. */

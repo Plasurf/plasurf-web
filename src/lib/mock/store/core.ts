@@ -5,11 +5,11 @@ import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import { RECOVERY_SESSION_MINUTES } from "../../data/accounts";
 import { normalizeText, tooLongMessage } from "../../data/text";
-import type { FollowRequest, Post, ProfileView, MediaRef, ProfileRef } from "../../data/types";
+import type { FollowRequest, ProfileView, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
-import { postSummary, samplePosts } from "../posts";
+import { samplePosts } from "../posts";
 import { DATABASE_VERSION, STORAGE_KEY, seedMediaUrls, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
-import { accessPaths, mediaRefs, publicFields, type AreaQuery, type ReviewEntry, type SeedReview, type StoredPlace, type StoredRecord } from "./model";
+import { accessPaths, mediaRefs, publicFields, type AreaQuery, type ReviewEntry, type SeedReview, type StoredPlace, type StoredPost, type StoredRecord } from "./model";
 
 /** The API's default page size (limit 1–100, default 20). */
 export const DEFAULT_PAGE = 20;
@@ -369,9 +369,7 @@ export abstract class StoreCore {
    * Posts follow the author's profile visibility (policy: 게시글): public
    * profiles' posts for any member, private ones for approved followers.
    */
-  protected visiblePosts(account: Account): Post[] {
-    const authors = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
-    for (const { profile } of Object.values(this.db.accounts)) authors.set(profile.id, profile);
+  protected visiblePosts(account: Account): Api.Post[] {
     const canSee = (authorId: string) => {
       if (authorId === account.profile.id) return true;
       if (this.blocked(account, authorId) || this.withdrawn(authorId) || this.accountForProfile(authorId)?.profile.restricted) return false;
@@ -380,11 +378,20 @@ export abstract class StoreCore {
     // Newest first; the same time falls back to the higher id, as in the feed.
     return [...this.db.posts, ...samplePosts]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-      .flatMap((post) => {
-        const author = authors.get(post.profileId);
-        const place = places.find(({ id }) => id === post.placeId);
-        return author && place && canSee(post.profileId) ? [postSummary(post, author, place)] : [];
-      });
+      .flatMap((post) => canSee(post.profileId) ? this.postFor(post, account) : []);
+  }
+
+  /** A post as the viewer reads it (API: Post); none when its author or place is unknown. */
+  protected postFor(post: StoredPost, viewer: Account): Api.Post[] {
+    const author = this.profileRef(post.profileId);
+    const place = places.find(({ id }) => id === post.placeId);
+    if (!author || !place) return [];
+    const { id, text, photoIds, createdAt, updatedAt, version } = post;
+    return [{
+      id, place: this.summary(place, viewer), author, text: text || null,
+      photos: mediaRefs(photoIds, (mediaId) => accessPaths.postPhoto(id, mediaId)),
+      createdAt, updatedAt, version: String(version),
+    }];
   }
 
   protected inBounds(place: StoredPlace, bounds: AreaQuery["bounds"]) {
