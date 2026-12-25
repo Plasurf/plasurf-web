@@ -56,7 +56,8 @@ function MemberPlaceDetail({
   );
   const tabs = [
     { key: "info" as const, label: "장소 정보" },
-    { key: "following" as const, label: `지인의 리뷰 ${following.length}` },
+    // The count of all of them (API), not of the pages read so far.
+    { key: "following" as const, label: `지인의 리뷰 ${detail?.following?.reviews ?? following.length}` },
     { key: "posts" as const, label: "게시글" },
   ];
   const record = detail?.myRecord ?? undefined;

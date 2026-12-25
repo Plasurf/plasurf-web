@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ShieldAlert, Star } from "lucide-react";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import type { FeedReview } from "@/lib/data/types";
-import { Avatar, Loading } from "@/shared/ui/components";
+import { Avatar, Loading, MoreButton } from "@/shared/ui/components";
 import { formatDate } from "@/shared/ui/format";
 import { useFollowingRecords } from "../queries";
 
@@ -63,6 +63,7 @@ export function FriendReviewsTab({ placeId, placeName }: { placeId: string; plac
         ) : (
           <p className="place-review-empty">아직 지인의 리뷰가 없어요.</p>
         )}
+        <MoreButton query={followingQuery} />
       </section>
       {reportingReview && (
         <ReportDialog

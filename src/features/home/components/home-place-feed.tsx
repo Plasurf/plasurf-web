@@ -11,7 +11,7 @@ import { useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 import { ProfileListPerson } from "@/features/profiles/components/profile-list-person";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import type { Place, ProfileRef } from "@/lib/data/types";
-import { Loading } from "@/shared/ui/components";
+import { Loading, MoreButton } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./home.module.css";
 
@@ -89,7 +89,10 @@ export function HomePlaceFeed({
         ) : query.isPending ? (
           <Loading text="장소 기록을 불러오는 중…" />
         ) : items.length ? (
-          <FeedCards items={items} onAuthor={setAuthor} />
+          <>
+            <FeedCards items={items} onAuthor={setAuthor} />
+            <MoreButton query={query} />
+          </>
         ) : (
           <PlaceSavers placeId={place.id} onPerson={setAuthor} />
         )}

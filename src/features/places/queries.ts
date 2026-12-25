@@ -88,11 +88,15 @@ export function usePlace(id: string) {
 export function useMyRecords(view: "saved" | "recorded") {
   return useQuery(recordOptions(useAccountId(), view));
 }
+/** Friends' reviews of a place, a page at a time (`data.items` holds the pages read so far). */
 export function useFollowingRecords(id: string, { enabled = true } = {}) {
   const accountId = useAccountId();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: keys.friendReviews(accountId, id),
-    queryFn: () => records.friendsReviews(id),
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => records.friendsReviews(id, pageParam ?? undefined),
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    select: (data) => ({ ...data, items: data.pages.flatMap((page) => page.items) }),
     enabled: enabled && !!accountId && !!id,
   });
 }
