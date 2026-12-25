@@ -178,9 +178,15 @@
 
 ## 회원 API로 옮기기
 
-계약은 `plasurf-docs`의 `design/api/openapi/member.yaml`이다. `pnpm api:types`가 `lib/api/schema.d.ts`를 만든다(다른 위치의 명세는 `PLASURF_OPENAPI`로 지정).
+기준은 `plasurf-docs`의 회원 API 명세(`design/api`)다. 웹이 쓰는 부분은 `lib/api/contract.ts`에 직접 정의한다([결정 0010](decisions/0010-hand-written-api-contract.md)).
 
-1. 영역 하나를 골라 `mockClient(...)`를 `dataClient(...)`로 바꾸고, 각 함수가 `api.GET/POST/...`로 요청하게 한다. 응답은 `ok()`로 받고 `types.ts`의 타입으로 옮긴다. 회원 이미지는 `toMediaRef`로 화면 주소를 얻는다.
+### API 계약
+
+- `contract.ts`에 스키마(명세 이름 그대로)와 `Contract`(메서드 → 경로 → `path`·`query`·`header`·`body`·`response`)를 둔다. 웹이 쓰거나 가짜 서버가 응답하는 것만 둔다.
+- 클라이언트(`api.GET/POST/...`)와 가짜 서버 라우트(`route(...)`)가 모두 `Contract`로 타입을 검사한다.
+- 명세가 바뀌면 파일 머리의 기준 커밋부터 명세 차이를 보고, 바뀐 스키마와 API를 `contract.ts`에 옮긴 뒤 기준 커밋을 올린다. 그다음 타입 검사가 가리키는 클라이언트·가짜 서버·변환 코드를 고친다.
+
+1. 영역 하나를 골라 `mockClient(...)`를 `dataClient(...)`로 바꾸고, 쓸 API를 `contract.ts`에 정의한 뒤 각 함수가 `api.GET/POST/...`로 요청하게 한다. 응답은 `ok()`로 받고 `types.ts`의 타입으로 옮긴다. 회원 이미지는 `toMediaRef`로 화면 주소를 얻는다.
 2. `lib/api/fake/<영역>.ts`에 같은 경로의 가짜 서버 처리 함수를 둔다. 요청을 읽어 모의 저장소를 부르고 API 형식으로 바꾸는 일만 한다. 정책 판단은 저장소에 둔다.
 3. API와 의미가 다른 함수(인자, 페이지, 오류 코드)는 API에 맞춰 바꾸고 화면을 고친다.
 4. e2e는 그대로 쓴다. 장애 주입 이름(`영역.함수`)도 그대로다.

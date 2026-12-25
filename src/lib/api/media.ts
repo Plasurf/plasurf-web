@@ -1,5 +1,5 @@
 import type { MediaRef } from "../data/types";
-import type { ApiSchemas } from "./client";
+import type * as Api from "./contract";
 import { sendWithToken } from "./session";
 import { API_BASE_URL, usesFakeServer } from "./transport";
 
@@ -35,10 +35,10 @@ export function mediaUrl(accessPath: string): Promise<string> {
   return url;
 }
 
-export async function toMediaRef(ref: ApiSchemas["MediaRef"]): Promise<MediaRef> {
+export async function toMediaRef(ref: Api.MediaRef): Promise<MediaRef> {
   return { id: ref.id, url: await mediaUrl(ref.accessPath) };
 }
 
-export async function toMediaRefs(refs: ApiSchemas["MediaRef"][]): Promise<MediaRef[]> {
+export async function toMediaRefs(refs: Api.MediaRef[]): Promise<MediaRef[]> {
   return Promise.all(refs.map(toMediaRef));
 }

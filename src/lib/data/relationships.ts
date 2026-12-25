@@ -1,4 +1,5 @@
-import { api, ok, type ApiSchemas } from "../api/client";
+import { api, ok } from "../api/client";
+import type * as Api from "../api/contract";
 import { toFollowRequest, toProfileRef, toProfileView } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
@@ -31,7 +32,7 @@ export type RelationshipsClient = {
   suggestions(): Promise<ProfileSuggestion[]>;
 };
 
-const profileRefs = (read: (cursor: string | undefined) => Promise<{ items: ApiSchemas["ProfileRef"][]; nextCursor: string | null }>) =>
+const profileRefs = (read: (cursor: string | undefined) => Promise<{ items: Api.ProfileRef[]; nextCursor: string | null }>) =>
   allPages(async (cursor) => {
     const page = await read(cursor);
     return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };

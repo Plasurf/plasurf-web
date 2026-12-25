@@ -1,5 +1,5 @@
 import { DataError } from "../data/errors";
-import type { components } from "./schema";
+import type { AccessSession } from "./contract";
 import { API_BASE_URL, transport } from "./transport";
 
 // The member's access token (policy: 인증 설계). It lives in memory only; the
@@ -7,7 +7,6 @@ import { API_BASE_URL, transport } from "./transport";
 // it runs out, or when the API says it expired. Requests without a token are
 // a guest's.
 
-type AccessSession = components["schemas"]["AccessSession"];
 
 /** Renew a little before the token runs out. */
 const EXPIRY_MARGIN_MS = 30_000;

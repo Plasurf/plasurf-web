@@ -1,6 +1,6 @@
 import { DataError } from "../../data/errors";
 import type { FeedItem, Post } from "../../data/types";
-import type { ApiSchemas } from "../client";
+import type * as Api from "../contract";
 import { accessPaths, apiMedia } from "./media";
 import { apiPlaceSummary, apiProfileRef, apiRepresentativeReview } from "./convert";
 import { invalid, limit, number, requireMember, text } from "./params";
@@ -9,7 +9,7 @@ import type { MockEngine } from "../../mock/engine";
 
 // Posts, feeds and discovery (member.yaml → member/posts-and-feeds.yaml).
 
-function apiPost(engine: MockEngine, post: Post): ApiSchemas["Post"] {
+function apiPost(engine: MockEngine, post: Post): Api.Post {
   return {
     id: post.id,
     place: apiPlaceSummary(engine.placeCard(post.place.id)),
@@ -22,7 +22,7 @@ function apiPost(engine: MockEngine, post: Post): ApiSchemas["Post"] {
   };
 }
 
-function apiFeedItem(engine: MockEngine, item: FeedItem): ApiSchemas["FeedItem"] {
+function apiFeedItem(engine: MockEngine, item: FeedItem): Api.FeedItem {
   if (item.kind === "post") return { kind: "post", post: apiPost(engine, item.post) };
   return { kind: "review", place: apiPlaceSummary(item.entry.place), review: apiRepresentativeReview(item.entry.record) };
 }
@@ -42,7 +42,7 @@ route("get", "/discovery/map-highlights", ({ engine, query }) => {
   if (bounds.south > bounds.north || bounds.west > bounds.east) throw invalid("지도 영역을 확인해 주세요.");
   const result = engine.placeHighlights(undefined, bounds);
   return {
-    items: result.items.map((item): ApiSchemas["MapHighlight"] => {
+    items: result.items.map((item): Api.MapHighlight => {
       const place = apiPlaceSummary(item.place);
       switch (item.kind) {
         case "new":

@@ -10,7 +10,7 @@ plasurf-web의 기술 구성, 실행 방법, 개발용 도구와 문서 목록�
 | 서버 상태 | TanStack Query |
 | 클라이언트 상태 | Zustand |
 | 폼과 검증 | React Hook Form, Zod |
-| API 연결 | 회원 OpenAPI 명세에서 만든 타입(`openapi-typescript`)과 `openapi-fetch` |
+| API 연결 | 회원 API 명세를 보고 직접 정의한 계약 타입(`lib/api/contract.ts`)과 그 타입의 작은 요청 클라이언트 |
 | 지도 | 카카오맵 JavaScript SDK |
 | 테스트 | Node 테스트 러너(`tsx`), Playwright |
 

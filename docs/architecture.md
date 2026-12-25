@@ -43,7 +43,7 @@ src/shared/
 src/dev/                 개발용 Mock 패널 (docs/mock-store.md#mock-패널)
 src/lib/
   data/                  데이터 계층
-  api/                   회원 API 클라이언트, 생성 타입(schema.d.ts), 회원 이미지 내려받기
+  api/                   회원 API 계약(contract.ts)과 클라이언트, 회원 이미지 내려받기
   api/fake/              앱 안의 가짜 서버: OpenAPI 경로별 처리 함수
   mock/                  모의 저장소, fixture, 사진 변환
   kakao-maps.ts          카카오 지도 SDK 로더
@@ -124,7 +124,7 @@ src/lib/
 1. `plasurf-docs`의 정책·시나리오에서 동작을 확인한다.
 2. `lib/data/types.ts`에 정책 용어로 타입을 추가하고, 해당 영역 클라이언트(`lib/data/<영역>.ts`)에 함수를 선언한다.
 3. `lib/mock/store/<영역>.ts`에 저장소 메서드를 구현하고 단위 테스트를 쓴다.
-4. 회원 API로 옮긴 영역이면 `lib/api/fake/<영역>.ts`에 그 경로의 처리 함수를 추가하고, 클라이언트는 `api`로 요청해 응답을 도메인 타입으로 바꾼다. OpenAPI가 바뀌면 `pnpm api:types`로 타입을 다시 만든다.
+4. 회원 API로 옮긴 영역이면 `lib/api/fake/<영역>.ts`에 그 경로의 처리 함수를 추가하고, 클라이언트는 `api`로 요청해 응답을 도메인 타입으로 바꾼다. 명세가 바뀌면 `lib/api/contract.ts`를 고친다([데이터 계층](data-layer.md#api-계약)).
 5. `shared/query/keys.ts`에 키를, 필요하면 `AFFECTED_BY`에 갱신 범위를 추가한다.
 6. 기능 폴더에 쿼리 훅과 화면을 만든다. 스타일은 [CSS 작성 규칙](design/css.md)을 따른다.
 7. 사용자 흐름은 e2e 테스트로 확인한다. [테스트](testing.md)

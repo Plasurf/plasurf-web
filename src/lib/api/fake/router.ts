@@ -1,22 +1,18 @@
 import type { MockEngine } from "../../mock/engine";
-import type { paths } from "../schema";
+import type { Contract } from "../contract";
 
-// The fake server's route table. A route names an OpenAPI path and method;
-// its handler's input and answer are typed from that operation, so a handler
-// that drifts from the contract fails the type check.
+// The fake server's route table. A route names a contract path and method;
+// its handler's input and answer are typed from that operation (contract.ts),
+// so a handler that drifts from the contract fails the type check.
 
 type Method = "get" | "post" | "put" | "patch" | "delete";
-type Operation<P extends keyof paths, M extends Method> = NonNullable<paths[P][M]>;
-type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
-type Responses<O> = O extends { responses: infer R } ? R : never;
+type Operation<M extends Method, P extends keyof Contract[Uppercase<M>]> = Contract[Uppercase<M>][P];
 
-/** What a handler returns: a 200 or 201 JSON body, or nothing for 204. */
-type BodyAt<O, S extends number> = S extends keyof Responses<O> ? Json<Responses<O>[S]> : never;
-export type SuccessBody<O> =
-  [BodyAt<O, 200> | BodyAt<O, 201>] extends [never] ? void : BodyAt<O, 200> | BodyAt<O, 201>;
+/** What a handler returns: the operation's JSON body, or nothing (204). */
+export type SuccessBody<O> = O extends { response: infer R } ? R : never;
 
-type PathParams<O> = O extends { parameters: { path: infer X } } ? NonNullable<X> : Record<string, never>;
-type RequestBody<O> = O extends { requestBody?: infer B } ? Json<NonNullable<B>> : never;
+type PathParams<O> = O extends { path: infer X } ? X : Record<string, never>;
+type RequestBody<O> = O extends { body?: infer B } ? Exclude<B, undefined> : never;
 
 export type Context<O> = {
   engine: MockEngine;
@@ -56,10 +52,10 @@ export type Route = {
 
 export const routes: Route[] = [];
 
-export function route<P extends keyof paths & string, M extends Method>(
+export function route<M extends Method, P extends keyof Contract[Uppercase<M>] & string>(
   method: M,
   path: P,
-  handler: Handler<Operation<P, M>>,
+  handler: Handler<Operation<M, P>>,
   options: { status?: 200 | 201; auth?: RouteAuth } = {},
 ) {
   const keys: string[] = [];

@@ -1,7 +1,7 @@
 import { DataError } from "../../data/errors";
 import type { MyProfile, Notification, ProfilePatch, ProfileView, ReportTarget } from "../../data/types";
 import type { MockEngine } from "../../mock/engine";
-import type { ApiSchemas } from "../client";
+import type * as Api from "../contract";
 import { apiPlaceSummary, apiProfileRef } from "./convert";
 import { invalid, limit, oneOf, pageOf, requireMember, text } from "./params";
 import { route, withStatus } from "./router";
@@ -17,7 +17,7 @@ function profileVersion(engine: MockEngine, profileId: string) {
   }
 }
 
-function apiProfileView(engine: MockEngine, profile: ProfileView): ApiSchemas["ProfileView"] {
+function apiProfileView(engine: MockEngine, profile: ProfileView): Api.ProfileView {
   return {
     ...apiProfileRef(profile),
     bio: profile.bio,
@@ -28,7 +28,7 @@ function apiProfileView(engine: MockEngine, profile: ProfileView): ApiSchemas["P
   };
 }
 
-function apiMyProfile(engine: MockEngine, profile: MyProfile): ApiSchemas["MyProfile"] {
+function apiMyProfile(engine: MockEngine, profile: MyProfile): Api.MyProfile {
   return {
     ...apiProfileRef(profile),
     bio: profile.bio,
@@ -43,7 +43,7 @@ function apiMyProfile(engine: MockEngine, profile: MyProfile): ApiSchemas["MyPro
   };
 }
 
-function apiNotification(notification: Notification): ApiSchemas["Notification"] {
+function apiNotification(notification: Notification): Api.Notification {
   return {
     id: notification.id,
     kind: notification.kind,
@@ -227,7 +227,7 @@ route("put", "/me/notifications/{notificationId}/read", ({ engine, params }) => 
 
 // ---- Reports ----
 
-const TARGET: Record<ApiSchemas["ReportCreate"]["targetType"], (id: string) => ReportTarget> = {
+const TARGET: Record<Api.ReportCreate["targetType"], (id: string) => ReportTarget> = {
   profile: (profileId) => ({ kind: "profile", profileId }),
   post: (postId) => ({ kind: "post", postId }),
   review: (reviewId) => ({ kind: "review", reviewId }),
