@@ -56,7 +56,8 @@ export function ExploreScreen() {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          update({ q: draft.trim() || null, collection: null, ...(draft.trim() ? {} : { display: null }) });
+          // A new search starts from all of its results: the type chips narrow those, not the next search.
+          update({ q: draft.trim() || null, collection: null, type: null, ...(draft.trim() ? {} : { display: null }) });
         }}
       >
         <Search size={18} />

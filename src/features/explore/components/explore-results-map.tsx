@@ -36,6 +36,9 @@ const near = (a: { latitude: number; longitude: number }, b: { latitude: number;
 // everywhere and shows the whole country. "이 지역에서 다시 찾기" re-runs the search
 // in the visible area, "전체 지역에서 찾기" everywhere. HOT/OPEN highlights
 // stay as pin badges and card chips.
+/** The longest wait for the map to settle around the current location. */
+const CENTER_WAIT_MS = 2_000;
+
 export function ExploreResultsMap({
   query,
   type,
@@ -54,8 +57,15 @@ export function ExploreResultsMap({
   const highlights = useMapHighlights(area);
   const areaTimer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(areaTimer.current), []);
-  // Set once the map has settled around the current location.
+  // Set once the map has settled around the current location, or a moment
+  // after the location came (the map moved by hand first): then search where it is.
   const [centered, setCentered] = useState(false);
+  const located = !!location.position;
+  useEffect(() => {
+    if (!located) return;
+    const timer = window.setTimeout(() => setCentered(true), CENTER_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [located]);
   const start: SearchStart = location.position
     ? centered || "wait"
     : location.status === "pending" ? "wait" : false;
