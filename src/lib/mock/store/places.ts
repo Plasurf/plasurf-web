@@ -92,13 +92,36 @@ export abstract class PlacesStore extends RecordsStore {
   }
 
   /** Profiles I follow who saved the place (members only), a page at a time. */
-  placeSavers(id: string, cursor?: string, limit = DEFAULT_PAGE): Api.ProfilePage {
+  /**
+   * Profiles that saved the place (API: 장소를 저장한 프로필 조회): `following`
+   * the ones I follow, `visible` every save I may see, mine included. The
+   * mock knows each save of its own profiles and the sample members'; the
+   * seed's member count (savedProfileCount) also stands for members it does
+   * not list. Newest save first, then profile ID descending.
+   */
+  placeSavers(id: string, scope: "visible" | "following", cursor?: string, limit = DEFAULT_PAGE): Api.ProfilePage {
     const viewer = this.viewer();
+    // The cursor is checked before the place (API: 검사 순서).
+    this.page([], cursor, limit);
     this.place(id);
     if (!viewer) return { items: [], nextCursor: null };
-    const all = otherProfiles
-      .filter((profile) => viewer.followingIds.includes(profile.id) && savedByProfile(profile.id, id))
-      .map((profile) => this.profileRef(profile.id)!);
+    // Sample members: saves without a time, public.
+    const samples = otherProfiles
+      .filter((profile) => savedByProfile(profile.id, id) && (scope === "visible" || viewer.followingIds.includes(profile.id)) &&
+        !this.hidden(profile.id) && !this.blocked(viewer, profile.id) &&
+        (!this.isPrivate(profile.id) || viewer.followingIds.includes(profile.id)))
+      .map((profile) => ({ id: profile.id, savedAt: "" }));
+    // The store's own profiles (mine too): their saves as each record allows.
+    const own = Object.values(this.db.accounts)
+      .filter((owner) => owner.records[id]?.saved && !this.hidden(owner.profile.id) &&
+        (scope === "visible" ? true : owner.profile.id !== viewer.profile.id && viewer.followingIds.includes(owner.profile.id)) &&
+        this.canReadPlaceRecord(viewer, owner, owner.records[id]))
+      .map((owner) => ({ id: owner.profile.id, savedAt: owner.savedAt?.[id] ?? "" }));
+    const seen = new Set<string>();
+    const all = [...own, ...samples]
+      .filter(({ id: profileId }) => !seen.has(profileId) && !!seen.add(profileId))
+      .sort((a, b) => b.savedAt.localeCompare(a.savedAt) || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0))
+      .flatMap(({ id: profileId }) => this.profileRef(profileId) ?? []);
     return this.page(all, cursor, limit);
   }
 

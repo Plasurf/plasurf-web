@@ -334,7 +334,7 @@ test("a new account only sees the people it follows across feed, place records, 
     ).items,
     [],
   );
-  const savers = engine.placeSavers("p6");
+  const savers = engine.placeSavers("p6", "following");
   assert.deepEqual(
     savers.items.map((item) => item.id),
     ["suggested-hana"],
@@ -920,7 +920,7 @@ test("closed places leave search but stay reachable; suspended ones stay in sear
   assert.deepEqual(engine.followingPlacesInArea({
     bounds: { south: -90, north: 90, west: -180, east: 180 }, center: { latitude: 0, longitude: 0 }, limit: 10,
   }), { items: [], truncated: false });
-  assert.deepEqual(engine.placeSavers("p1"), { items: [], nextCursor: null });
+  assert.deepEqual(engine.placeSavers("p1", "following"), { items: [], nextCursor: null });
 });
 
 test("expired sessions are rejected and a broken local snapshot recovers to the initial demo", async () => {

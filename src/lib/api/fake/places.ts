@@ -1,4 +1,3 @@
-import { DataError } from "../../data/errors";
 import { MAP_PLACE_LIMIT } from "../../data/places";
 import { invalid, limit, number, oneOf, requireMember, text } from "./params";
 import { route } from "./router";
@@ -42,8 +41,8 @@ route("get", "/place-options", ({ engine }) => engine.placeOptions());
 
 route("get", "/places/{placeId}/savers", ({ engine, params, query }) => {
   requireMember(engine);
+  // limit, then the scope, then the cursor and the place (API: 검사 순서).
+  const size = limit(query);
   const scope = oneOf(query, "scope", ["visible", "following"] as const) ?? "visible";
-  if (scope === "visible")
-    throw new DataError("FAKE_NOT_IMPLEMENTED", "가짜 서버는 지인 저장 목록(scope=following)만 지원해요.", "unavailable");
-  return engine.placeSavers(params.placeId, text(query, "cursor"), limit(query));
+  return engine.placeSavers(params.placeId, scope, text(query, "cursor"), size);
 });

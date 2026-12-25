@@ -1,5 +1,6 @@
 import { DataError } from "../../data/errors";
 import { mockEngine } from "../../mock/instance";
+import { hasUnstorableText } from "./params";
 import { routes, type Redirect, type WithStatus } from "./router";
 import "./routes";
 import { FAKE_STORAGE, receiveUpload } from "./media";
@@ -72,6 +73,9 @@ export async function fakeFetch(request: Request): Promise<Response> {
     try {
       const text = request.method === "GET" || request.method === "DELETE" ? "" : await request.text();
       const body = text ? JSON.parse(text) : undefined;
+      // Characters UTF-8 cannot store, in the body or the query: an input error, never cleaned.
+      if (hasUnstorableText(body) || hasUnstorableText([...url.searchParams.entries()]))
+        return json(400, { code: "VALIDATION_FAILED", message: "저장할 수 없는 문자가 들어 있어요.", requestId }, requestId);
       const context = { engine, params, query: url.searchParams, headers: request.headers, body } as never;
       // Bearer routes: no token is a guest; a token for another or ended session is expired.
       const token = candidate.auth === "bearer" ? checkToken(engine, request.headers.get("Authorization")) : null;

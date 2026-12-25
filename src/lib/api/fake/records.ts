@@ -1,5 +1,5 @@
 import type * as Api from "../contract";
-import { invalid, limit, oneOf, requireMember, text } from "./params";
+import { cursor, invalid, limit, oneOf, requireMember, text } from "./params";
 import { route } from "./router";
 
 // My place records and representative reviews (member.yaml → member/records.yaml).
@@ -52,6 +52,8 @@ route("patch", "/me/place-records/{placeId}", ({ engine, params, body }) => {
 
 route("get", "/places/{placeId}/representative-reviews", ({ engine, params, query }) => {
   requireMember(engine);
+  // limit, the conditions, cursor, then the place (API: 검사 순서).
+  const size = limit(query);
   const scope = oneOf(query, "scope", ["following"] as const);
   const profileId = text(query, "profileId");
   if (!scope === !profileId) throw invalid("지인 리뷰와 작성자 중 하나를 지정해 주세요.");
@@ -62,7 +64,7 @@ route("get", "/places/{placeId}/representative-reviews", ({ engine, params, quer
     const review = engine.profileReview(profileId, params.placeId);
     return { items: review ? [review] : [], nextCursor: null };
   }
-  return engine.friendReviews(params.placeId, text(query, "cursor"), limit(query));
+  return engine.friendReviews(params.placeId, cursor(query), size);
 });
 
 route("get", "/representative-reviews/{reviewId}", ({ engine, params }) => {
