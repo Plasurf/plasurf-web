@@ -1,4 +1,5 @@
 "use client";
+import { useLeave } from "@/shared/navigation";
 import { routes } from "@/shared/routes";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,7 @@ export function usePostComposer(placeId: string, editing?: Post) {
   const placeQuery = usePlace(placeId);
   const place = placeQuery.data?.place;
   const placeHref = routes.place(placeId, "posts");
+  const leave = useLeave(placeHref);
   const notify = useUIStore((state) => state.notify);
   const createPost = useCreatePost();
   const updatePost = useUpdatePost();
@@ -53,12 +55,14 @@ export function usePostComposer(placeId: string, editing?: Post) {
       }
       setPublished(true);
       notify(editing ? "게시글을 고쳤어요." : "게시글을 올렸어요.");
-      router.replace(placeHref);
+      // A new post shows on the place; an edit goes back where it was opened from.
+      if (editing) leave();
+      else router.replace(placeHref);
     } catch (error) {
       setError((error as Error).message);
       publishLock.current = false;
     }
   }
 
-  return { router, profile, placeQuery, place, placeHref, text, setText, photos, error, busy, media, textCount, tooLong, hasContent, publish };
+  return { router, leave, profile, placeQuery, place, placeHref, text, setText, photos, error, busy, media, textCount, tooLong, hasContent, publish };
 }

@@ -43,8 +43,9 @@ export function readReviewDraft(
         ));
     return validRating &&
       validPhotos &&
+      // Any length: the editor shows the limit (code points) and keeps going;
+      // a long draft is still the writer's text, not a reason to drop it all.
       typeof draft.review === "string" &&
-      draft.review.length <= 2000 &&
       typeof draft.updatedAt === "string" &&
       Number.isFinite(Date.parse(draft.updatedAt))
       ? draft

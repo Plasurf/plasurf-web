@@ -8,29 +8,40 @@ import composerStyles from "@/features/reviews/components/review-composer.module
 import { Avatar, EmptyState, Loading } from "@/shared/ui/components";
 import { ComposerMedia } from "@/shared/ui/composer-media";
 import type { Post } from "@/lib/data/types";
+import { useMyProfile } from "@/features/profiles/queries";
+import { isDataError } from "@/lib/data/errors";
 import { usePost } from "../queries";
 import { usePostComposer } from "../use-post-composer";
 import { placeLocationText } from "@/features/places/location";
 /** Edit my post: loads it, then opens the editor filled in. */
 export function PostEditScreen({ placeId, postId }: { placeId: string; postId: string }) {
-  const { data: post, error } = usePost(postId);
+  const { data: post, error, refetch } = usePost(postId);
+  const { data: me } = useMyProfile();
   const placeHref = routes.place(placeId, "posts");
-  if (post && post.place.id === placeId) return <PostEditor key={`${post.id}:${post.version}`} placeId={placeId} editing={post} />;
+  const back = <Link href={placeHref} className="button secondary">장소로 돌아가기</Link>;
+  // Only the author edits (API: 게시글 수정): someone else's opens nothing to save.
+  const mine = !!post && !!me && post.author.id === me.id;
+  if (post && post.place.id === placeId && mine) return <PostEditor key={`${post.id}:${post.version}`} placeId={placeId} editing={post} />;
   return (
     <div className={`post-page post-loading ${composerStyles.root}`}>
-      {error || post ? (
+      {error && !isDataError(error, "notFound") ? (
+        // A passing failure: try again rather than call the post gone.
         <EmptyState
-          title="게시글을 찾을 수 없어요"
-          description="삭제됐거나 볼 수 없는 게시글이에요."
-          action={<Link href={placeHref} className="button secondary">장소로 돌아가기</Link>}
+          title="게시글을 불러오지 못했어요"
+          description={error.message}
+          action={<button type="button" className="button" onClick={() => void refetch()}>다시 시도</button>}
         />
+      ) : error || (post && post.place.id !== placeId) ? (
+        <EmptyState title="게시글을 찾을 수 없어요" description="삭제됐거나 볼 수 없는 게시글이에요." action={back} />
+      ) : post && me ? (
+        <EmptyState title="내 게시글만 고칠 수 있어요" description="다른 사람이 쓴 게시글이에요." action={back} />
       ) : <Loading text="게시글을 불러오는 중…" />}
     </div>
   );
 }
 
 export function PostEditor({ placeId, editing }: { placeId: string; editing?: Post }) {
-  const { router, profile, placeQuery, place, placeHref, text, setText, photos, error, busy, media, textCount, tooLong, hasContent, publish } =
+  const { leave, profile, placeQuery, place, text, setText, photos, error, busy, media, textCount, tooLong, hasContent, publish } =
     usePostComposer(placeId, editing);
   const { inputRef, captionRef, uploading, textOnly, addPhotos } = media;
 
@@ -51,7 +62,7 @@ export function PostEditor({ placeId, editing }: { placeId: string; editing?: Po
   return (
     <div className={`post-page ${composerStyles.root}`}>
       <header className="post-topbar">
-        <button type="button" className="post-back" disabled={busy || uploading} onClick={() => router.replace(placeHref)} aria-label={editing ? "수정을 닫고 장소로 돌아가기" : "작성을 닫고 장소로 돌아가기"}>
+        <button type="button" className="post-back" disabled={busy || uploading} onClick={leave} aria-label={editing ? "수정을 닫고 장소로 돌아가기" : "작성을 닫고 장소로 돌아가기"}>
           <ArrowLeft size={23} />
           <span>닫기</span>
         </button>
