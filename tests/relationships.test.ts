@@ -69,7 +69,7 @@ test("received requests wait while private, are decided once, and turning public
   assert.equal(handled?.followRequestId, null, "a decided request keeps its notice without an action");
 
   await updateMe(store, { visibility: "public" });
-  assert.equal(await followerCount(store), before + 2);
+  assert.equal(await followerCount(store), before! + 2);
   const notices = (await notifications(store)).items.map((item) => item.actor?.id);
   assert.ok(!notices.includes(waiting[1].from.id), "auto-approval adds no notice for the recipient");
 });
@@ -105,35 +105,35 @@ test("blocking ends relationships, hides records and search, and unblocking rest
 test("reports are tied to the content version the reporter saw", async () => {
   const store = setup();
   const feed = await reviewFeed(store);
-  const review = { kind: "review", reviewId: feed.items[0].review.id } as const;
+  const review = { targetType: "review", targetId: feed.items[0].review.id } as const;
   const { version } = store.reportSnapshot(review);
-  const first = store.report({ target: review, version, reason: "spam" });
+  const first = store.report({ ...review, version, reason: "spam" });
   assert.equal(first.alreadyReported, false);
-  assert.deepEqual(store.report({ target: review, version, reason: "harassment" }), { ...first, alreadyReported: true },
+  assert.deepEqual(store.report({ ...review, version, reason: "harassment" }), { ...first, alreadyReported: true },
     "the same version again returns the existing report");
-  fails(() => store.report({ target: review, version: "seen-before-an-edit", reason: "spam" }), "REPORT_CONTENT_CHANGED");
+  fails(() => store.report({ ...review, version: "seen-before-an-edit", reason: "spam" }), "REPORT_CONTENT_CHANGED");
 
   const [post] = (await feedPosts(store)).items;
-  const postTarget = { kind: "post", postId: post.id } as const;
-  assert.equal(store.report({ target: postTarget, version: store.reportSnapshot(postTarget).version, reason: "other", note: "  광고 링크가 있어요 " }).alreadyReported, false);
-  fails(() => store.reportSnapshot({ kind: "post", postId: "missing" }), "NOT_FOUND");
+  const postTarget = { targetType: "post", targetId: post.id } as const;
+  assert.equal(store.report({ ...postTarget, version: store.reportSnapshot(postTarget).version, reason: "other", description: "  광고 링크가 있어요 " }).alreadyReported, false);
+  fails(() => store.reportSnapshot({ targetType: "post", targetId: "missing" }), "NOT_FOUND");
 
-  const friend = { kind: "profile", profileId: "friend-1" } as const;
+  const friend = { targetType: "profile", targetId: "friend-1" } as const;
   const friendVersion = store.reportSnapshot(friend).version;
-  fails(() => store.report({ target: friend, version: friendVersion, reason: "nope" as never }), "VALIDATION_FAILED");
-  fails(() => store.report({ target: { kind: "profile", profileId: "profile-demo" }, version: "1", reason: "spam" }), "REPORT_OWN_CONTENT");
-  store.report({ target: friend, version: friendVersion, reason: "impersonation" });
+  fails(() => store.report({ ...friend, version: friendVersion, reason: "nope" as never }), "VALIDATION_FAILED");
+  fails(() => store.report({ targetType: "profile", targetId: "profile-demo", version: "1", reason: "spam" }), "REPORT_OWN_CONTENT");
+  store.report({ ...friend, version: friendVersion, reason: "impersonation" });
 });
 
 test("report notes are counted in code points after trimming and NFC (공통 입력 기준)", () => {
   const store = setup();
-  const target = { kind: "profile", profileId: "friend-2" } as const;
+  const target = { targetType: "profile", targetId: "friend-2" } as const;
   const { version } = store.reportSnapshot(target);
   // 1,000 emoji are 2,000 UTF-16 units but 1,000 code points: allowed.
   assert.equal(textLength(` ${"😀".repeat(1000)} `), 1000);
-  store.report({ target, version, reason: "other", note: "😀".repeat(1000) });
-  const other = { kind: "profile", profileId: "friend-3" } as const;
-  fails(() => store.report({ target: other, version: store.reportSnapshot(other).version, reason: "other", note: "😀".repeat(1001) }), "VALIDATION_FAILED");
+  store.report({ ...target, version, reason: "other", description: "😀".repeat(1000) });
+  const other = { targetType: "profile", targetId: "friend-3" } as const;
+  fails(() => store.report({ ...other, version: store.reportSnapshot(other).version, reason: "other", description: "😀".repeat(1001) }), "VALIDATION_FAILED");
   // A decomposed Hangul syllable (2 code points) is one after NFC.
   assert.equal(textLength("\u1100\u1161"), 1);
 });
@@ -142,14 +142,14 @@ test("opening one notification reads it; listing them does not", async () => {
   const store = setup();
   const first = await notifications(store);
   assert.ok(first.unreadCount > 0);
-  assert.equal(first.unreadCount, first.items.filter((item) => !item.read).length);
+  assert.equal(first.unreadCount, first.items.filter((item) => item.readAt === null).length);
   const again = await notifications(store);
   assert.equal(again.unreadCount, first.unreadCount, "listing keeps everything unread");
   const opened = store.openNotification(first.items[0].id);
-  assert.equal(opened.read, true);
+  assert.notEqual(opened.readAt, null);
   const after = await notifications(store);
   assert.equal(after.unreadCount, first.unreadCount - 1);
-  assert.equal(after.items.find((item) => item.id === opened.id)?.read, true);
+  assert.notEqual(after.items.find((item) => item.id === opened.id)?.readAt ?? null, null);
   store.openNotification(opened.id);
   assert.equal((await notifications(store)).unreadCount, after.unreadCount, "opening twice counts once");
   fails(() => store.openNotification("missing"), "NOT_FOUND");
@@ -159,8 +159,8 @@ test("a review seen on a public profile I don't follow can be reported", async (
   const store = setup();
   const [saved] = store.profileSavedPlaces("suggested-hana");
   const review = store.profileReview("suggested-hana", saved.place.id)!;
-  const target = { kind: "review" as const, reviewId: review.id };
-  const receipt = store.report({ target, version: store.reportSnapshot(target).version, reason: "spam" });
+  const target = { targetType: "review" as const, targetId: review.id };
+  const receipt = store.report({ ...target, version: store.reportSnapshot(target).version, reason: "spam" });
   assert.equal(receipt.alreadyReported, false);
 });
 
@@ -223,7 +223,7 @@ test("blocked is my own block only; a block either way hides the bio", () => {
   as(other);
   assert.equal(store.relationship(me).blocked, false, "being blocked is not shown");
   assert.equal(store.relationship(me).follow, "none");
-  assert.equal(store.profileView(me).profile.bio, null);
+  assert.equal(store.profileView(me).bio, null);
 });
 
 test("hidden profiles are 404 to relationship requests, except unblocking", () => {
@@ -275,7 +275,7 @@ test("a block cancels waiting requests; the received notice stays without actor 
   assert.ok(notice, "the notification stays");
   assert.equal(notice.actor, null);
   assert.equal(notice.followRequestId, null);
-  assert.equal(store.openNotification(notice.id).read, true, "and can still be read");
+  assert.notEqual(store.openNotification(notice.id).readAt, null, "and can still be read");
   as(me);
   assert.equal(store.followRequests("sent").length, 0);
   assert.equal(store.relationship(other).follow, "none");

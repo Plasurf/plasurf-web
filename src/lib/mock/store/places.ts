@@ -2,7 +2,6 @@ import type * as Api from "../../api/contract";
 import { categories, places } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
-import type { ProfileSuggestion } from "../../data/types";
 import { mapHighlights } from "../highlights";
 import { textLength } from "../../data/text";
 import { otherProfiles, type Account } from "./database";
@@ -173,7 +172,7 @@ export abstract class PlacesStore extends RecordsStore {
    * friends — profiles followed by the ones I follow and can see — counted by
    * how many of them follow each, most first, then profile ID descending.
    */
-  suggestedProfiles(): ProfileSuggestion[] {
+  suggestedProfiles(): Api.ProfileRecommendationPage["items"] {
     const viewer = this.viewer();
     if (!viewer) return [];
     const visible = (id: string) => !this.hidden(id) && !this.blocked(viewer, id) && !!this.profileInfo(id);

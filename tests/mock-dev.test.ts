@@ -40,7 +40,7 @@ test("someone follows me: a new follower and notification when public, a request
   const before = store.myProfile().followerCount;
   const unread = store.notifications().unreadCount;
   store.receiveFollow();
-  assert.equal(store.myProfile().followerCount, before + 1);
+  assert.equal(store.myProfile().followerCount, before! + 1);
   assert.equal(store.notifications().unreadCount, unread + 1);
   assert.equal(store.notifications().items[0].kind, "followerAdded");
 

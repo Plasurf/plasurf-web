@@ -1,11 +1,11 @@
 import { DataError } from "../../data/errors";
-import type { FollowRequest, FollowState, ProfileRef, Relationship } from "../../data/types";
+import type * as Api from "../../api/contract";
 import type { Account } from "./database";
 import { NotificationsStore } from "./notifications";
 
 /** Relationships (lib/data/relationships.ts). */
 export abstract class RelationshipsStore extends NotificationsStore {
-  relationship(id: string): Relationship {
+  relationship(id: string): Api.ProfileRelationship {
     const account = this.account();
     this.otherProfile(account, id);
     const eitherWay = this.blocked(account, id);
@@ -20,7 +20,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
     };
   }
 
-  follow(id: string): FollowState {
+  follow(id: string): Api.FollowState {
     const account = this.account();
     this.otherProfile(account, id);
     if (this.blocked(account, id))
@@ -32,7 +32,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
           id: `request-${crypto.randomUUID()}`,
           senderId: account.profile.id,
           recipientId: id,
-          state: "pending",
+          status: "pending",
           createdAt: new Date(this.now()).toISOString(),
         });
         this.persist();
@@ -59,14 +59,13 @@ export abstract class RelationshipsStore extends NotificationsStore {
   protected updateFollowing(account: Account, following: string[], closeFriends: string[]) {
     account.followingIds = [...new Set(following)];
     account.closeFriendIds = closeFriends;
-    account.profile.followingCount = account.followingIds.length;
     this.persist();
   }
 
-  followRequests(direction: "received" | "sent"): FollowRequest[] {
+  followRequests(direction: "received" | "sent"): Api.FollowRequest[] {
     const account = this.account();
     return this.db.followRequests
-      .filter((request) => request.state === "pending" && (direction === "received"
+      .filter((request) => request.status === "pending" && (direction === "received"
         // Received requests only wait while the profile is private.
         ? request.recipientId === account.profile.id && account.profile.visibility === "private"
         : request.senderId === account.profile.id))
@@ -78,7 +77,7 @@ export abstract class RelationshipsStore extends NotificationsStore {
       .map((request) => this.followRequest(request));
   }
 
-  decideFollowRequest(id: string, decision: "approve" | "reject" | "cancel"): FollowRequest {
+  decideFollowRequest(id: string, decision: Api.FollowRequestDecision["decision"]): Api.FollowRequest {
     const account = this.account();
     const request = this.db.followRequests.find((item) => item.id === id);
     const received = request?.recipientId === account.profile.id;
@@ -92,24 +91,24 @@ export abstract class RelationshipsStore extends NotificationsStore {
     if (this.hidden(other) || this.blocked(account, other))
       throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
     const target = decision === "approve" ? "approved" : decision === "reject" ? "rejected" : "cancelled";
-    if (request.state !== "pending") {
+    if (request.status !== "pending") {
       // The same decision again answers the current state; another one lost the race.
-      if (request.state === target) return this.followRequest(request);
+      if (request.status === target) return this.followRequest(request);
       throw new DataError("FOLLOW_REQUEST_RESOLVED", "이미 처리된 팔로우 요청이에요.", "conflict");
     }
     if (target === "approved") this.approveFollowRequest(request);
-    else request.state = target;
+    else request.status = target;
     if (received) request.decidedByRecipient = true;
     this.persist();
     return this.followRequest(request);
   }
 
-  closeFriends(): ProfileRef[] {
+  closeFriends(): Api.ProfileRef[] {
     const account = this.account();
     // Newest designation first (ids are kept in designation order).
     return [...account.closeFriendIds].reverse()
       .filter((id) => account.followingIds.includes(id) && !this.hidden(id) && !this.blocked(account, id))
-      .flatMap((id) => this.summaryOf(id) ?? []);
+      .flatMap((id) => this.profileRef(id) ?? []);
   }
 
   setCloseFriend(id: string, closeFriend: boolean) {
@@ -123,9 +122,9 @@ export abstract class RelationshipsStore extends NotificationsStore {
     this.persist();
   }
 
-  blockedProfiles(): ProfileRef[] {
+  blockedProfiles(): Api.ProfileRef[] {
     // Newest block first (ids are kept in block order).
-    return [...this.account().blockedIds].reverse().flatMap((id) => this.summaryOf(id) ?? []);
+    return [...this.account().blockedIds].reverse().flatMap((id) => this.profileRef(id) ?? []);
   }
 
   setBlocked(id: string, blocked: boolean) {
@@ -142,13 +141,12 @@ export abstract class RelationshipsStore extends NotificationsStore {
     account.followingIds = account.followingIds.filter((item) => item !== id);
     account.closeFriendIds = account.closeFriendIds.filter((item) => item !== id);
     account.removedFollowerIds = [...new Set([...account.removedFollowerIds, id])];
-    account.profile.followingCount = account.followingIds.length;
     for (const request of this.db.followRequests) {
-      if (request.state !== "pending") continue;
+      if (request.status !== "pending") continue;
       // Both ways end as cancelled; a received one keeps its notification, without an action.
-      if (request.senderId === account.profile.id && request.recipientId === id) request.state = "cancelled";
+      if (request.senderId === account.profile.id && request.recipientId === id) request.status = "cancelled";
       if (request.senderId === id && request.recipientId === account.profile.id) {
-        request.state = "cancelled";
+        request.status = "cancelled";
         request.endedByBlock = true;
       }
     }

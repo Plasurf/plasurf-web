@@ -1,15 +1,13 @@
 import type * as Api from "../../api/contract";
-import type { ProfileInfo } from "../data";
-import { friends, places, profileSummary } from "../data";
+import { friends, places } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import { RECOVERY_SESSION_MINUTES } from "../../data/accounts";
 import { normalizeText, tooLongMessage } from "../../data/text";
-import type { FollowRequest, ProfileView, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
 import { samplePosts } from "../posts";
-import { DATABASE_VERSION, STORAGE_KEY, seedMediaUrls, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
-import { accessPaths, mediaRefs, publicFields, type AreaQuery, type ReviewEntry, type SeedReview, type StoredPlace, type StoredPost, type StoredRecord } from "./model";
+import { DATABASE_VERSION, STORAGE_KEY, contentVersion, seedMediaUrls, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
+import { accessPaths, mediaRefs, profileRefOf, publicFields, type AreaQuery, type SeedProfile, type ReviewEntry, type SeedReview, type StoredPlace, type StoredPost, type StoredRecord } from "./model";
 
 /** The API's default page size (limit 1–100, default 20). */
 export const DEFAULT_PAGE = 20;
@@ -43,6 +41,14 @@ export function byId(a: string, b: string) {
 /** A place name as `q` compares it: trimmed, NFC, case ignored (API: 장소 이름 검색). */
 export function nameKey(value: string) {
   return normalizeText(value).toLowerCase();
+}
+
+/**
+ * The version of what a profile shows (API: ProfileView.version): changes
+ * only when its username, nickname, bio or photo does. Reports compare it.
+ */
+export function profileVersion({ username, nickname, bio, photoId }: SeedProfile) {
+  return contentVersion(JSON.stringify([username, nickname, bio, photoId]));
 }
 
 /** A deleted profile was chosen (a renewal or a switch): 409 PROFILE_UNAVAILABLE. */
@@ -80,12 +86,12 @@ export abstract class StoreCore {
     db.events ??= [];
     db.dev = { ...initialDevSettings(), ...db.dev };
     for (const account of Object.values(db.accounts)) {
+      // Saves before follows were kept had only a count.
       account.followingIds ??=
-        account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
+        ((account.profile as { followingCount?: number }).followingCount ?? 0) > 0 ? friends.map((p) => p.id) : [];
       account.closeFriendIds ??= [];
       account.blockedIds ??= [];
       account.removedFollowerIds ??= [];
-      account.profile.followingCount = account.followingIds.length;
     }
     return db;
   }
@@ -345,13 +351,28 @@ export abstract class StoreCore {
     return info;
   }
 
-  protected viewOf(viewer: Account, info: ProfileInfo): ProfileView {
-    const { id, username, nickname, photo, bio, followerCount, followingCount } = info;
+  /**
+   * Another profile as the viewer may see it (API: ProfileView): its
+   * visibility (null while blocked), which lists may be read, and the
+   * content version reports use.
+   */
+  protected viewOf(viewer: Account, info: SeedProfile): Api.ProfileView {
+    const { id, bio, followerCount, followingCount } = info;
     // Counts follow the lists' visibility (policy: 저장 수와 관계 수).
     const visible = this.listsVisible(viewer, id);
-    // A block either way shows only the ProfileRef part: no bio.
-    const bioShown = id === viewer.profile.id || !this.blocked(viewer, id) ? bio : null;
-    return { id, username, nickname, photo, bio: bioShown, followerCount: visible ? followerCount : null, followingCount: visible ? followingCount : null };
+    const blocked = this.blocked(viewer, id);
+    const self = id === viewer.profile.id;
+    return {
+      ...profileRefOf(info),
+      // A block either way shows only the ProfileRef part: no bio.
+      bio: self || !blocked ? bio : null,
+      visibility: blocked ? null : this.isPrivate(id) ? "private" : "public",
+      canViewSavedPlaces: self || (!blocked && (!this.isPrivate(id) || viewer.followingIds.includes(id))),
+      canViewConnections: visible,
+      followerCount: visible ? followerCount : null,
+      followingCount: visible ? followingCount : null,
+      version: profileVersion(info),
+    };
   }
 
   /** Access to a profile's records: blocks and private profiles keep them. */
@@ -429,7 +450,7 @@ export abstract class StoreCore {
     const accountIds = new Set(accounts.map((item) => item.profile.id));
     const removed = new Set(this.accountForProfile(profileId)?.removedFollowerIds ?? []);
     const approved = this.db.followRequests
-      .filter((request) => request.recipientId === profileId && request.state === "approved")
+      .filter((request) => request.recipientId === profileId && request.status === "approved")
       .map((request) => request.senderId);
     return [...new Set([
       ...mockFollowerIds(profileId).filter((id) => !accountIds.has(id)),
@@ -458,17 +479,10 @@ export abstract class StoreCore {
     return viewer.blockedIds.includes(id) || !!this.accountForProfile(id)?.blockedIds.includes(viewer.profile.id);
   }
 
-  protected summaryOf(id: string): ProfileRef | undefined {
-    const base = this.profileBase(id);
-    return base && profileSummary({ ...base, followerCount: 0, followingCount: 0 });
-  }
-
   /** A profile as the API references it (ProfileRef), or undefined when unknown. */
   protected profileRef(id: string): Api.ProfileRef | undefined {
     const base = this.profileBase(id);
-    if (!base) return undefined;
-    const { username, nickname, photo } = base;
-    return { id, username, nickname, photo: photo && { id: photo.id, accessPath: accessPaths.profilePhoto(id, photo.id) } };
+    return base && profileRefOf(base);
   }
 
   /** A store account's or sample member's profile, without counts. */
@@ -481,16 +495,16 @@ export abstract class StoreCore {
     return this.db.media[id]?.url ?? seedMediaUrls[id];
   }
 
-  protected followRequest(request: StoredFollowRequest): FollowRequest {
-    const from = this.summaryOf(request.senderId);
-    const to = this.summaryOf(request.recipientId);
+  protected followRequest(request: StoredFollowRequest): Api.FollowRequest {
+    const from = this.profileRef(request.senderId);
+    const to = this.profileRef(request.recipientId);
     if (!from || !to) throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
-    return { id: request.id, from, to, status: request.state, createdAt: request.createdAt };
+    return { id: request.id, from, to, status: request.status, createdAt: request.createdAt };
   }
 
   protected pendingRequest(senderId: string, recipientId: string) {
     return this.db.followRequests.find((request) =>
-      request.senderId === senderId && request.recipientId === recipientId && request.state === "pending");
+      request.senderId === senderId && request.recipientId === recipientId && request.status === "pending");
   }
 
   /**
@@ -525,11 +539,10 @@ export abstract class StoreCore {
    * sender follows the recipient and hears about it (FOLLOW_REQUEST_APPROVED).
    */
   protected approveFollowRequest(request: StoredFollowRequest) {
-    request.state = "approved";
+    request.status = "approved";
     const sender = this.accountForProfile(request.senderId);
     if (sender && !sender.followingIds.includes(request.recipientId)) {
       sender.followingIds = [...sender.followingIds, request.recipientId];
-      sender.profile.followingCount = sender.followingIds.length;
     }
     (this.db.events ??= []).push({
       id: `event-${crypto.randomUUID()}`, kind: "followRequestApproved", actorId: request.recipientId,
@@ -538,12 +551,13 @@ export abstract class StoreCore {
   }
 
 
-  protected profileInfo(id: string): ProfileInfo | undefined {
+  /** A profile with its follower and following counts (the lists' lengths). */
+  protected profileInfo(id: string): SeedProfile | undefined {
     const base = this.profileBase(id);
     if (!base) return undefined;
-    const { username, nickname, photo, bio } = base;
+    const { username, nickname, photoId, bio } = base;
     return {
-      id, username, nickname, photo, bio,
+      id, username, nickname, photoId, bio,
       followerCount: this.connectionIds(id, "followers").length,
       followingCount: this.connectionIds(id, "following").length,
     };
@@ -557,11 +571,6 @@ export abstract class StoreCore {
     }
     return this.attachable(account, ids, (id) => Object.values(account.records)
       .some((record) => record.representativeReview?.photoIds.includes(id)));
-  }
-
-  /** A media id as the screens' former image reference (posts and profiles keep these for now). */
-  protected legacyRef(id: string): MediaRef {
-    return { id, url: this.mediaUrl(id) ?? "" };
   }
 
   /**

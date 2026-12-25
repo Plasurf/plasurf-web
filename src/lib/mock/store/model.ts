@@ -20,6 +20,32 @@ export const accessPaths = {
 /** An uploaded image: whose it is and its display data URL, by media id. */
 export type StoredMedia = { profileId: string; url: string };
 
+// ---- Profiles ----
+
+/** A store account's profile (policy: 프로필 정보). */
+export type StoredProfile = {
+  id: string;
+  username: string;
+  nickname: string | null;
+  /** A media id. */
+  photoId: string | null;
+  bio: string | null;
+  visibility: "public" | "private";
+  /** Under an operator's visibility restriction. */
+  restricted: boolean;
+};
+
+/** A sample member (not a store account), with the counts the seed gives it. */
+export type SeedProfile = Pick<StoredProfile, "id" | "username" | "nickname" | "photoId" | "bio"> & {
+  followerCount: number;
+  followingCount: number;
+};
+
+/** A profile as the API references it. */
+export function profileRefOf({ id, username, nickname, photoId }: Pick<StoredProfile, "id" | "username" | "nickname" | "photoId">): Api.ProfileRef {
+  return { id, username, nickname, photo: photoId ? { id: photoId, accessPath: accessPaths.profilePhoto(id, photoId) } : null };
+}
+
 // ---- Places ----
 
 /**

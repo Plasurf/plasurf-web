@@ -1,7 +1,8 @@
 import type { Session } from "../../data/types";
 import { demoProfile } from "../data";
 import { DataError } from "../../data/errors";
-import type { MyProfile, NewAccount, SignupCode, SignupContext } from "../../data/types";
+import type { NewAccount, SignupCode, SignupContext } from "../../data/types";
+import type { StoredProfile } from "./model";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
 import { RECOVERY_DAYS, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
@@ -313,14 +314,12 @@ export abstract class AccountsStore extends StoreCore {
     const accepted = form.acceptedConsents;
     if (!consents.every((c) => accepted.some((a) => a.key === c.key && a.version === c.version)))
       throw new DataError("SIGNUP_CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");
-    const profile: MyProfile = {
+    const profile: StoredProfile = {
       ...structuredClone(demoProfile),
       id: `profile-${this.db.identity}`,
       username,
       nickname: nickname || null,
       bio: null,
-      followerCount: 0,
-      followingCount: 0,
     };
     this.db.accounts[this.db.identity] = {
       email,

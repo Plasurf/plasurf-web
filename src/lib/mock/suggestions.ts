@@ -1,11 +1,10 @@
-import type { ProfileInfo } from "./data";
-import type { SeedReview } from "./store/model";
+import type { SeedProfile, SeedReview } from "./store/model";
 import { friends, places } from "./data";
 import { seedTime } from "./seed-time";
 
 // A local editorial selection; no recommendation endpoint is invented.
 export const suggestedProfiles: {
-  profile: ProfileInfo;
+  profile: SeedProfile;
   placeId: string;
   review: string;
 }[] = [
@@ -14,7 +13,7 @@ export const suggestedProfiles: {
       id: "suggested-hana",
       username: "hana.coffee",
       nickname: "하나",
-      photo: null,
+      photoId: null,
       bio: "좋은 커피와 조용한 창가를 찾아요.",
       followerCount: 82,
       followingCount: 39,
@@ -28,7 +27,7 @@ export const suggestedProfiles: {
       id: "suggested-yujin",
       username: "yujin.pages",
       nickname: "유진",
-      photo: null,
+      photoId: null,
       bio: "서점과 전시를 천천히 둘러봅니다.",
       followerCount: 124,
       followingCount: 57,
@@ -42,7 +41,7 @@ export const suggestedProfiles: {
       id: "suggested-taeo",
       username: "taeo.walks",
       nickname: null,
-      photo: null,
+      photoId: null,
       bio: "동네의 산책길을 기록해요.",
       followerCount: 46,
       followingCount: 28,
@@ -56,7 +55,7 @@ export const suggestedProfiles: {
       id: "suggested-dana",
       username: "dana.table",
       nickname: "다나",
-      photo: null,
+      photoId: null,
       bio: "다시 가고 싶은 식탁을 모읍니다.",
       followerCount: 93,
       followingCount: 44,

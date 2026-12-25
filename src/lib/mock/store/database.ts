@@ -1,12 +1,12 @@
+import type * as Api from "../../api/contract";
 import type { ConsentItem, Session } from "../../data/types";
-import { demoProfile, feed, friends, seedRecords } from "../data";
+import { avatarUrls, demoProfile, feed, friends, seedRecords } from "../data";
 import { suggestedFeed } from "../suggestions";
-import type { FollowRequest, MyProfile, ReportReason, ReportTarget } from "../../data/types";
 import { connectionProfiles } from "../connections";
 import { placePhotoUrls } from "../catalog";
 import { postPhotoUrls } from "../posts";
 import { seedTime } from "../seed-time";
-import type { SeedReview, StoredMedia, StoredPost, StoredRecord } from "./model";
+import type { SeedReview, StoredMedia, StoredPost, StoredProfile, StoredRecord } from "./model";
 
 export const sampleReviews: SeedReview[] = [...feed, ...suggestedFeed];
 export const otherProfiles = connectionProfiles;
@@ -14,7 +14,7 @@ export const otherProfiles = connectionProfiles;
 /** Seed images by media id (place photos, avatars, post photos): served like uploads. */
 export const seedMediaUrls: Record<string, string> = Object.fromEntries([
   ...Object.entries(placePhotoUrls),
-  ...connectionProfiles.flatMap(({ photo }) => photo ? [[photo.id, photo.url]] : []),
+  ...Object.entries(avatarUrls),
   ...Object.entries(postPhotoUrls),
 ]);
 
@@ -92,7 +92,7 @@ export type Account = {
   ownerId?: string;
   /** The profile a new sign-in starts with (owner entries); its own profile when unset. */
   defaultProfileId?: string;
-  profile: MyProfile;
+  profile: StoredProfile;
   records: Record<string, StoredRecord>;
   followingIds: string[];
   closeFriendIds: string[];
@@ -110,7 +110,7 @@ export type StoredFollowRequest = {
   id: string;
   senderId: string;
   recipientId: string;
-  state: FollowRequest["status"];
+  status: Api.FollowRequest["status"];
   createdAt: string;
   /** Decided by the recipient (not by turning public): keeps its notification. */
   decidedByRecipient?: true;
@@ -120,11 +120,12 @@ export type StoredFollowRequest = {
 export type StoredReport = {
   id: string;
   reporterId: string;
-  target: ReportTarget;
+  targetType: Api.ReportCreate["targetType"];
+  targetId: string;
   /** The content version the reporter saw. */
   version: string;
-  reason: ReportReason;
-  note: string | null;
+  reason: Api.ReportReason;
+  description: string | null;
   createdAt: string;
 };
 /** A short opaque version for content without its own revision counter. */
@@ -133,15 +134,15 @@ export const contentVersion = (content: string) => {
   for (const char of content) hash = (hash * 33 + char.codePointAt(0)!) >>> 0;
   return hash.toString(36);
 };
-export const REPORT_REASONS: ReportReason[] = ["spam", "harassment", "hate", "sexualContent", "impersonation", "other"];
+export const REPORT_REASONS: Api.ReportReason[] = ["spam", "harassment", "hate", "sexualContent", "impersonation", "other"];
 // Mock members other than the demo accounts that keep their profile private:
 // following them sends a request that stays pending.
 export const privateMockProfiles = new Set(["suggested-taeo"]);
 // Requests waiting for the demo profile; listed while it is private and
 // approved automatically when it turns public again (policy).
 export const seedFollowRequests = (): StoredFollowRequest[] => [
-  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: seedTime("2026-12-02T09:30:00Z") },
-  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: seedTime("2026-12-01T13:10:00Z") },
+  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, status: "pending", createdAt: seedTime("2026-12-02T09:30:00Z") },
+  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, status: "pending", createdAt: seedTime("2026-12-01T13:10:00Z") },
 ];
 export type StoredPostKey = { placeId: string; text: string; photoIds: string[]; postId: string; createdAt: string };
 

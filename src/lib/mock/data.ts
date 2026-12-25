@@ -1,30 +1,27 @@
-import type { MyProfile, ProfileRef } from "../data/types";
-import type { SeedReview, StoredRecord } from "./store/model";
+import type { SeedProfile, SeedReview, StoredProfile, StoredRecord } from "./store/model";
 
 import { places } from "./catalog";
 
-/** A sample member as the mock keeps it (counts are its own, not the viewer's). */
-export type ProfileInfo = ProfileRef & { bio: string | null; followerCount: number; followingCount: number };
 export { places, categories, descriptions } from "./catalog";
 
-export const demoProfile: MyProfile = {
+export const demoProfile: StoredProfile = {
   id: "profile-demo",
   username: "slow.surfer",
   nickname: "서퍼",
-  photo: null,
+  photoId: null,
   bio: "천천히 걷고, 오래 머물고 싶은 곳을 모아요. ☕",
-  followerCount: 24,
-  followingCount: 3,
   visibility: "public",
   restricted: false,
 };
+/** The demo profile's followers in the seed (friends and background members). */
+export const DEMO_FOLLOWERS = 24;
 
-export const friends: ProfileInfo[] = [
+export const friends: SeedProfile[] = [
   {
     id: "friend-1",
     username: "jiyoon.zip",
     nickname: "지윤",
-    photo: { id: "avatar-jiyoon", url: "/images/avatar-jiyoon.jpg" },
+    photoId: "avatar-jiyoon",
     bio: "책과 커피가 있는 곳이면 어디든",
     followerCount: 142,
     followingCount: 86,
@@ -33,7 +30,7 @@ export const friends: ProfileInfo[] = [
     id: "friend-2",
     username: "min.seoul",
     nickname: "민수",
-    photo: { id: "avatar-minsu", url: "/images/avatar-minsu.jpg" },
+    photoId: "avatar-minsu",
     bio: "서울의 골목을 수집합니다.",
     followerCount: 86,
     followingCount: 52,
@@ -42,19 +39,19 @@ export const friends: ProfileInfo[] = [
     id: "friend-3",
     username: "soom.days",
     nickname: null,
-    photo: { id: "avatar-soomin", url: "/images/avatar-soomin.jpg" },
+    photoId: "avatar-soomin",
     bio: "자주 걷고 가끔 기록해요.",
     followerCount: 64,
     followingCount: 71,
   },
 ];
 
-export function profileSummary(
-  profile: ProfileInfo,
-): ProfileRef {
-  const { id, username, nickname, photo } = profile;
-  return { id, username, nickname, photo };
-}
+/** The friends' profile photos, by media id. */
+export const avatarUrls: Record<string, string> = {
+  "avatar-jiyoon": "/images/avatar-jiyoon.jpg",
+  "avatar-minsu": "/images/avatar-minsu.jpg",
+  "avatar-soomin": "/images/avatar-soomin.jpg",
+};
 
 /** Reviews by the friends the demo profile follows. */
 export const feed: SeedReview[] = [

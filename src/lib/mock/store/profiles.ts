@@ -1,26 +1,43 @@
-import type { ProfileInfo } from "../data";
-import { places, profileSummary } from "../data";
+import { places } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import type * as Api from "../../api/contract";
-import type { MyProfile, Page as DataPage, ProfilePatch, ProfileView, ProfileRef } from "../../data/types";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../../data/username";
 import { otherProfiles } from "./database";
 import { AccountsStore } from "./accounts";
-import { profileUnavailable, tooLong } from "./core";
+import { profileUnavailable, profileVersion, tooLong } from "./core";
+import { profileRefOf, type SeedProfile, type StoredProfile } from "./model";
+import type { Account } from "./database";
 import { MAX_BIO, MAX_NICKNAME, MAX_PROFILES, MAX_USERNAME_QUERY } from "../../data/profiles";
 import { SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 
 /** Profiles (lib/data/profiles.ts). */
 export abstract class ProfilesStore extends AccountsStore {
-  myProfile(): MyProfile {
-    const account = this.account();
-    const counts = this.profileInfo(account.profile.id)!;
-    return { ...account.profile, followerCount: counts.followerCount, followingCount: counts.followingCount };
+  myProfile(): Api.MyProfile {
+    return this.ownProfile(this.account());
   }
 
-  updateMyProfile(patch: ProfilePatch): MyProfile {
+  /** One of my account's profiles as its owner sees it (API: MyProfile). */
+  protected ownProfile(entry: Account): Api.MyProfile {
+    const { profile } = entry;
+    const info = this.profileInfo(profile.id)!;
+    return {
+      ...profileRefOf(profile),
+      bio: profile.bio,
+      visibility: profile.visibility,
+      // My own lists are always mine to see.
+      canViewSavedPlaces: true,
+      canViewConnections: true,
+      followerCount: info.followerCount,
+      followingCount: info.followingCount,
+      version: profileVersion(info),
+      isDefault: profile.id === this.defaultProfileId(this.accountId()),
+      restricted: profile.restricted,
+    };
+  }
+
+  updateMyProfile(patch: Api.ProfileUpdate): Api.MyProfile {
     const account = this.account();
     const next = structuredClone(account.profile);
     let released: string | undefined;
@@ -45,7 +62,7 @@ export abstract class ProfilesStore extends AccountsStore {
       next.bio = bio || null;
     }
     if (patch.photoId !== undefined)
-      next.photo = patch.photoId === null ? null : this.legacyRef(this.attachable(account, [patch.photoId])[0]);
+      next.photoId = patch.photoId === null ? null : this.attachable(account, [patch.photoId])[0];
     // Checked last (API: 입력 → 사진 → 사용자명 사용 여부).
     if (released && this.usernameTaken(next.username))
       throw new DataError("USERNAME_UNAVAILABLE", "이미 쓰이고 있거나 잠시 쓸 수 없는 사용자명이에요.", "conflict");
@@ -57,22 +74,22 @@ export abstract class ProfilesStore extends AccountsStore {
     // Turning public approves every waiting request: each sender hears it, no new-follower notice.
     if (previous.visibility === "private" && next.visibility === "public")
       for (const request of this.db.followRequests)
-        if (request.recipientId === next.id && request.state === "pending") this.approveFollowRequest(request);
+        if (request.recipientId === next.id && request.status === "pending") this.approveFollowRequest(request);
     this.persist();
     return this.myProfile();
   }
 
-  profileView(id: string): { profile: ProfileView } {
+  profileView(id: string): Api.ProfileView {
     const viewer = this.account();
-    return { profile: this.viewOf(viewer, this.visibleProfile(viewer, id)) };
+    return this.viewOf(viewer, this.visibleProfile(viewer, id));
   }
 
-  searchProfiles(query: string, cursor?: string): DataPage<ProfileRef> {
+  searchProfiles(query: string, cursor?: string): Api.ProfilePage {
     const viewer = this.account();
     const term = normalizeText(query).toLowerCase();
     if (!term || textLength(term) > MAX_USERNAME_QUERY)
       throw new DataError("VALIDATION_FAILED", "사용자명 검색어를 확인해 주세요.", "invalid");
-    const candidates = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
+    const candidates = new Map<string, SeedProfile | StoredProfile>(otherProfiles.map((profile) => [profile.id, profile]));
     for (const { profile } of Object.values(this.db.accounts)) {
       if ((profile.restricted && profile.id !== viewer.profile.id) || this.withdrawn(profile.id)) candidates.delete(profile.id);
       else candidates.set(profile.id, profile);
@@ -81,11 +98,11 @@ export abstract class ProfilesStore extends AccountsStore {
       // Prefix match, in code point order of the username (API: 프로필 검색).
       .filter(({ id, username }) => username.startsWith(term) && !this.blocked(viewer, id))
       .sort((a, b) => (a.username < b.username ? -1 : a.username > b.username ? 1 : 0))
-      .map(profileSummary);
+      .map(profileRefOf);
     return this.page(matches, cursor, 20);
   }
 
-  profileConnections(id: string, direction: "followers" | "following", cursor?: string, limit = 20): DataPage<ProfileView> {
+  profileConnections(id: string, direction: "followers" | "following", cursor?: string, limit = 20): Api.ProfilePage {
     const viewer = this.account();
     this.visibleProfile(viewer, id);
     if (!this.listsVisible(viewer, id))
@@ -93,36 +110,16 @@ export abstract class ProfilesStore extends AccountsStore {
     // Newest follow first (ids are kept in follow order); only profiles I can see.
     const people = [...this.connectionIds(id, direction)].reverse()
       .filter((personId) => !this.blocked(viewer, personId) && !this.hidden(personId))
-      .flatMap((personId) => {
-        const info = this.profileInfo(personId);
-        return info ? [this.viewOf(viewer, info)] : [];
-      });
+      .flatMap((personId) => this.profileRef(personId) ?? []);
     return this.page(people, cursor, limit);
   }
 
   /** Offset pages for the mock; cursors are opaque to screens. */
-  protected page<T>(items: T[], cursor: string | undefined, limit: number): DataPage<T> {
+  protected page<T>(items: T[], cursor: string | undefined, limit: number): { items: T[]; nextCursor: string | null } {
     const offset = cursor === undefined ? 0 : Number(cursor);
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
       throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
     return { items: items.slice(offset, offset + limit), nextCursor: offset + limit < items.length ? String(offset + limit) : null };
-  }
-
-  /**
-   * What the API's ProfileView adds for the viewer: visibility (null while
-   * blocked), which lists may be read, and the content version reports use.
-   */
-  profileAccess(id: string) {
-    const viewer = this.account();
-    this.visibleProfile(viewer, id);
-    const blocked = this.blocked(viewer, id);
-    const self = id === viewer.profile.id;
-    const following = viewer.followingIds.includes(id);
-    return {
-      visibility: blocked ? null : this.isPrivate(id) ? "private" as const : "public" as const,
-      canViewSavedPlaces: self || (!blocked && (!this.isPrivate(id) || following)),
-      canViewConnections: this.listsVisible(viewer, id),
-    };
   }
 
   /**
@@ -159,15 +156,15 @@ export abstract class ProfilesStore extends AccountsStore {
   // ---- My profiles (policy: 여러 프로필 사용, 개별 프로필 삭제) ----
 
   /** The account's active profiles, its default first marked. */
-  myProfiles(): (ProfileRef & { isDefault: boolean })[] {
+  myProfiles(): Api.AccountProfile[] {
     this.account();
     const accountId = this.accountId();
     const defaultId = this.defaultProfileId(accountId);
-    return this.profileKeys(accountId).map((key) => ({ ...profileSummary(this.db.accounts[key].profile), isDefault: this.db.accounts[key].profile.id === defaultId }));
+    return this.profileKeys(accountId).map((key) => ({ ...profileRefOf(this.db.accounts[key].profile), isDefault: this.db.accounts[key].profile.id === defaultId }));
   }
 
   /** Another profile on the account (public, empty); the acting profile stays. At most MAX_PROFILES. */
-  createProfile(input: { username: string; nickname?: string | null; bio?: string | null }): MyProfile {
+  createProfile(input: Api.ProfileCreate): Api.MyProfile {
     const owner = this.ownerOf(this.account());
     const accountId = this.accountId();
     if (this.profileKeys(accountId).length >= MAX_PROFILES)
@@ -182,16 +179,17 @@ export abstract class ProfilesStore extends AccountsStore {
     const bio = normalizeText(input.bio ?? "");
     if (textLength(bio) > MAX_BIO) throw tooLong("소개는", MAX_BIO);
     const id = crypto.randomUUID();
-    const profile: MyProfile = {
-      id: `profile-${id}`, username, nickname: nickname || null, photo: null, bio: bio || null,
-      followerCount: 0, followingCount: 0, visibility: "public", restricted: false,
+    const profile: StoredProfile = {
+      id: `profile-${id}`, username, nickname: nickname || null, photoId: null, bio: bio || null,
+      visibility: "public", restricted: false,
     };
-    this.db.accounts[`${accountId}~${id}`] = {
+    const entry: Account = {
       email: owner.email, ownerId: accountId, profile,
       records: {}, followingIds: [], closeFriendIds: [], blockedIds: [], removedFollowerIds: [],
     };
+    this.db.accounts[`${accountId}~${id}`] = entry;
     this.persist();
-    return structuredClone(profile);
+    return this.ownProfile(entry);
   }
 
   /** The profile the next sign-in starts with. */

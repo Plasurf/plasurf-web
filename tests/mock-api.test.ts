@@ -6,7 +6,7 @@ import {
   STORAGE_KEY,
   consents,
 } from "../src/lib/mock/engine";
-import type { NewPost, Post, ProfilePatch, ProfileView } from "../src/lib/data/types";
+import type { NewPost, Post, ProfilePatch } from "../src/lib/data/types";
 import type * as Api from "../src/lib/api/contract";
 import { seedTime } from "../src/lib/mock/seed-time";
 
@@ -122,7 +122,7 @@ test("multiple posts can link to a place without replacing its single review", a
 test("connection pages match profile counts, follow changes and list visibility", async () => {
   const { engine, storage } = setup();
   async function connections(profileId: string, direction: "followers" | "following") {
-    const people: ProfileView[] = [];
+    const people: Api.ProfileRef[] = [];
     let cursor: string | null = null;
     do {
       const page = engine.profileConnections(profileId, direction, cursor ?? undefined, 7);
@@ -136,16 +136,16 @@ test("connection pages match profile counts, follow changes and list visibility"
   assert.equal((await connections(mine.id, "followers")).length, mine.followerCount);
   assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
   const before = await viewProfile(engine, "suggested-hana");
-  assert.equal((await connections("suggested-hana", "followers")).length, before.profile.followerCount);
-  assert.equal((await connections("suggested-hana", "following")).length, before.profile.followingCount);
+  assert.equal((await connections("suggested-hana", "followers")).length, before.followerCount);
+  assert.equal((await connections("suggested-hana", "following")).length, before.followingCount);
   await follow(engine, "suggested-hana");
   await follow(engine, "suggested-hana");
   const followers = await connections("suggested-hana", "followers");
-  assert.equal(followers.length, before.profile.followerCount! + 1);
+  assert.equal(followers.length, before.followerCount! + 1);
   assert.equal(followers.filter((profile) => profile.id === mine.id).length, 1);
-  assert.equal((await connections(mine.id, "following")).length, mine.followingCount + 1);
+  assert.equal((await connections(mine.id, "following")).length, mine.followingCount! + 1);
   const reloaded = new MockEngine(storage);
-  assert.equal(reloaded.profileConnections(mine.id, "following").items.length, mine.followingCount + 1);
+  assert.equal(reloaded.profileConnections(mine.id, "following").items.length, mine.followingCount! + 1);
   await unfollow(engine, "suggested-hana");
   assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
   assert.throws(() => engine.profileConnections(mine.id, "following", "bad"), { code: "INVALID_CURSOR" });
@@ -161,7 +161,7 @@ test("connection pages match profile counts, follow changes and list visibility"
   const privateEngine = new MockEngine(storage);
   assert.throws(() => privateEngine.profileConnections("hidden-profile", "followers"), { code: "FORBIDDEN" });
   // Hidden lists hide their counts too.
-  assert.deepEqual([privateEngine.profileView("hidden-profile").profile.followerCount, privateEngine.profileView("hidden-profile").profile.followingCount], [null, null]);
+  assert.deepEqual([privateEngine.profileView("hidden-profile").followerCount, privateEngine.profileView("hidden-profile").followingCount], [null, null]);
 });
 
 test("profile search: username prefix in code point order, restricted profiles left out", async () => {
@@ -266,8 +266,8 @@ test("follow recommendations persist once, update the following feed and can be 
   const followed = reloaded.profileView(path);
   assert.equal(reloaded.relationship(path).follow, "following");
   assert.equal(
-    followed.profile.followerCount,
-    candidate.profile.followerCount! + 1,
+    followed.followerCount,
+    candidate.followerCount! + 1,
   );
   const feed = await reviewFeed(reloaded);
   assert.equal(
@@ -452,7 +452,7 @@ test("profile photos persist after reload, survive text-only edits and can be re
     { photoId: photo.id, nickname: "사진 있는 서퍼" },
   );
   assert.equal(updated.photo?.id, photo.id);
-  assert.ok(updated.photo?.url.startsWith("data:image/png;base64,"));
+  assert.ok(engine.mediaUrl(updated.photo!.id)?.startsWith("data:image/png;base64,"));
   assert.equal(updated.username, before.username);
   assert.equal(updated.followingCount, before.followingCount);
   const reloaded = new MockEngine(storage);
