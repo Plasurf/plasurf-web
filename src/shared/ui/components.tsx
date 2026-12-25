@@ -2,7 +2,7 @@
 import styles from "./primitives.module.css";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { BookOpen, Coffee, Compass, Flag, Heart, MapPin, Palette, Star, Trees, Utensils, Wine, X } from "lucide-react";
+import { BookOpen, Coffee, Compass, Dumbbell, Flag, GraduationCap, Heart, MapPin, Palette, Plane, Scissors, ShoppingBag, Star, Stethoscope, Trees, Utensils, Wine, X } from "lucide-react";
 
 /**
  * The icon for an icon code (Category.iconCode or a saved-place icon), not a
@@ -18,6 +18,13 @@ export function TypeIcon({ type, size = 20 }: { type: string; size?: number }) {
         palette: Palette,
         wine: Wine,
         trees: Trees,
+        "shopping-bag": ShoppingBag,
+        scissors: Scissors,
+        dumbbell: Dumbbell,
+        plane: Plane,
+        stethoscope: Stethoscope,
+        "graduation-cap": GraduationCap,
+        "map-pin": MapPin,
         heart: Heart,
         star: Star,
         flag: Flag,

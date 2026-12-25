@@ -1,12 +1,18 @@
 import type { Category, Place, PlaceInfo, Region } from "../data/types";
 
+// Initial categories and their default icons (policy: 공용 장소 정보).
 export const types: Category[] = [
-  { code: "cafe", name: "카페", iconCode: "coffee" },
   { code: "restaurant", name: "음식점", iconCode: "utensils" },
+  { code: "cafe", name: "카페·디저트", iconCode: "coffee" },
   { code: "bar", name: "술집", iconCode: "wine" },
-  { code: "bookstore", name: "서점", iconCode: "book" },
-  { code: "culture", name: "문화 공간", iconCode: "palette" },
-  { code: "park", name: "공원", iconCode: "trees" },
+  { code: "shopping", name: "쇼핑", iconCode: "shopping-bag" },
+  { code: "services", name: "생활편의", iconCode: "scissors" },
+  { code: "culture", name: "문화·여가", iconCode: "palette" },
+  { code: "sports", name: "스포츠", iconCode: "dumbbell" },
+  { code: "travel", name: "여행·숙박", iconCode: "plane" },
+  { code: "health", name: "의료·건강", iconCode: "stethoscope" },
+  { code: "education", name: "교육", iconCode: "graduation-cap" },
+  { code: "other", name: "기타", iconCode: "map-pin" },
 ];
 
 // Fictional sample places and stock photos: these are not live business listings.
@@ -37,7 +43,7 @@ const samples = [
     "서울 성동구 서울숲길 24",
     37.5498,
     127.0452,
-    "bookstore",
+    "shopping",
     "books.jpg",
     84,
   ],
@@ -57,7 +63,7 @@ const samples = [
     "서울 성동구 뚝섬로 273",
     37.5445,
     127.0374,
-    "park",
+    "culture",
     "forest.jpg",
     246,
   ],
@@ -92,16 +98,22 @@ const samples = [
     115,
   ],
   ["p9", "브루 랩 성수", "서울 성동구 성수이로7길 21", 37.5441, 127.0498, "cafe", null, 14],
-  ["p10", "종이와 잉크", "서울 성동구 서울숲4길 9", 37.5487, 127.0478, "bookstore", null, 9],
+  ["p10", "종이와 잉크", "서울 성동구 서울숲4길 9", 37.5487, 127.0478, "shopping", null, 9],
   ["p11", "한 그릇 식당", "서울 성동구 연무장7길 15", 37.5426, 127.0462, "restaurant", "table.jpg", 188],
-  ["p12", "뚝섬 피크닉 마당", "서울 성동구 뚝섬로 290", 37.5408, 127.0425, "park", null, 152],
+  ["p12", "뚝섬 피크닉 마당", "서울 성동구 뚝섬로 290", 37.5408, 127.0425, "culture", null, 152],
   ["p13", "갤러리 소소", "서울 성동구 성수일로8길 30", 37.5469, 127.0538, "culture", null, 37],
   ["p14", "골목 끝 바", "서울 성동구 성수이로14길 6", 37.5451, 127.0559, "bar", null, 22],
   // Edge cases shared with the admin console's catalog (places 15~18).
   ["p15", "북촌 한옥 찻집", null, 37.5852, 126.9818, "cafe", null, 6],
-  ["p16", "망원 한강 쉼터", null, 37.556, 126.895, "park", null, 11],
-  ["p17", "탑동 바다 서점", "제주특별자치도 제주시 탑동로 2", 33.5156, 126.5219, "bookstore", null, 3],
+  ["p16", "망원 한강 쉼터", null, 37.556, 126.895, "other", null, 11],
+  ["p17", "탑동 바다 서점", "제주특별자치도 제주시 탑동로 2", 33.5156, 126.5219, "shopping", null, 3],
   ["p18", "신사 와인 셀러", "서울 강남구 압구정로10길 5", 37.5243, 127.0227, "bar", null, 19],
+  // One place for each category the places above leave empty.
+  ["p19", "성수 수선실", "서울 성동구 성수이로 51", 37.5422, 127.0548, "services", null, 8],
+  ["p20", "볼더 하우스 성수", "서울 성동구 연무장길 74", 37.5437, 127.0584, "sports", null, 17],
+  ["p21", "숲길 게스트하우스", "서울 성동구 서울숲6길 11", 37.5479, 127.0441, "travel", null, 12],
+  ["p22", "서울숲 동물병원", "서울 성동구 왕십리로 102", 37.5457, 127.0418, "health", null, 5],
+  ["p23", "드로잉 아틀리에", "서울 성동구 성수일로4길 19", 37.5459, 127.0523, "education", null, 10],
 ] as const;
 
 export const places: Place[] = (samples as readonly (readonly [string, string, string | null, number, number, string, string | null, number])[]).map(
@@ -138,6 +150,11 @@ export const descriptions: Record<string, string> = {
   p14: "늦은 저녁 조용히 한 잔 하기 좋은 작은 바. 계절 칵테일과 가벼운 안주가 있어요.",
   p15: "한옥 마당이 보이는 작은 찻집. 계절 차와 다식을 천천히 즐겨요.",
   p16: "강바람이 시원한 잔디 쉼터. 해 질 무렵 산책하기 좋아요.",
+  p19: "바짓단 줄이기부터 가방 수선까지 맡기는 동네 수선집. 세탁물도 함께 받아요.",
+  p20: "초보자 강습이 열리는 실내 볼더링장. 신발과 초크를 빌릴 수 있어요.",
+  p21: "서울숲 산책길 옆 작은 게스트하우스. 아침에는 공용 주방에서 빵과 커피를 내줘요.",
+  p22: "반려동물 진료와 예방접종을 하는 동네 동물병원. 주말 오전에도 문을 열어요.",
+  p23: "소규모로 드로잉과 수채화를 배우는 원데이 클래스. 재료는 모두 준비돼 있어요.",
 };
 
 // Place details beyond the summary (policy: 공용 장소 정보). Regions follow
