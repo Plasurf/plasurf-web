@@ -8,6 +8,7 @@ import { AuthFrame } from "@/features/auth/components/auth-frame";
 import text from "@/features/auth/components/auth-content.module.css";
 import { useRefreshSession } from "@/features/auth/hooks";
 import { accounts } from "@/lib/data/accounts";
+import { DataError, isDataError } from "@/lib/data/errors";
 import { Loading } from "@/shared/ui/components";
 import { formatFullDate } from "@/shared/ui/format";
 
@@ -53,6 +54,15 @@ function CancelWithdrawal() {
       await refresh();
       router.replace("/");
     } catch (e) {
+      // No answer (or a second click after one that went through): the refresh
+      // cookie says whether the account is back (API: 탈퇴 예약 철회).
+      if (isDataError(e, "unavailable") || (e instanceof DataError && e.code === "WITHDRAWAL_RECOVERY_UNAVAILABLE")) {
+        const now = await refresh().catch(() => null);
+        if (now?.state === "authenticated") {
+          router.replace("/");
+          return;
+        }
+      }
       setError((e as Error).message);
       setBusy(false);
     }
