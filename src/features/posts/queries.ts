@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAccountId } from "@/features/auth/queries";
+import { isDataError } from "@/lib/data/errors";
 import { posts } from "@/lib/data/posts";
 import type { PostChange } from "@/lib/data/types";
 import { isCurrentAccount } from "@/shared/query/account";
@@ -48,15 +49,22 @@ function useRefreshPosts() {
   };
 }
 
+/** Done, or the post is gone or no longer mine (deleted elsewhere): the lists show it as it is. */
+const changedOrGone = (error: unknown) =>
+  !error || isDataError(error, "notFound") || isDataError(error, "forbidden");
+
 export function useUpdatePost() {
   const refresh = useRefreshPosts();
   return useMutation({
     mutationFn: ({ postId, change }: { postId: string; change: PostChange }) => posts.update(postId, change),
-    onSuccess: refresh,
+    onSettled: (_data, error) => (changedOrGone(error) ? refresh() : undefined),
   });
 }
 
 export function useDeletePost() {
   const refresh = useRefreshPosts();
-  return useMutation({ mutationFn: posts.delete, onSuccess: refresh });
+  return useMutation({
+    mutationFn: posts.delete,
+    onSettled: (_data, error) => (changedOrGone(error) ? refresh() : undefined),
+  });
 }

@@ -5,7 +5,7 @@ import type { ConnectionDirection } from "../../lib/data/types";
 import { profiles } from "@/lib/data/profiles";
 import { relationships } from "@/lib/data/relationships";
 import type { ProfilePatch } from "@/lib/data/types";
-import { keys } from "../../shared/query/keys";
+import { AFFECTED_BY, keys, refreshScopes } from "../../shared/query/keys";
 import { useAccountId } from "../auth/queries";
 import { isCurrentAccount } from "../../shared/query/account";
 import { useMyRecords } from "../places/queries";
@@ -89,8 +89,10 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (patch: ProfilePatch) => profiles.updateMe(patch),
     onSuccess: (profile) => {
-      if (isCurrentAccount(client, accountId))
-        client.setQueryData(keys.myProfile(accountId), profile);
+      if (!isCurrentAccount(client, accountId)) return;
+      client.setQueryData(keys.myProfile(accountId), profile);
+      // Everything else showing it reloads in the background (not awaited: the form is done).
+      void refreshScopes(client, accountId, AFFECTED_BY.myProfile);
     },
   });
 }

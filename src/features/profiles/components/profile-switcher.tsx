@@ -55,7 +55,15 @@ export function ProfileSwitcher({ currentId, onClose }: { currentId: string; onC
           onCancel={() => { setCreating(false); setError(""); }}
           onCreate={(input) => run(async () => {
             const created = await profiles.create(input);
-            await switchTo(created.id, created.username);
+            // Made: the list has it now, whatever the switch does.
+            void list.refetch();
+            try {
+              await switchTo(created.id, created.username);
+            } catch {
+              // Not made again (its username is taken now): pick it from the list.
+              setCreating(false);
+              throw new Error(`@${created.username} 프로필을 만들었지만 전환하지 못했어요. 목록에서 다시 골라 주세요.`);
+            }
           })}
         />
       ) : (

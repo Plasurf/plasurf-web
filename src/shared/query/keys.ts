@@ -107,6 +107,14 @@ export const AFFECTED_BY = {
     SCOPE.blocked, SCOPE.reviewFeed, SCOPE.posts, SCOPE.friendReviews, SCOPE.savers, SCOPE.explore,
     SCOPE.profileSearch, SCOPE.suggestedProfiles, SCOPE.profileCards, SCOPE.profileRecord, SCOPE.mapHighlights,
   ],
+  /**
+   * My profile's name, photo or visibility: it shows on my lists, as the author
+   * of my posts and reviews, and turning public approves waiting requests.
+   */
+  myProfile: [
+    SCOPE.myProfile, SCOPE.notifications, SCOPE.connections, SCOPE.reviewFeed, SCOPE.posts, SCOPE.person,
+    SCOPE.profileCards, SCOPE.friendReviews, SCOPE.profileSearch,
+  ],
   /** Content that can be reported, reloaded to show its latest version. */
   reportableContent: [
     SCOPE.reviewFeed, SCOPE.posts, SCOPE.person, SCOPE.profileCards, SCOPE.profileRecord, SCOPE.friendReviews,

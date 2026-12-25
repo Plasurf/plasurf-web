@@ -1,6 +1,7 @@
 "use client";
 
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
+import { isDataError } from "@/lib/data/errors";
 import { useUIStore } from "@/shared/ui/provider";
 import { useDeletePost } from "../queries";
 
@@ -14,8 +15,14 @@ export function DeletePostDialog({ postId, onClose }: { postId: string; onClose:
       busyLabel="삭제하는 중…"
       onClose={onClose}
       onConfirm={async () => {
-        await deletePost.mutateAsync(postId);
-        notify("게시글을 삭제했어요.");
+        try {
+          await deletePost.mutateAsync(postId);
+          notify("게시글을 삭제했어요.");
+        } catch (error) {
+          // Deleted already (another tab): nothing left to do, the list drops it.
+          if (!isDataError(error, "notFound")) throw error;
+          notify("이미 삭제된 게시글이에요.");
+        }
         onClose();
       }}
     >

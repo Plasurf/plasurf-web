@@ -58,7 +58,11 @@ export function useRelationships(profileIds: string[]) {
   return {
     byId: Object.fromEntries(profileIds.flatMap((id, index) => queries[index]?.data ? [[id, queries[index].data!]] : [])),
     loaded: queries.every((query) => query.isSuccess),
+    /** Every query has answered, some perhaps with an error. */
+    settled: queries.every((query) => !query.isPending),
     error: queries.find((query) => query.error)?.error ?? null,
+    /** Ask again the ones that failed. */
+    retry: () => queries.forEach((query) => query.error && void query.refetch()),
   };
 }
 
