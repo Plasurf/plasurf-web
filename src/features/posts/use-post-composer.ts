@@ -10,7 +10,14 @@ import { useMyProfile } from "@/features/profiles/queries";
 import { usePlace } from "@/features/places/queries";
 import { useUIStore } from "@/shared/ui/provider";
 import { useComposerMedia } from "@/shared/ui/use-composer-media";
+import { DataError } from "@/lib/data/errors";
 import { useCreatePost, useUpdatePost } from "./queries";
+
+/** Writing-key answers that end an attempt (web: 게시글 작성 오류 후 화면 동작). */
+const KEY_ENDED: Record<string, string> = {
+  IDEMPOTENCY_RESULT_GONE: "이미 올라간 뒤 삭제된 글이에요.",
+  IDEMPOTENCY_KEY_CONFLICT: "이전 작성 요청과 내용이 달라요. 내용을 확인한 뒤 다시 올려 주세요.",
+};
 
 /**
  * A post's text, photos and publishing, for the post editor. With `editing`
@@ -59,7 +66,14 @@ export function usePostComposer(placeId: string, editing?: Post) {
       if (editing) leave();
       else router.replace(placeHref);
     } catch (error) {
-      setError((error as Error).message);
+      const code = error instanceof DataError ? error.code : "";
+      // The key's post is gone, or the key went with other content: say so,
+      // keep the text and photos, and let the next 올리기 start a new attempt
+      // (new key). Other failures keep the key so a retry is not doubled.
+      if (code in KEY_ENDED) {
+        attempt.current = undefined;
+        setError(KEY_ENDED[code]);
+      } else setError((error as Error).message);
       publishLock.current = false;
     }
   }
