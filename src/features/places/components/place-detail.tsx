@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { routes } from "@/shared/routes";
 import { BusinessStatusBadge } from "./business-status";
 import layoutStyles from "./place-detail.module.css";
@@ -49,6 +50,7 @@ function MemberPlaceDetail({
   const error = detailQuery.error?.message ?? "";
   const following = followingQuery.data?.items ?? [];
   const savers = saversQuery.data?.items ?? [];
+  const router = useRouter();
   const [tab, setTab] = useState<"info" | "following" | "posts">(
     initialTab === "posts" ? "posts" : initialTab === "following" ? "following" : "info",
   );
@@ -225,7 +227,11 @@ function MemberPlaceDetail({
           idPrefix="place"
           tabs={tabs}
           selected={tab}
-          onSelect={setTab}
+          onSelect={(next) => {
+            setTab(next);
+            // Kept in the address: coming Back from an editor shows the same tab.
+            router.replace(routes.place(id, next === "info" ? undefined : next), { scroll: false });
+          }}
           className="place-tabs"
         />
         <div role="tabpanel" id={tabPanelId("place", tab)} aria-labelledby={tabId("place", tab)}>

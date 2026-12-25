@@ -63,15 +63,15 @@ test("invalid or damaged draft data is not restored into the editor", () => {
     );
     assert.equal(readReviewDraft(store, "a", "p1"), null);
   }
-  store.setItem(
-    key,
-    JSON.stringify({
-      rating: null,
-      review: "x".repeat(2001),
-      updatedAt: new Date().toISOString(),
-    }),
-  );
-  assert.equal(readReviewDraft(store, "a", "p1"), null);
+});
+
+test("a long draft is kept: over the limit, or many emoji (two UTF-16 units each)", () => {
+  const store = storage();
+  const key = "plasurf.review-draft.v1:a:p1";
+  for (const review of ["x".repeat(2001), "🌊".repeat(1500)]) {
+    store.setItem(key, JSON.stringify({ rating: 4, review, updatedAt: new Date().toISOString() }));
+    assert.equal(readReviewDraft(store, "a", "p1")?.review, review);
+  }
 });
 
 test("post drafts restore photo selection and preserve an explicitly cleared photo list", () => {

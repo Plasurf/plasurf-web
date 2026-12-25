@@ -1,5 +1,4 @@
 "use client";
-import { routes } from "@/shared/routes";
 import { placeLocationText } from "@/features/places/location";
 import { IMAGE_ACCEPT } from "@/lib/data/media";
 import { MAX_REVIEW_PHOTOS, MAX_REVIEW_TEXT } from "@/lib/data/records";
@@ -20,7 +19,7 @@ import { StarRating } from "@/features/reviews/components/star-rating";
 export function ReviewEditor({ id }: { id: string }) {
   const composer = useReviewComposer(id);
   const {
-    router, profile, detailQuery, detail, error, busy, uploading,
+    leave, profile, detailQuery, detail, error, busy, uploading,
     restored, setRestored, textOnly, setActivePhoto, draftStatus,
     inputRef, captionRef, rating, review, photos, update, addPhotos, submit,
   } = composer;
@@ -66,7 +65,6 @@ export function ReviewEditor({ id }: { id: string }) {
       : visibility === "closeFriends"
         ? "친한 친구"
         : "전체 공개";
-  const leave = () => router.push(routes.place(id, "my"));
 
   return (
     <div className={`post-page ${layoutStyles.root}`}>

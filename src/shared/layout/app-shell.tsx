@@ -10,6 +10,7 @@ import { useNotifications } from "@/features/notifications/queries";
 import { CreateMenu } from "@/features/posts/components/create-menu";
 import { useMyProfile } from "@/features/profiles/queries";
 import { accounts } from "@/lib/data/accounts";
+import { notePath } from "@/shared/navigation";
 import { Loading } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
 import styles from "./app-shell.module.css";
@@ -50,6 +51,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [ready, session.state, authPage, guest, router]);
   useEffect(() => {
     setUtility(null);
+    notePath(path);
   }, [path, setUtility]);
   async function logout() {
     try {

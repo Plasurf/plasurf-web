@@ -1,4 +1,5 @@
 "use client";
+import { useLeave } from "@/shared/navigation";
 import { routes } from "@/shared/routes";
 import { MAX_REVIEW_TEXT, MAX_REVIEW_PHOTOS, reviewVersion } from "@/lib/data/records";
 import { textLength } from "@/lib/data/text";
@@ -16,6 +17,8 @@ type Content = { rating: number | null; review: string; photos: Photo[] };
 
 export function useReviewComposer(id: string) {
   const router = useRouter();
+  // Closing or saving an edit goes back where the editor was opened from (not a new entry Back would reopen).
+  const leave = useLeave(routes.place(id, "my"));
   const { data: profile } = useMyProfile();
   const patchRecord = useRecordActions();
   const notify = useUIStore((state) => state.notify);
@@ -97,7 +100,9 @@ export function useReviewComposer(id: string) {
         } catch { }
       }
       notify(empty ? "리뷰를 삭제했어요. 저장·메모·방문 상태는 그대로예요." : "장소 이야기를 남겼어요.");
-      router.push(routes.place(id, "my"));
+      // A new review shows on the place; an edit goes back where it was opened from.
+      if (existing) leave();
+      else router.replace(routes.place(id, "my"));
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
@@ -106,7 +111,7 @@ export function useReviewComposer(id: string) {
 
   return {
     ...media,
-    router, profile, detailQuery, detail, error,
+    router, leave, profile, detailQuery, detail, error,
     restored, setRestored, draftStatus, rating, review, update, submit,
   };
 }
