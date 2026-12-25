@@ -70,9 +70,13 @@ test("account settings link another social account; an unlinked one can't sign i
   await page.waitForFunction(() => !!window.__plasurfStore);
   await page.evaluate(() => window.__plasurfStore!.logout());
   await page.reload();
+  // A social account no one linked yet goes on to sign up.
   await page.getByRole("button", { name: "네이버로 계속하기" }).click();
-  await expect(page.getByRole("heading", { name: "아직 연결되지 않은 계정이에요." })).toBeVisible();
+  await expect(page).toHaveURL(/\/signup/);
 
+  // The mock takes a sign-in with an unlinked account for someone new in this
+  // browser; start the demo person's visit afresh.
+  await page.evaluate(() => { window.__plasurfStore!.reset(); window.__plasurfStore!.logout(); });
   await page.goto("/login");
   await page.getByRole("button", { name: "카카오로 계속하기" }).click();
   await expect(page).toHaveURL("/");

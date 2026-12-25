@@ -103,10 +103,13 @@ test("profile connection lists keep unfollowed rows until close and open profile
   await summary.getByRole("button", { name: "닫기", exact: true }).click();
   const unfollow = following.getByRole("button", { name: "jiyoon.zip 팔로우 해제", exact: true });
   const follow = following.getByRole("button", { name: "jiyoon.zip 팔로우", exact: true });
+  // Newest follow first (API); the unfollowed row keeps its place until the list closes.
+  const rows = following.getByRole("listitem");
+  const place = (await rows.allTextContents()).findIndex((row) => row.includes("@jiyoon.zip"));
   await unfollow.click();
   await expect(follow).toBeEnabled();
-  await expect(following.getByRole("listitem")).toHaveCount(3);
-  await expect(following.getByRole("listitem").first()).toContainText("@jiyoon.zip");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(place)).toContainText("@jiyoon.zip");
   await follow.click();
   await expect(unfollow).toBeEnabled();
   await unfollow.click();
@@ -127,7 +130,16 @@ test("profile connection lists keep unfollowed rows until close and open profile
   await page.getByRole("button", { name: /^팔로잉 .* 목록 보기$/ }).click();
   await expect(following.getByRole("listitem")).toHaveCount(20);
   await expect(following.getByRole("button", { name: /^slow\.surfer 팔로우/ })).toHaveCount(0);
-  await following.getByRole("link", { name: /slow\.surfer/ }).click();
+  // Newest follow first: my own row may be on a later page.
+  const mine = following.getByRole("link", { name: /slow\.surfer/ });
+  const more = following.getByRole("button", { name: "더 보기", exact: true });
+  while (!(await mine.count()) && (await more.count())) {
+    const shown = await following.getByRole("listitem").count();
+    await more.click();
+    await expect(following.getByRole("listitem")).not.toHaveCount(shown);
+  }
+  await expect(following.getByRole("button", { name: /^slow\.surfer 팔로우/ })).toHaveCount(0);
+  await mine.click();
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
@@ -256,7 +268,7 @@ test("follow updates recommendation, profile summary and following feed together
   await expect(
     page.getByRole("button", { name: "하나 프로필 보기", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: /hana\.coffee.*11월/ }).click();
+  await page.getByRole("button", { name: /hana\.coffee/ }).first().click();
   const summary = page.getByRole("dialog");
   await summary.getByRole("button", { name: "hana.coffee 팔로잉", exact: true }).click();
   await summary.getByRole("button", { name: "팔로우 해제", exact: true }).click();
@@ -607,7 +619,9 @@ test("guests browse explore and a place's public page, and login brings them bac
   await page.waitForFunction(() => !!window.__plasurfStore);
   await page.evaluate(() => window.__plasurfStore!.logout());
   await page.goto("/explore");
-  await expect(page.getByRole("heading", { name: "많이 모은 장소" })).toBeVisible();
+  // Guests get no recommendations (API: 추천 장소): browsing starts with the categories.
+  await expect(page.getByRole("heading", { name: "유형별로 둘러보기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /인기 장소|많이 모은 장소/ })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "지인이 저장한 곳" })).toHaveCount(0);
   await page.goto("/explore?q=뚝섬");
   await expect(page.getByRole("heading", { name: /뚝섬 피크닉 마당/ })).toContainText("휴업");
