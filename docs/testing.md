@@ -13,6 +13,17 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 
 커밋 전에는 위 순서대로 모두 통과시킨다. e2e는 `pnpm build`가 끝난 뒤 실행한다.
 
+## CI
+
+`main`으로 가는 PR과 `main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 두 작업을 돌린다.
+
+| 작업 | 내용 |
+|---|---|
+| `check` | `build` → `typecheck` → `lint` → `test`(빌드가 `next-env.d.ts`가 가져오는 경로 타입을 만들므로 먼저) |
+| `e2e` | Playwright Chromium 설치 → `build` → `test:e2e`. 실패하면 `test-results/`(스크린샷·trace)를 7일 보관 |
+
+가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다.
+
 ## 무엇을 어디서 검증하나
 
 | 종류 | 위치 | 대상 |
