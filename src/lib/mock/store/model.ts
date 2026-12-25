@@ -124,6 +124,8 @@ export type StoredPost = {
   updatedAt: string;
   /** Counts up with every edit. */
   version: number;
+  /** A restriction applied to this post itself (none in the mock yet: operators restrict profiles and reviews). */
+  restricted?: boolean;
 };
 
 /** A review as others read it, with the place it is about. */

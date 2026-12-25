@@ -412,6 +412,8 @@ export abstract class StoreCore {
       id, place: this.summary(place, viewer), author, text: text || null,
       photos: mediaRefs(photoIds, (mediaId) => accessPaths.postPhoto(id, mediaId)),
       createdAt, updatedAt, version: String(version),
+      // Only the author learns whether the post itself is restricted (API: 게시글 응답 형식).
+      ...(post.profileId === viewer.profile.id ? { restricted: post.restricted ?? false } : {}),
     }];
   }
 

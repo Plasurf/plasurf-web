@@ -1,6 +1,6 @@
 import { DataError } from "../../data/errors";
 import type * as Api from "../contract";
-import { invalid, limit, oneOf, pageOf, requireMember, text } from "./params";
+import { cursor, invalid, limit, oneOf, onlyFields, pageOf, requireMember, text } from "./params";
 import { route, withStatus } from "./router";
 
 // Profiles (member/profiles.yaml), relationships and notifications
@@ -43,7 +43,9 @@ route("get", "/me/profile", ({ engine }) => {
 
 route("patch", "/me/profile", ({ engine, body }) => {
   requireMember(engine);
-  if (!body || typeof body !== "object") throw invalid();
+  // An empty body, a field the API does not define, or a null username or visibility: 400.
+  onlyFields(body, ["username", "nickname", "bio", "photoId", "visibility"]);
+  if (body.username === null || body.visibility === null) throw invalid();
   const patch: Api.ProfileUpdate = {};
   if ("username" in body) patch.username = body.username;
   if ("nickname" in body) patch.nickname = body.nickname;
@@ -70,13 +72,17 @@ route("get", "/discovery/profiles", ({ engine, query }) => {
 
 route("get", "/profiles/{profileId}/connections", ({ engine, params, query }) => {
   requireMember(engine);
+  const size = limit(query);
   const direction = oneOf(query, "direction", ["followers", "following"] as const, { required: true })!;
-  return engine.profileConnections(params.profileId, direction, text(query, "cursor"), limit(query));
+  return engine.profileConnections(params.profileId, direction, cursor(query), size);
 });
 
 route("get", "/profiles/{profileId}/saved-places", ({ engine, params, query }) => {
   requireMember(engine);
-  return pageOf(engine.profileSavedPlaces(params.profileId, text(query, "q") ?? ""), query);
+  limit(query);
+  const q = text(query, "q") ?? "";
+  cursor(query);
+  return pageOf(engine.profileSavedPlaces(params.profileId, q), query);
 });
 
 // ---- Relationships ----

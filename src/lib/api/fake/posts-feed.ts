@@ -1,5 +1,5 @@
 import { DataError } from "../../data/errors";
-import { invalid, limit, number, requireMember, text } from "./params";
+import { cursor, invalid, limit, number, onlyFields, requireMember, text } from "./params";
 import { route, withStatus } from "./router";
 
 // Posts, feeds and discovery (member.yaml → member/posts-and-feeds.yaml).
@@ -21,14 +21,16 @@ route("get", "/discovery/map-highlights", ({ engine, query }) => {
 
 route("get", "/places/{placeId}/posts", ({ engine, params, query }) => {
   requireMember(engine);
-  return engine.placePosts(params.placeId, text(query, "cursor"), limit(query));
+  const size = limit(query);
+  return engine.placePosts(params.placeId, cursor(query), size);
 });
 
 // A new post is 201; the same attempt sent again answers 200 with the post it made.
 route("post", "/places/{placeId}/posts", ({ engine, params, body, headers }) => {
   requireMember(engine);
   const attemptKey = headers.get("Idempotency-Key");
-  if (!attemptKey) throw invalid("작성 키가 필요해요.");
+  // A key is 1–255 characters (API: 게시글 작성 키).
+  if (!attemptKey || attemptKey.length > 255) throw invalid("작성 키를 확인해 주세요.");
   if (!body || typeof body !== "object") throw invalid();
   const { post, created } = engine.createPost({
     placeId: params.placeId, text: body.text ?? "", photoIds: body.photoIds ?? [], attemptKey,
@@ -43,7 +45,9 @@ route("get", "/posts/{postId}", ({ engine, params }) => {
 
 route("patch", "/posts/{postId}", ({ engine, params, body }) => {
   requireMember(engine);
-  if (!body || typeof body !== "object") throw invalid();
+  // An empty body, a field the API does not define, or `photoIds: null`: 400 (`text: null` clears it).
+  onlyFields(body, ["text", "photoIds"]);
+  if (body.photoIds === null) throw invalid();
   return engine.updatePost(params.postId, {
     ...("text" in body ? { text: body.text ?? "" } : {}),
     ...("photoIds" in body ? { photoIds: body.photoIds } : {}),
