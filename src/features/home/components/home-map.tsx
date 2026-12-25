@@ -18,7 +18,8 @@ import {
 } from "../map-places";
 import { useMapHighlights } from "../queries";
 import { useCurrentLocation } from "../use-current-location";
-import { EMPTY, MapFilters, MapStatus, setFilterParam, type MapLoadState } from "./home-map-chrome";
+import { EMPTY, MapFilters, MapStatus, setFilterParam, setMapParams, type MapLoadState } from "./home-map-chrome";
+import { readMapCamera, saveMapCamera } from "../map-camera";
 import { HomePlaceFeed } from "./home-place-feed";
 import { MapPlaceCard } from "./map-place-card";
 import { PlaceFeedScreen } from "./place-feed-screen";
@@ -44,10 +45,12 @@ export function HomeMap({
   const startAt = parseCenter(params.get("at"));
   const location = useCurrentLocation();
   const mobile = useMobileViewport();
-  // `previewId` is the pin whose card is showing; `panelId` the place whose
-  // full feed is open beside the map on desktop.
-  const [previewId, setPreviewId] = useState<string>();
-  const [panelId, setPanelId] = useState<string>();
+  // The pin whose card is showing lives in the address (`place`), so Back
+  // from its place brings the card back; the open feed is `placeFeedId`
+  // (`placeFeed`) on every width, so resizing keeps it.
+  const previewId = params.get("place") || undefined;
+  // Where the map was looking in this tab, unless a link says where (`at`).
+  const [restored] = useState(() => (startAt ? undefined : readMapCamera()));
   const [area, setArea] = useState<MapArea>();
   const areaTimer = useRef<number>(undefined);
   const mapHeading = useRef<HTMLHeadingElement>(null);
@@ -69,13 +72,13 @@ export function HomeMap({
       filter,
       // Requests use a widened, snapped area for caching; pins, counts and
       // the cap follow what is actually on screen.
-      { area, keep: [previewId, placeFeedId, panelId] },
+      { area, keep: [previewId, placeFeedId] },
     ),
-    [areaPlaces.data, highlights.data, filter, area, previewId, placeFeedId, panelId],
+    [areaPlaces.data, highlights.data, filter, area, previewId, placeFeedId],
   );
   const lookup = (id?: string) => (id ? map.all.find((place) => place.id === id) : undefined);
   const preview = lookup(previewId);
-  const feedId = placeFeedId ?? panelId;
+  const feedId = placeFeedId;
   const listed = lookup(feedId);
   // A place opened by link may not be on the map yet; read it directly.
   const linked = usePlace(listed ? "" : feedId ?? "");
@@ -83,12 +86,12 @@ export function HomeMap({
   const selected = feedId ?? preview?.id;
 
   function tapPin(id: string) {
-    setPreviewId(id);
+    setMapParams({ place: id });
     if (mobile) setRevealSeq((seq) => seq + 1);
   }
 
   function closePreview() {
-    setPreviewId(undefined);
+    setMapParams({ place: null });
   }
 
   const revealRequest: RevealRequest | undefined = revealSeq && preview
@@ -96,12 +99,10 @@ export function HomeMap({
     : undefined;
 
   function openFeed(id: string) {
-    if (mobile) onOpenPlaceFeed(id);
-    else setPanelId(id);
+    onOpenPlaceFeed(id);
   }
 
   function closeFeed() {
-    setPanelId(undefined);
     onClosePlaceFeed();
     if (!mobile) mapHeading.current?.focus({ preventScroll: true });
   }
@@ -165,22 +166,25 @@ export function HomeMap({
                 const reason = map.primary(id);
                 return reason && REASON_BADGE[reason.kind];
               }}
-              // A link `at` a place keeps that view; otherwise fit the first
-              // curated pins once.
-              fit={startAt ? false : highlights.isPending ? false : "once"}
+              // A link `at` a place keeps that view, a restored camera keeps
+              // where the user was; otherwise fit the first curated pins once.
+              fit={startAt || restored ? false : highlights.isPending ? false : "once"}
               initialCenter={startAt}
+              camera={restored && { ...restored, key: "restored" }}
               compactFromLevel={COMPACT_LEVEL}
               reveal={revealRequest}
               zoomIn={zoomInSeq}
-              onIdle={(next) => {
+              onIdle={(next, level) => {
                 window.clearTimeout(areaTimer.current);
                 areaTimer.current = window.setTimeout(() => setArea(next), AREA_DELAY);
+                // Not while the mobile feed screen covers the map (its size is not the user's view).
+                if (!(mobile && placeFeedId)) saveMapCamera({ position: next.center, level });
               }}
               currentLocation={{
                 position: location.position,
                 locating: location.status === "pending",
                 onLocate: location.locate,
-                autoCenter: !startAt,
+                autoCenter: !startAt && !restored,
               }}
             />
           </div>

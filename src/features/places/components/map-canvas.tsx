@@ -74,8 +74,8 @@ export function MapCanvas<T extends MapPlace>({
   fit?: boolean | "once";
   initialCenter?: Place["position"];
   camera?: CameraRequest;
-  /** Called with the visible area after the map settles (load, pan, zoom). */
-  onIdle?: (area: MapArea) => void;
+  /** Called with the visible area and zoom level after the map settles (load, pan, zoom). */
+  onIdle?: (area: MapArea, level: number) => void;
   reveal?: RevealRequest;
   /** Changes to zoom in one level (e.g. "show more" when only some places were drawn). */
   zoomIn?: number;
@@ -161,7 +161,7 @@ export function MapCanvas<T extends MapPlace>({
     if (!runtime || !zoomIn) return;
     runtime.map.setLevel(Math.max(MIN_MAP_LEVEL, runtime.map.getLevel() - 1));
   }, [runtime, zoomIn]);
-  const reportIdle = useEffectEvent((area: MapArea) => onIdle?.(area));
+  const reportIdle = useEffectEvent((area: MapArea, level: number) => onIdle?.(area, level));
   const reportsIdle = !!onIdle;
   useEffect(() => {
     if (!runtime || !reportsIdle) return;
@@ -177,7 +177,7 @@ export function MapCanvas<T extends MapPlace>({
           north: northEast.getLat(), east: northEast.getLng(),
         },
         center: { latitude: center.getLat(), longitude: center.getLng() },
-      });
+      }, map.getLevel());
     };
     maps.event.addListener(map, "idle", report);
     report();
