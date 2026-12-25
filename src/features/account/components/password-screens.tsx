@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AuthFrame } from "@/features/auth/components/auth-frame";
 import text from "@/features/auth/components/auth-content.module.css";
@@ -71,9 +70,9 @@ export function ForgotPasswordScreen() {
  * so the member signs in again with it.
  */
 export function ResetPasswordScreen() {
-  const token = useSearchParams().get("token") ?? "";
+  const token = useLinkToken();
   const refresh = useRefreshSession();
-  const link = useQuery({ queryKey: ["reset-link", token], queryFn: () => accounts.validateResetLink(token), enabled: !!token, retry: false });
+  const link = useQuery({ queryKey: ["reset-link", token], queryFn: () => accounts.validateResetLink(token!), enabled: !!token, retry: false });
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [done, setDone] = useState(false);
@@ -87,7 +86,7 @@ export function ResetPasswordScreen() {
     setBusy(true);
     setError("");
     try {
-      await accounts.resetPassword(token, password);
+      await accounts.resetPassword(token!, password);
       await refresh().catch(() => undefined);
       setDone(true);
     } catch (e) {
@@ -107,7 +106,9 @@ export function ResetPasswordScreen() {
     );
   return (
     <AuthFrame>
-      {!token || link.error ? (
+      {token === null ? (
+        <Loading />
+      ) : !token || link.error ? (
         <>
           <h1 className={text.title}>링크를 쓸 수 없어요.</h1>
           <p className={text.lead}>{link.error?.message ?? "링크 주소를 확인해 주세요."} 새 링크를 받아 다시 시도해 주세요.</p>
@@ -135,4 +136,28 @@ export function ResetPasswordScreen() {
       )}
     </AuthFrame>
   );
+}
+
+/**
+ * The token of a mailed link (API: 비밀번호 설정 링크): `#token=` in the
+ * address, read once, kept in memory and taken out of the address so it is
+ * not left in history or shared. A `?token=` link sent earlier still works.
+ * null until read (the first render has no address on the server).
+ */
+function useLinkToken() {
+  const [token, setToken] = useState<string | null>(null);
+  // Kept across a re-run of the effect (development runs it twice): the
+  // address no longer has the token after the first read.
+  const taken = useRef<string | null>(null);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const value = taken.current ?? new URLSearchParams(url.hash.slice(1)).get("token") ?? url.searchParams.get("token") ?? "";
+    taken.current = value;
+    url.hash = "";
+    url.searchParams.delete("token");
+    window.history.replaceState(window.history.state, "", url);
+    // Read from the address once, after the first render (none on the server).
+    setToken(value);
+  }, []);
+  return token;
 }
