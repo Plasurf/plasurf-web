@@ -3,7 +3,7 @@ import { imageProblem } from "../../data/media";
 import type { MockEngine } from "../../mock/engine";
 import { requireMember } from "./params";
 import type { MediaRef } from "../../data/types";
-import type { ApiSchemas } from "../client";
+import type * as Api from "../contract";
 import { route } from "./router";
 
 // Member images in the fake server. The mock store hands out { id, url };
@@ -12,7 +12,7 @@ import { route } from "./router";
 
 const urls = new Map<string, string>();
 
-export function apiMedia(ref: MediaRef, accessPath: string): ApiSchemas["MediaRef"] {
+export function apiMedia(ref: MediaRef, accessPath: string): Api.MediaRef {
   urls.set(ref.id, ref.url);
   return { id: ref.id, accessPath };
 }

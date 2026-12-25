@@ -1,4 +1,4 @@
-import type { ApiSchemas } from "../client";
+import type * as Api from "../contract";
 import type { FeedReview, OwnReview, Place, PlaceRecord, ProfileRef, Region, Review } from "../../data/types";
 import { placeInfo } from "../../mock/catalog";
 import { accessPaths, apiMedia } from "./media";
@@ -13,7 +13,7 @@ type PlaceBase = Pick<Place, "id" | "name" | "address" | "position" | "primaryTy
 export function apiPublicFields(
   place: PlaceBase,
   more: { lotAddress: string | null; region: Region | null } = placeInfo(place as Place),
-): ApiSchemas["PlacePublicFields"] {
+): Api.PlacePublicFields {
   return {
     id: place.id,
     name: place.name,
@@ -28,7 +28,7 @@ export function apiPublicFields(
 }
 
 /** Guests get places without member records (savedMemberCount null). */
-export function apiPlaceSummary(place: Place): ApiSchemas["PlaceSummary"] {
+export function apiPlaceSummary(place: Place): Api.PlaceSummary {
   return {
     ...apiPublicFields(place),
     viewer: place.savedMemberCount === null ? null : {
@@ -40,7 +40,7 @@ export function apiPlaceSummary(place: Place): ApiSchemas["PlaceSummary"] {
   };
 }
 
-export function apiProfileRef(profile: ProfileRef): ApiSchemas["ProfileRef"] {
+export function apiProfileRef(profile: ProfileRef): Api.ProfileRef {
   return {
     id: profile.id,
     username: profile.username,
@@ -49,7 +49,7 @@ export function apiProfileRef(profile: ProfileRef): ApiSchemas["ProfileRef"] {
   };
 }
 
-export function apiOwnReview(review: OwnReview): ApiSchemas["OwnReview"] {
+export function apiOwnReview(review: OwnReview): Api.OwnReview {
   return {
     id: review.id,
     rating: review.rating,
@@ -63,7 +63,7 @@ export function apiOwnReview(review: OwnReview): ApiSchemas["OwnReview"] {
 }
 
 /** A record that exists (visibility is set once a record is created). */
-export function apiRecord(record: PlaceRecord): ApiSchemas["PlaceRecord"] {
+export function apiRecord(record: PlaceRecord): Api.PlaceRecord {
   return {
     placeId: record.placeId,
     saved: record.saved,
@@ -81,7 +81,7 @@ export function recordExists(record: PlaceRecord | null): record is PlaceRecord 
 }
 
 /** A review as others read it, with the version its author edits with (reports compare it). */
-export function apiRepresentativeReview(review: Review | FeedReview): ApiSchemas["RepresentativeReview"] {
+export function apiRepresentativeReview(review: Review | FeedReview): Api.RepresentativeReview {
   return {
     id: review.id,
     rating: review.rating,

@@ -2,7 +2,7 @@ import type {
   FeedItem, FeedReview, FollowRequest, MapHighlight, MyProfile, Notification, OwnReview, Place, PlaceDetail, PlaceRecord,
   Post, ProfileRef, ProfileView, RecordPatch, SavedPlace,
 } from "../data/types";
-import type { ApiSchemas } from "./client";
+import type * as Api from "./contract";
 import { toMediaRef, toMediaRefs } from "./media";
 
 // Member API answers as the domain types of lib/data/types.ts (decision
@@ -12,7 +12,7 @@ import { toMediaRef, toMediaRefs } from "./media";
 
 const BUSINESS_STATUS = { operating: "operating", temporarilyClosed: "suspended", closed: "closed" } as const;
 
-function publicPlace(place: ApiSchemas["PlacePublicFields"]) {
+function publicPlace(place: Api.PlacePublicFields) {
   return {
     id: place.id,
     name: place.name,
@@ -25,7 +25,7 @@ function publicPlace(place: ApiSchemas["PlacePublicFields"]) {
   };
 }
 
-export function toPlace(place: ApiSchemas["PlaceSummary"]): Place {
+export function toPlace(place: Api.PlaceSummary): Place {
   return {
     ...publicPlace(place),
     savedByMe: place.viewer?.savedByMe ?? false,
@@ -35,7 +35,7 @@ export function toPlace(place: ApiSchemas["PlaceSummary"]): Place {
   };
 }
 
-export async function toProfileRef(profile: ApiSchemas["ProfileRef"]): Promise<ProfileRef> {
+export async function toProfileRef(profile: Api.ProfileRef): Promise<ProfileRef> {
   return {
     id: profile.id,
     username: profile.username,
@@ -44,7 +44,7 @@ export async function toProfileRef(profile: ApiSchemas["ProfileRef"]): Promise<P
   };
 }
 
-async function toOwnReview(review: ApiSchemas["OwnReview"]): Promise<OwnReview> {
+async function toOwnReview(review: Api.OwnReview): Promise<OwnReview> {
   return {
     id: review.id,
     rating: review.rating,
@@ -62,7 +62,7 @@ export function emptyRecord(placeId: string): PlaceRecord {
   return { placeId, saved: false, savedPlaceIconCode: null, memo: null, visitStatus: null, visibility: null, representativeRecord: null };
 }
 
-export async function toRecord(record: ApiSchemas["PlaceRecord"]): Promise<PlaceRecord> {
+export async function toRecord(record: Api.PlaceRecord): Promise<PlaceRecord> {
   return {
     placeId: record.placeId,
     saved: record.saved,
@@ -74,7 +74,7 @@ export async function toRecord(record: ApiSchemas["PlaceRecord"]): Promise<Place
   };
 }
 
-export async function toPlaceDetail(detail: ApiSchemas["PlaceDetail"]): Promise<PlaceDetail> {
+export async function toPlaceDetail(detail: Api.PlaceDetail): Promise<PlaceDetail> {
   const { place, viewer, myRecord } = detail;
   return {
     place: {
@@ -93,7 +93,7 @@ export async function toPlaceDetail(detail: ApiSchemas["PlaceDetail"]): Promise<
   };
 }
 
-export async function toFeedReview(review: ApiSchemas["RepresentativeReview"]): Promise<FeedReview> {
+export async function toFeedReview(review: Api.RepresentativeReview): Promise<FeedReview> {
   return {
     id: review.id,
     placeId: review.placeId,
@@ -107,7 +107,7 @@ export async function toFeedReview(review: ApiSchemas["RepresentativeReview"]): 
   };
 }
 
-export function toApiRecordPatch(patch: RecordPatch): ApiSchemas["RecordPatch"] {
+export function toApiRecordPatch(patch: RecordPatch): Api.RecordPatch {
   const { representativeRecord, ...rest } = patch;
   if (representativeRecord === undefined) return rest;
   if (representativeRecord === null) return { ...rest, representativeReview: null };
@@ -116,7 +116,7 @@ export function toApiRecordPatch(patch: RecordPatch): ApiSchemas["RecordPatch"] 
 }
 
 /** API highlight kinds: new → new, open → opened, hot → trending. */
-export function toHighlight(highlight: ApiSchemas["MapHighlight"]): MapHighlight {
+export function toHighlight(highlight: Api.MapHighlight): MapHighlight {
   const place = toPlace(highlight.place);
   switch (highlight.kind) {
     case "new":
@@ -128,7 +128,7 @@ export function toHighlight(highlight: ApiSchemas["MapHighlight"]): MapHighlight
   }
 }
 
-export async function toPost(post: ApiSchemas["Post"]): Promise<Post> {
+export async function toPost(post: Api.Post): Promise<Post> {
   return {
     id: post.id,
     author: await toProfileRef(post.author),
@@ -141,12 +141,12 @@ export async function toPost(post: ApiSchemas["Post"]): Promise<Post> {
   };
 }
 
-export async function toFeedItem(item: ApiSchemas["FeedItem"]): Promise<FeedItem> {
+export async function toFeedItem(item: Api.FeedItem): Promise<FeedItem> {
   if (item.kind === "post") return { kind: "post", post: await toPost(item.post) };
   return { kind: "review", entry: { place: toPlace(item.place), record: await toFeedReview(item.review) } };
 }
 
-export async function toProfileView(profile: ApiSchemas["ProfileView"]): Promise<ProfileView> {
+export async function toProfileView(profile: Api.ProfileView): Promise<ProfileView> {
   return {
     ...await toProfileRef(profile),
     bio: profile.bio,
@@ -156,7 +156,7 @@ export async function toProfileView(profile: ApiSchemas["ProfileView"]): Promise
   };
 }
 
-export async function toMyProfile(profile: ApiSchemas["MyProfile"]): Promise<MyProfile> {
+export async function toMyProfile(profile: Api.MyProfile): Promise<MyProfile> {
   return {
     ...await toProfileRef(profile),
     bio: profile.bio,
@@ -168,16 +168,16 @@ export async function toMyProfile(profile: ApiSchemas["MyProfile"]): Promise<MyP
   };
 }
 
-export function toSavedPlace({ place, effectiveIconCode }: ApiSchemas["ProfileSavedPlacesPage"]["items"][number]): SavedPlace {
+export function toSavedPlace({ place, effectiveIconCode }: Api.ProfileSavedPlacesPage["items"][number]): SavedPlace {
   const { id, name, address, position, primaryType, businessStatus, photo } = toPlace(place);
   return { id, name, address, position, primaryType, businessStatus, photo, effectiveIconCode };
 }
 
-export async function toFollowRequest(request: ApiSchemas["FollowRequest"]): Promise<FollowRequest> {
+export async function toFollowRequest(request: Api.FollowRequest): Promise<FollowRequest> {
   return { ...request, from: await toProfileRef(request.from), to: await toProfileRef(request.to) };
 }
 
-export async function toNotification(notification: ApiSchemas["Notification"]): Promise<Notification> {
+export async function toNotification(notification: Api.Notification): Promise<Notification> {
   return {
     id: notification.id,
     kind: notification.kind,
