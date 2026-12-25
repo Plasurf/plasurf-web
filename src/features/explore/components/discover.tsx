@@ -4,6 +4,7 @@ import { MAX_PLACE_QUERY } from "@/lib/data/places";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
+import { useAccountId } from "@/features/auth/queries";
 import { usePlaceOptions } from "@/features/places/queries";
 import { EmptyState, Loading } from "@/shared/ui/components";
 import type { CollectionId, ExploreUpdate } from "../curation";
@@ -25,8 +26,10 @@ export function ExploreScreen() {
   const retry = (
     <button className="button" onClick={() => void options.refetch()}>다시 시도</button>
   );
+  // Recommendations are a member's: a guest on that address sees the first screen.
+  const member = !!useAccountId();
   const requestedCollection = params.get("collection");
-  const collection: CollectionId | undefined = requestedCollection === "recommended" ? requestedCollection : undefined;
+  const collection: CollectionId | undefined = member && requestedCollection === "recommended" ? requestedCollection : undefined;
   const [draft, setDraft] = useState(query);
   // Follow the address when it changes (back/forward, links), keeping typing local.
   const [draftFor, setDraftFor] = useState(query);

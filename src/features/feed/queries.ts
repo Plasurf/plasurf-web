@@ -29,7 +29,8 @@ export function useDiscoveryPlaces() {
   return useQuery({
     queryKey: keys.discoveryPlaces(accountId),
     queryFn: () => places.recommended(),
-    enabled: ready,
+    // Members only: guests get no recommendations (API: 추천 장소).
+    enabled: ready && !!accountId,
     // One page: suggestions and the explore shelves are built from it.
     select: (page) => page.items,
   });
