@@ -1,15 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compareFeedItems } from "../src/lib/data/feed-order";
-import type { FeedItem } from "../src/lib/data/types";
-import { feed } from "../src/lib/mock/data";
+import type { FeedItem, Place } from "../src/lib/data/types";
 
-const author = feed[0].record.author;
+const author = { id: "friend-1", username: "jiyoon.zip", nickname: "지윤", photo: null };
 const place = { id: "p1", name: "오후의 여백", address: "서울" };
+const listed = { ...place, position: { latitude: 37.5464, longitude: 127.0434 }, primaryType: { code: "cafe", name: "카페·디저트", iconCode: "coffee" },
+  businessStatus: "operating", photo: null, savedByMe: false, savedByFollowing: true, savedMemberCount: 128, visitStatus: null } satisfies Place;
 const post = (id: string, createdAt: string): FeedItem =>
   ({ kind: "post", post: { id, author, place, text: id, photos: [], createdAt, updatedAt: createdAt, version: "1" } });
 const review = (id: string, updatedAt: string): FeedItem =>
-  ({ kind: "review", entry: { ...feed[0], record: { ...feed[0].record, id, updatedAt, writtenAt: updatedAt } } });
+  ({ kind: "review", entry: { place: listed, record: { id, placeId: "p1", author, rating: 4.5, review: "리뷰", photos: [], updatedAt, writtenAt: updatedAt, version: "1" } } });
 
 test("the home feed is newest first, posts before reviews at the same time, then higher ids (policy: 홈 피드)", () => {
   const same = "2026-12-01T10:00:00Z";

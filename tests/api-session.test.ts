@@ -52,7 +52,7 @@ test("another account signing in (Mock panel) is picked up on the next request",
   await accounts.session();
   engine.startNewSignup();
   engine.verifySignupCode(engine.sendSignupCode("second@example.com").challengeId, DEMO_CODE);
-  engine.completeSignup({ email: "", username: "second.member", nickname: null, acceptedConsents: consents.map(({ key, version }) => ({ key, version })) });
+  engine.completeSignup({ username: "second.member", consents: consents.map(({ code, version }) => ({ code, version })) });
   assert.equal((await profiles.me()).username, "second.member");
   setMockEngine(undefined);
 });

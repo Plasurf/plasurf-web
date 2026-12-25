@@ -5,7 +5,7 @@ import { setMockEngine } from "../src/lib/mock/instance";
 import { forgetAccess } from "../src/lib/api/session";
 import { API_BASE_URL, ok, toDataError, usesFakeServer } from "../src/lib/api/client";
 import { fakeFetch } from "../src/lib/api/fake/server";
-import { apiMedia, accessPaths } from "../src/lib/api/fake/media";
+import { accessPaths } from "../src/lib/mock/store/model";
 import { mediaUrl } from "../src/lib/api/media";
 import { DataError } from "../src/lib/data/errors";
 import { dataClient } from "../src/lib/data/run";
@@ -59,9 +59,10 @@ test("ok() turns an error response into a DataError", async () => {
 
 test("member images resolve through their access path", async () => {
   useEngine();
-  const ref = apiMedia({ id: "media-1", url: "data:image/png;base64,AAAA" }, accessPaths.reviewPhoto("review-1", "media-1"));
-  assert.equal(ref.accessPath, "/representative-reviews/review-1/photos/media-1");
-  assert.equal(await mediaUrl(ref.accessPath), "data:image/png;base64,AAAA");
+  // A seed image the store keeps by its media id.
+  const accessPath = accessPaths.reviewPhoto("r1", "photo-p1");
+  assert.equal(accessPath, "/representative-reviews/r1/photos/photo-p1");
+  assert.equal(await mediaUrl(accessPath), "/images/cafe-1.jpg");
 });
 
 test("data clients apply the Mock panel's failures", async () => {

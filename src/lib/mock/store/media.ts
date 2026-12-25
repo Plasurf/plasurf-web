@@ -1,18 +1,19 @@
 import { DataError } from "../../data/errors";
-import type { MediaRef } from "../../data/types";
+import type * as Api from "../../api/contract";
 import { HEIC_GUIDE, imageProblem, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS } from "../../data/media";
 import { convertForDisplay, sniffImage } from "../convert";
 import { SafetyStore } from "./safety";
+import { accessPaths } from "./model";
 
-/** Media uploads (lib/data/media.ts). */
+/** Member images (API: 이미지 업로드). */
 export class MediaStore extends SafetyStore {
-  /** The display URL of an uploaded image (the fake API's image downloads). */
+  /** The display URL of an uploaded image (not the seed's): the upload status route. */
   storedMediaUrl(id: string): string | undefined {
     return this.db.media[id]?.url;
   }
 
   /** Checks, converts and keeps an image; `id` is the one the upload was issued under. */
-  async uploadMedia(file: Blob & { name?: string }, id = `media-${crypto.randomUUID()}`): Promise<MediaRef> {
+  async uploadMedia(file: Blob & { name?: string }, id = `media-${crypto.randomUUID()}`): Promise<Api.MediaRef> {
     const account = this.account();
     if (!file?.size) throw new DataError("IMAGE_INVALID", "사진 파일을 확인해 주세요.", "invalid");
     const problem = imageProblem({ type: file.type, name: file.name, size: file.size });
@@ -33,6 +34,6 @@ export class MediaStore extends SafetyStore {
       throw new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다른 사진을 선택해 주세요.", "unavailable");
     this.db.media[id] = { profileId: account.profile.id, url };
     this.persist();
-    return { id, url };
+    return { id, accessPath: accessPaths.preview(id) };
   }
 }

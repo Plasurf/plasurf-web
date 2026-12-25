@@ -10,34 +10,47 @@ import {
   relativeDays,
   summaryFromDetail,
 } from "../src/features/home/map-places";
-import { feed, places } from "../src/lib/mock/data";
-import { isOpenNow, mapHighlights, newReviews } from "../src/lib/mock/highlights";
+import { feed, friends, places } from "../src/lib/mock/data";
+import { isOpenNow, mapHighlights as storeHighlights, newReviews } from "../src/lib/mock/highlights";
 import { seedTime } from "../src/lib/mock/seed-time";
+import { savedByProfile } from "../src/lib/mock/suggestions";
+import { publicFields, type StoredPlace } from "../src/lib/mock/store/model";
+import { toHighlight, toPlace } from "../src/lib/api/convert";
+import type * as Api from "../src/lib/api/contract";
 import type { PlaceDetail } from "../src/lib/data/types";
 
 // Seed times follow today (seed-time.ts); so does this moment.
 const now = Date.parse(seedTime("2026-12-02T09:00:00Z"));
-const place = (id: string) => places.find((p) => p.id === id)!;
+const stored = (id: string) => places.find((p) => p.id === id)!;
+// The seed as the demo profile (following the friends) sees it, in the screens' types.
+const summary = (p: StoredPlace): Api.PlaceSummary => ({
+  ...publicFields(p),
+  viewer: { savedByMe: false, savedByFollowing: friends.some(({ id }) => savedByProfile(id, p.id)), savedProfileCount: p.savedProfileCount, visitStatus: null },
+});
+const place = (id: string) => toPlace(summary(stored(id)));
+const entries = feed.map((review) => ({ place: stored(review.placeId), review }));
+const mapHighlights = (at: number, reviews: typeof entries) =>
+  storeHighlights(at, reviews).map((item) => toHighlight({ ...item, place: summary(item.place) }));
 
 test("NEW reviews keep the last seven days, newest first", () => {
-  const recent = newReviews(feed, now);
-  assert.deepEqual(recent.map(({ record }) => record.id), ["r8", "r1", "r2", "r3", "r5", "r6"]);
+  const recent = newReviews(entries, now);
+  assert.deepEqual(recent.map(({ review }) => review.id), ["r8", "r1", "r2", "r3", "r5", "r6"]);
 });
 
 test("NEW reviews skip future and unparseable dates", () => {
-  const future = { ...feed[0], record: { ...feed[0].record, id: "future", writtenAt: seedTime("2026-12-03T00:00:00Z") } };
-  const invalid = { ...feed[0], record: { ...feed[0].record, id: "invalid", writtenAt: "not a date" } };
-  const ids = newReviews([future, invalid, ...feed], now).map(({ record }) => record.id);
+  const future = { ...entries[0], review: { ...entries[0].review, id: "future", createdAt: seedTime("2026-12-03T00:00:00Z") } };
+  const invalid = { ...entries[0], review: { ...entries[0].review, id: "invalid", createdAt: "not a date" } };
+  const ids = newReviews([future, invalid, ...entries], now).map(({ review }) => review.id);
   assert.ok(!ids.includes("future") && !ids.includes("invalid"));
 });
 
 test("NEW counts from when a review was first written; an edit does not renew it", () => {
-  const edited = { ...feed[0], record: { ...feed[0].record, id: "edited", writtenAt: seedTime("2026-11-01T00:00:00Z"), updatedAt: seedTime("2026-11-29T00:00:00Z") } };
-  assert.ok(!newReviews([edited], now).some(({ record }) => record.id === "edited"));
+  const edited = { ...entries[0], review: { ...entries[0].review, id: "edited", createdAt: seedTime("2026-11-01T00:00:00Z"), updatedAt: seedTime("2026-11-29T00:00:00Z") } };
+  assert.ok(!newReviews([edited], now).some(({ review }) => review.id === "edited"));
 });
 
 test("reasons follow priority and places are ordered by their strongest reason", () => {
-  const map = buildHomeMap([place("p2"), place("p6")], mapHighlights(now, feed), "all");
+  const map = buildHomeMap([place("p2"), place("p6")], mapHighlights(now, entries), "all");
   // p5 has a new review and is trending: the review wins, HOT stays as a secondary reason.
   assert.deepEqual(map.reasons.get("p5")!.map((r) => r.kind), ["review", "trending", "saved"]);
   // p2 is saved by people I follow and trending: HOT leads.
@@ -51,7 +64,7 @@ test("reasons follow priority and places are ordered by their strongest reason",
 });
 
 test("filters keep places with that reason and counts cover every filter", () => {
-  const opened = buildHomeMap([], mapHighlights(now, feed), "opened");
+  const opened = buildHomeMap([], mapHighlights(now, entries), "opened");
   assert.deepEqual(opened.places.map((p) => p.id), ["p13", "p9", "p10", "p15"]);
   assert.deepEqual(opened.counts, { all: 11, review: 4, trending: 4, opened: 4 });
   assert.equal(opened.all.length, 11);
@@ -64,17 +77,17 @@ test("filters keep places with that reason and counts cover every filter", () =>
 
 test("an area keeps highlights inside it, counts describe it, and the cap keeps the strongest", () => {
   const area = { bounds: { south: 37.544, west: 127.04, north: 37.55, east: 127.05 }, center: { latitude: 37.547, longitude: 127.045 } };
-  const inside = buildHomeMap([], mapHighlights(now, feed), "all", { area });
+  const inside = buildHomeMap([], mapHighlights(now, entries), "all", { area });
   assert.ok(inside.all.every(({ position: p }) => p.latitude >= 37.544 && p.latitude <= 37.55 && p.longitude >= 127.04 && p.longitude <= 127.05));
   assert.ok(!inside.all.some((p) => p.id === "p11"), "trending p11 lies south of the area");
   assert.equal(inside.counts.all, inside.all.length);
 
-  const capped = buildHomeMap([], mapHighlights(now, feed), "all", { maxPins: 3 });
+  const capped = buildHomeMap([], mapHighlights(now, entries), "all", { maxPins: 3 });
   assert.equal(capped.places.length, 3);
   assert.equal(capped.hidden, capped.counts.all - 3);
   assert.deepEqual(capped.places.map((p) => capped.reasons.get(p.id)![0].kind), ["review", "review", "review"]);
 
-  const kept = buildHomeMap([], mapHighlights(now, feed), "all", { area, maxPins: 3, keep: ["p11"] });
+  const kept = buildHomeMap([], mapHighlights(now, entries), "all", { area, maxPins: 3, keep: ["p11"] });
   assert.ok(kept.places.some((p) => p.id === "p11"), "the selected place stays drawn outside the area and cap");
 });
 

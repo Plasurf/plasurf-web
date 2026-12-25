@@ -1,14 +1,13 @@
-import type { ProfileInfo } from "../data";
-import type { PlaceRecord } from "../../data/types";
-import { friends, places, profileSummary } from "../data";
+import type * as Api from "../../api/contract";
+import { friends, places } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
 import { RECOVERY_SESSION_MINUTES } from "../../data/accounts";
 import { normalizeText, tooLongMessage } from "../../data/text";
-import type { AreaQuery, FollowRequest, Place, Post, ProfileView, ReviewEntry, MediaRef, ProfileRef } from "../../data/types";
 import { mockFollowerIds, mockFollowingIds } from "../connections";
-import { postSummary, samplePosts } from "../posts";
-import { STORAGE_KEY, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, reviewVersion, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
+import { samplePosts } from "../posts";
+import { DATABASE_VERSION, STORAGE_KEY, contentVersion, seedMediaUrls, expires, initial, initialDevSettings, memberSession, otherProfiles, privateMockProfiles, sampleReviews, seedFollowRequests, type Account, type Database, type OAuthProvider, type Storage, type StoredFollowRequest } from "./database";
+import { accessPaths, mediaRefs, profileRefOf, publicFields, type AreaQuery, type SeedProfile, type ReviewEntry, type SeedReview, type StoredPlace, type StoredPost, type StoredRecord } from "./model";
 
 /** The API's default page size (limit 1–100, default 20). */
 export const DEFAULT_PAGE = 20;
@@ -44,6 +43,14 @@ export function nameKey(value: string) {
   return normalizeText(value).toLowerCase();
 }
 
+/**
+ * The version of what a profile shows (API: ProfileView.version): changes
+ * only when its username, nickname, bio or photo does. Reports compare it.
+ */
+export function profileVersion({ username, nickname, bio, photoId }: SeedProfile) {
+  return contentVersion(JSON.stringify([username, nickname, bio, photoId]));
+}
+
 /** A deleted profile was chosen (a renewal or a switch): 409 PROFILE_UNAVAILABLE. */
 export function profileUnavailable() {
   return new DataError("PROFILE_UNAVAILABLE", "삭제된 프로필이라 더 쓸 수 없어요.", "conflict");
@@ -67,7 +74,7 @@ export abstract class StoreCore {
     let db: Database;
     try {
       const saved = raw ? JSON.parse(raw) : null;
-      db = saved?.version === 1 && saved.accounts && saved.session ? saved : initial();
+      db = saved?.version === DATABASE_VERSION && saved.accounts && saved.session ? saved : initial();
     } catch {
       db = initial();
     }
@@ -79,12 +86,12 @@ export abstract class StoreCore {
     db.events ??= [];
     db.dev = { ...initialDevSettings(), ...db.dev };
     for (const account of Object.values(db.accounts)) {
+      // Saves before follows were kept had only a count.
       account.followingIds ??=
-        account.profile.followingCount > 0 ? friends.map((p) => p.id) : [];
+        ((account.profile as { followingCount?: number }).followingCount ?? 0) > 0 ? friends.map((p) => p.id) : [];
       account.closeFriendIds ??= [];
       account.blockedIds ??= [];
       account.removedFollowerIds ??= [];
-      account.profile.followingCount = account.followingIds.length;
     }
     return db;
   }
@@ -324,10 +331,9 @@ export abstract class StoreCore {
     return key ? this.db.accounts[key] : undefined;
   }
 
-  /** A place as the viewer may see it: guests get no member records. */
-  protected placeFor(place: Place, viewer: Account | undefined): Place {
-    return viewer ? this.summary(place, viewer)
-      : { ...place, savedByMe: false, savedByFollowing: false, savedMemberCount: null, visitStatus: null };
+  /** A place as the viewer may see it: guests get no member records (viewer null). */
+  protected placeFor(place: StoredPlace, viewer: Account | undefined): Api.PlaceSummary {
+    return viewer ? this.summary(place, viewer) : { ...publicFields(place), viewer: null };
   }
 
 
@@ -345,13 +351,28 @@ export abstract class StoreCore {
     return info;
   }
 
-  protected viewOf(viewer: Account, info: ProfileInfo): ProfileView {
-    const { id, username, nickname, photo, bio, followerCount, followingCount } = info;
+  /**
+   * Another profile as the viewer may see it (API: ProfileView): its
+   * visibility (null while blocked), which lists may be read, and the
+   * content version reports use.
+   */
+  protected viewOf(viewer: Account, info: SeedProfile): Api.ProfileView {
+    const { id, bio, followerCount, followingCount } = info;
     // Counts follow the lists' visibility (policy: 저장 수와 관계 수).
     const visible = this.listsVisible(viewer, id);
-    // A block either way shows only the ProfileRef part: no bio.
-    const bioShown = id === viewer.profile.id || !this.blocked(viewer, id) ? bio : null;
-    return { id, username, nickname, photo, bio: bioShown, followerCount: visible ? followerCount : null, followingCount: visible ? followingCount : null };
+    const blocked = this.blocked(viewer, id);
+    const self = id === viewer.profile.id;
+    return {
+      ...profileRefOf(info),
+      // A block either way shows only the ProfileRef part: no bio.
+      bio: self || !blocked ? bio : null,
+      visibility: blocked ? null : this.isPrivate(id) ? "private" : "public",
+      canViewSavedPlaces: self || (!blocked && (!this.isPrivate(id) || viewer.followingIds.includes(id))),
+      canViewConnections: visible,
+      followerCount: visible ? followerCount : null,
+      followingCount: visible ? followingCount : null,
+      version: profileVersion(info),
+    };
   }
 
   /** Access to a profile's records: blocks and private profiles keep them. */
@@ -369,9 +390,7 @@ export abstract class StoreCore {
    * Posts follow the author's profile visibility (policy: 게시글): public
    * profiles' posts for any member, private ones for approved followers.
    */
-  protected visiblePosts(account: Account): Post[] {
-    const authors = new Map<string, ProfileInfo>(otherProfiles.map((profile) => [profile.id, profile]));
-    for (const { profile } of Object.values(this.db.accounts)) authors.set(profile.id, profile);
+  protected visiblePosts(account: Account): Api.Post[] {
     const canSee = (authorId: string) => {
       if (authorId === account.profile.id) return true;
       if (this.blocked(account, authorId) || this.withdrawn(authorId) || this.accountForProfile(authorId)?.profile.restricted) return false;
@@ -380,29 +399,46 @@ export abstract class StoreCore {
     // Newest first; the same time falls back to the higher id, as in the feed.
     return [...this.db.posts, ...samplePosts]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id))
-      .flatMap((post) => {
-        const author = authors.get(post.profileId);
-        const place = places.find(({ id }) => id === post.placeId);
-        return author && place && canSee(post.profileId) ? [postSummary(post, author, place)] : [];
-      });
+      .flatMap((post) => canSee(post.profileId) ? this.postFor(post, account) : []);
   }
 
-  protected inBounds(place: Place, bounds: AreaQuery["bounds"]) {
+  /** A post as the viewer reads it (API: Post); none when its author or place is unknown. */
+  protected postFor(post: StoredPost, viewer: Account): Api.Post[] {
+    const author = this.profileRef(post.profileId);
+    const place = places.find(({ id }) => id === post.placeId);
+    if (!author || !place) return [];
+    const { id, text, photoIds, createdAt, updatedAt, version } = post;
+    return [{
+      id, place: this.summary(place, viewer), author, text: text || null,
+      photos: mediaRefs(photoIds, (mediaId) => accessPaths.postPhoto(id, mediaId)),
+      createdAt, updatedAt, version: String(version),
+    }];
+  }
+
+  protected inBounds(place: StoredPlace, bounds: AreaQuery["bounds"]) {
     const { latitude, longitude } = place.position;
     return latitude >= bounds.south && latitude <= bounds.north && longitude >= bounds.west && longitude <= bounds.east;
   }
 
-  protected summary(place: (typeof places)[number], account: Account) {
+  /** A place with what the member's records say about it (API: PlaceSummary viewer). */
+  protected summary(place: StoredPlace, account: Account): Api.PlaceSummary {
     const saved = account.records[place.id]?.saved ?? false;
     return {
-      ...place,
-      savedByMe: saved,
-      savedByFollowing: account.followingIds.some((id) =>
-        savedByProfile(id, place.id),
-      ),
-      savedMemberCount: (place.savedMemberCount ?? 0) + (saved ? 1 : 0),
-      visitStatus: account.records[place.id]?.visitStatus ?? null,
+      ...publicFields(place),
+      viewer: {
+        savedByMe: saved,
+        savedByFollowing: account.followingIds.some((id) => savedByProfile(id, place.id)),
+        savedProfileCount: place.savedProfileCount + (saved ? 1 : 0),
+        visitStatus: account.records[place.id]?.visitStatus ?? null,
+      },
     };
+  }
+
+  /** A place of the catalog, or 404. */
+  protected place(id: string, message = "장소를 찾을 수 없어요."): StoredPlace {
+    const place = places.find((item) => item.id === id);
+    if (!place) throw new DataError("NOT_FOUND", message, "notFound");
+    return place;
   }
 
   protected connectionIds(profileId: string, direction: "followers" | "following") {
@@ -414,7 +450,7 @@ export abstract class StoreCore {
     const accountIds = new Set(accounts.map((item) => item.profile.id));
     const removed = new Set(this.accountForProfile(profileId)?.removedFollowerIds ?? []);
     const approved = this.db.followRequests
-      .filter((request) => request.recipientId === profileId && request.state === "approved")
+      .filter((request) => request.recipientId === profileId && request.status === "approved")
       .map((request) => request.senderId);
     return [...new Set([
       ...mockFollowerIds(profileId).filter((id) => !accountIds.has(id)),
@@ -443,21 +479,32 @@ export abstract class StoreCore {
     return viewer.blockedIds.includes(id) || !!this.accountForProfile(id)?.blockedIds.includes(viewer.profile.id);
   }
 
-  protected summaryOf(id: string): ProfileRef | undefined {
-    const info = this.profileInfo(id);
-    return info && profileSummary(info);
+  /** A profile as the API references it (ProfileRef), or undefined when unknown. */
+  protected profileRef(id: string): Api.ProfileRef | undefined {
+    const base = this.profileBase(id);
+    return base && profileRefOf(base);
   }
 
-  protected followRequest(request: StoredFollowRequest): FollowRequest {
-    const from = this.summaryOf(request.senderId);
-    const to = this.summaryOf(request.recipientId);
+  /** A store account's or sample member's profile, without counts. */
+  protected profileBase(id: string) {
+    return this.accountForProfile(id)?.profile ?? otherProfiles.find((item) => item.id === id);
+  }
+
+  /** The display URL of a member image: uploaded ones and the seed's. */
+  mediaUrl(id: string): string | undefined {
+    return this.db.media[id]?.url ?? seedMediaUrls[id];
+  }
+
+  protected followRequest(request: StoredFollowRequest): Api.FollowRequest {
+    const from = this.profileRef(request.senderId);
+    const to = this.profileRef(request.recipientId);
     if (!from || !to) throw new DataError("NOT_FOUND", "팔로우 요청을 찾을 수 없어요.", "notFound");
-    return { id: request.id, from, to, status: request.state, createdAt: request.createdAt };
+    return { id: request.id, from, to, status: request.status, createdAt: request.createdAt };
   }
 
   protected pendingRequest(senderId: string, recipientId: string) {
     return this.db.followRequests.find((request) =>
-      request.senderId === senderId && request.recipientId === recipientId && request.state === "pending");
+      request.senderId === senderId && request.recipientId === recipientId && request.status === "pending");
   }
 
   /**
@@ -492,11 +539,10 @@ export abstract class StoreCore {
    * sender follows the recipient and hears about it (FOLLOW_REQUEST_APPROVED).
    */
   protected approveFollowRequest(request: StoredFollowRequest) {
-    request.state = "approved";
+    request.status = "approved";
     const sender = this.accountForProfile(request.senderId);
     if (sender && !sender.followingIds.includes(request.recipientId)) {
       sender.followingIds = [...sender.followingIds, request.recipientId];
-      sender.profile.followingCount = sender.followingIds.length;
     }
     (this.db.events ??= []).push({
       id: `event-${crypto.randomUUID()}`, kind: "followRequestApproved", actorId: request.recipientId,
@@ -505,26 +551,26 @@ export abstract class StoreCore {
   }
 
 
-  protected profileInfo(id: string): ProfileInfo | undefined {
-    const base = this.accountForProfile(id)?.profile ??
-      otherProfiles.find((item) => item.id === id);
+  /** A profile with its follower and following counts (the lists' lengths). */
+  protected profileInfo(id: string): SeedProfile | undefined {
+    const base = this.profileBase(id);
     if (!base) return undefined;
-    const { username, nickname, photo, bio } = base;
+    const { username, nickname, photoId, bio } = base;
     return {
-      id, username, nickname, photo, bio,
+      id, username, nickname, photoId, bio,
       followerCount: this.connectionIds(id, "followers").length,
       followingCount: this.connectionIds(id, "following").length,
     };
   }
 
-  protected attachedPhotos(account: Account, ids: unknown, limit: number): MediaRef[] {
+  /** Images to attach to a review or post: media ids, checked (see attachable). */
+  protected attachedPhotos(account: Account, ids: unknown, limit: number): string[] {
     if (!Array.isArray(ids) || ids.length > limit || new Set(ids).size !== ids.length ||
         ids.some((id) => typeof id !== "string")) {
       throw new DataError("VALIDATION_FAILED", `사진은 중복 없이 최대 ${limit}장까지 첨부할 수 있어요.`, "invalid");
     }
     return this.attachable(account, ids, (id) => Object.values(account.records)
-      .flatMap((record) => record.representativeRecord?.photos ?? [])
-      .find((photo) => photo.id === id));
+      .some((record) => record.representativeReview?.photoIds.includes(id)));
   }
 
   /**
@@ -532,11 +578,10 @@ export abstract class StoreCore {
    * are 400 VALIDATION_FAILED; then any still being prepared is 409
    * MEDIA_NOT_READY. `kept` finds images already attached elsewhere.
    */
-  protected attachable(account: Account, ids: string[], kept: (id: string) => MediaRef | undefined = () => undefined): MediaRef[] {
+  protected attachable(account: Account, ids: string[], kept: (id: string) => boolean = () => false): string[] {
     const refs = ids.map((id) => {
       if (this.pendingMedia.has(id)) return "pending" as const;
-      const media = this.db.media[id];
-      return media?.profileId === account.profile.id ? { id, url: media.url } : kept(id);
+      return this.db.media[id]?.profileId === account.profile.id || kept(id) ? id : undefined;
     });
     if (refs.some((ref) => ref === undefined))
       throw new DataError("VALIDATION_FAILED", "첨부할 수 없는 사진이에요. 사진을 다시 선택해 주세요.", "invalid");
@@ -548,7 +593,7 @@ export abstract class StoreCore {
     }
     if (forced || refs.includes("pending"))
       throw new DataError("MEDIA_NOT_READY", "사진을 아직 처리하고 있어요. 잠시 후 다시 시도해 주세요.", "conflict");
-    return refs as MediaRef[];
+    return refs as string[];
   }
 
   /**
@@ -556,7 +601,7 @@ export abstract class StoreCore {
    * followers of a private profile), close-friend records only for profiles
    * the author named a close friend, private records for nobody else.
    */
-  protected canReadPlaceRecord(viewer: Account, owner: Account, record: PlaceRecord) {
+  protected canReadPlaceRecord(viewer: Account, owner: Account, record: StoredRecord) {
     if (viewer.profile.id === owner.profile.id) return true;
     if (owner.profile.restricted || this.blocked(viewer, owner.profile.id)) return false;
     if (owner.profile.visibility === "private" && !viewer.followingIds.includes(owner.profile.id)) return false;
@@ -568,35 +613,49 @@ export abstract class StoreCore {
     const owner = this.accountForProfile(profileId);
     if (owner?.withdrawal) return [];
     if (!owner) {
-      return sampleReviews.filter(({ record }) => record.author.id === profileId &&
-        (placeId === undefined || record.placeId === placeId)).map((entry) => this.withEdits(entry));
+      return sampleReviews.filter((review) => review.authorId === profileId &&
+        (placeId === undefined || review.placeId === placeId)).flatMap((review) => this.seedEntry(review));
     }
 
-    const author = profileSummary(owner.profile);
+    const author = this.profileRef(profileId)!;
     const isOwner = viewer.profile.id === profileId;
     const records = placeId === undefined ? Object.values(owner.records) : [owner.records[placeId]];
     return records.flatMap((savedRecord) => {
-      const review = savedRecord?.representativeRecord;
+      const review = savedRecord?.representativeReview;
       if (!review || (!isOwner && review.restricted) || !this.canReadPlaceRecord(viewer, owner, savedRecord)) return [];
       const place = places.find(({ id }) => id === savedRecord.placeId);
       if (!place) return [];
-      const { id, rating, review: text, photos, updatedAt } = review;
+      // Others read it under the author's id: one id across profiles.
+      const id = `${author.id}:${review.id}`;
+      const { rating, text, photoIds, createdAt, updatedAt, version } = review;
       return [{
         place,
-        record: { id: `${author.id}:${id}`, placeId: place.id, author, rating, review: text, photos, updatedAt, writtenAt: review.writtenAt ?? updatedAt, version: reviewVersion(review) },
+        review: {
+          id, rating, text, photos: mediaRefs(photoIds, (mediaId) => accessPaths.reviewPhoto(id, mediaId)),
+          createdAt, updatedAt, version, author, placeId: place.id,
+        },
       }];
     });
   }
 
-  /** A seeded review as edited since (its author edited it in another tab). */
-  protected withEdits(entry: ReviewEntry): ReviewEntry {
-    const edit = this.db.reviewEdits?.[entry.record.id];
-    return edit ? { ...entry, record: { ...entry.record, ...edit } } : entry;
+  /** A seeded review as edited since (its author edited it in another tab), as others read it. */
+  protected seedEntry(seed: SeedReview): ReviewEntry[] {
+    const place = places.find(({ id }) => id === seed.placeId);
+    const author = this.profileRef(seed.authorId);
+    if (!place || !author) return [];
+    const { id, rating, text, photoIds, createdAt, updatedAt, version } = { ...seed, ...this.db.reviewEdits?.[seed.id] };
+    return [{
+      place,
+      review: {
+        id, rating, text, photos: mediaRefs(photoIds, (mediaId) => accessPaths.reviewPhoto(id, mediaId)),
+        createdAt, updatedAt, version, author, placeId: place.id,
+      },
+    }];
   }
 
   protected followingReviews(viewer: Account, placeId?: string) {
     return [...new Set(viewer.followingIds)]
       .flatMap((profileId) => this.profileReviews(viewer, profileId, placeId))
-      .sort((a, b) => b.record.updatedAt.localeCompare(a.record.updatedAt));
+      .sort((a, b) => b.review.updatedAt.localeCompare(a.review.updatedAt));
   }
 }

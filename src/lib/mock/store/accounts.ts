@@ -1,7 +1,7 @@
-import type { Session } from "../../data/types";
+import type * as Api from "../../api/contract";
 import { demoProfile } from "../data";
 import { DataError } from "../../data/errors";
-import type { MyProfile, NewAccount, SignupCode, SignupContext } from "../../data/types";
+import type { StoredProfile, StoredSession } from "./model";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
 import { RECOVERY_DAYS, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
@@ -11,9 +11,10 @@ import { providersOf, StoreCore, tooLong } from "./core";
 import { MAX_NICKNAME } from "../../data/profiles";
 import { passwordProblem } from "../../data/password";
 
-/** Accounts (lib/data/accounts.ts): session, sign-in and sign-up. */
+/** Accounts (API: member/authentication.yaml, signup.yaml, account-recovery.yaml): session, sign-in and sign-up. */
 export abstract class AccountsStore extends StoreCore {
-  session(): Session {
+  /** The session cookie, ended once it expires. */
+  session(): StoredSession {
     this.expireSession();
     return this.db.session;
   }
@@ -34,7 +35,7 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** The provider round trip is simulated: the result page gets the answer at once. */
-  startSocialLogin(provider: OAuthProvider = "kakao") {
+  startSocialLogin(provider: OAuthProvider = "kakao"): Api.OAuthStartResult {
     const result = this.simulateOAuthRedirect(provider);
     return { authorizationUrl: oauthResultPath(provider, result) };
   }
@@ -44,7 +45,7 @@ export abstract class AccountsStore extends StoreCore {
    * one per provider; unlinking is not offered yet. The Mock panel can make
    * the next one conflict (the social account belongs to someone else).
    */
-  startOAuthLink(provider: OAuthProvider) {
+  startOAuthLink(provider: OAuthProvider): Api.OAuthStartResult {
     const account = this.ownerOf(this.account());
     const providers = providersOf(account);
     let result: "linked" | "linkConflict" = "linked";
@@ -99,7 +100,7 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** A new person starts signing up with email (POST /signup-sessions). */
-  startEmailSignup() {
+  startEmailSignup(): Api.LinkStatus {
     this.db.identity = `surfer-${Date.now()}`;
     this.db.session = { state: "signupRequired", expiresAt: expires(this.now()) };
     this.db.signupMethod = { kind: "email" };
@@ -109,14 +110,9 @@ export abstract class AccountsStore extends StoreCore {
     return { expiresAt: this.db.session.expiresAt };
   }
 
-  /** How the sign-up in progress started. */
-  signupMethod(): "email" | "social" {
-    this.signup();
-    return this.db.signupMethod?.kind ?? "social";
-  }
 
   /** Whether a username could be used now; checking doesn't hold it (members or sign-up). */
-  checkUsername(input: string) {
+  checkUsername(input: string): { normalizedUsername: string; available: boolean } {
     const session = this.session();
     if (session.state === "anonymous")
       throw new DataError("AUTHENTICATION_REQUIRED", "로그인 후 이용할 수 있어요.", "unauthenticated");
@@ -159,7 +155,7 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** A password link that can still be used: its expiry (LINK_INVALID otherwise). */
-  validateResetLink(token: string) {
+  validateResetLink(token: string): Api.LinkStatus {
     return { expiresAt: new Date(this.usableLink(token).link.expiresAt).toISOString() };
   }
 
@@ -188,20 +184,17 @@ export abstract class AccountsStore extends StoreCore {
     return { link, account };
   }
 
-  /** The signed-in account's sign-in methods (GET /me/account). */
-  signInMethods() {
+  /** The signed-in account and its sign-in methods (GET /me/account). */
+  memberAccount(): Api.MemberAccount {
     const account = this.ownerOf(this.account());
-    return { providers: providersOf(account), hasPassword: !!account.password, defaultProfileId: this.defaultProfileId(this.accountId()) };
-  }
-
-
-  signupContext(): SignupContext {
-    this.signup();
+    const session = this.db.session as Extract<StoredSession, { state: "authenticated" }>;
     return {
-      expiresAt: this.db.session.state !== "anonymous" ? this.db.session.expiresAt : expires(this.now()),
-      requiredConsents: consents,
-      verifiedEmail: this.db.verifiedEmail,
-      method: this.db.signupMethod?.kind ?? "social",
+      id: session.accountId,
+      email: account.email,
+      defaultProfileId: this.defaultProfileId(session.accountId),
+      profileId: session.profileId,
+      linkedProviders: providersOf(account),
+      hasPassword: !!account.password,
     };
   }
 
@@ -210,7 +203,7 @@ export abstract class AccountsStore extends StoreCore {
     return Object.values(this.db.accounts).some((account) => !account.ownerId && account.email.toLowerCase() === key);
   }
 
-  sendSignupCode(input: string): SignupCode {
+  sendSignupCode(input: string): Api.EmailChallenge {
     this.signup();
     const email = input.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
@@ -236,7 +229,7 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** Checks a code against the challenge it was sent for (API: EmailVerificationRequest). */
-  verifySignupCode(challengeId: string, code: string) {
+  verifySignupCode(challengeId: string, code: string): { email: string; emailVerified: true } {
     this.signup();
     const challenge = this.db.challenge;
     const unavailable = () => new DataError("EMAIL_CHALLENGE_UNAVAILABLE", "인증 코드를 더 쓸 수 없어요. 코드를 다시 받아 주세요.", "conflict");
@@ -259,24 +252,25 @@ export abstract class AccountsStore extends StoreCore {
     }
     this.db.verifiedEmail = challenge.email;
     this.persist();
-    return { verifiedEmail: challenge.email };
+    return { email: challenge.email, emailVerified: true };
   }
 
   /** A published consent document's text: by exact code and version, no sign-in needed. */
-  consentDocument(code: string, version: string) {
+  consentDocument(code: string, version: string): Api.ConsentDocumentContent {
     const content = consentContents[`${code}@${version}`];
-    const title = consents.find((item) => item.key === code && item.version === version)?.title;
+    const title = consents.find((item) => item.code === code && item.version === version)?.title;
     if (content === undefined || !title)
       throw new DataError("NOT_FOUND", "문서를 찾을 수 없어요.", "notFound");
     return { code, version, title, content };
   }
 
   /** The current sign-up: method, verified email and the challenge in use (API: SignupSession). */
-  signupStatus() {
+  signupStatus(): Api.SignupSession {
     this.signup();
     const challenge = this.db.challenge && this.db.challenge.expiresAt > this.now() ? this.db.challenge : null;
     return {
       expiresAt: this.db.session.state !== "anonymous" ? this.db.session.expiresAt : expires(this.now()),
+      signupMethod: this.db.signupMethod?.kind ?? "social",
       email: this.db.verifiedEmail ?? challenge?.email ?? null,
       emailVerified: !!this.db.verifiedEmail,
       challenge: challenge?.id ? { challengeId: challenge.id, expiresAt: new Date(challenge.expiresAt).toISOString() } : null,
@@ -284,11 +278,12 @@ export abstract class AccountsStore extends StoreCore {
     };
   }
 
-  completeSignup(form: NewAccount): Session {
+  /** Makes the account with the sign-up's verified address and signs it in (the session cookie). */
+  completeSignup(form: Api.SignupCompleteRequest): StoredSession {
     this.signup();
     // The verified address of this sign-up (the API takes it from the sign-up session).
     const email = this.db.verifiedEmail;
-    if (!email || (form.email && form.email.trim().toLowerCase() !== email.toLowerCase()))
+    if (!email)
       throw new DataError("SIGNUP_EMAIL_VERIFICATION_REQUIRED", "먼저 이메일 인증을 완료해 주세요.", "conflict");
     // Verifying did not hold the address: someone may have signed up with it since.
     // The sign-up stays; its verification is dropped so another address can be verified.
@@ -310,17 +305,15 @@ export abstract class AccountsStore extends StoreCore {
       const problem = passwordProblem(form.password ?? "");
       if (problem) throw new DataError("PASSWORD_INVALID", problem, "invalid");
     }
-    const accepted = form.acceptedConsents;
-    if (!consents.every((c) => accepted.some((a) => a.key === c.key && a.version === c.version)))
+    const accepted = form.consents;
+    if (!consents.every((c) => accepted.some((a) => a.code === c.code && a.version === c.version)))
       throw new DataError("SIGNUP_CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");
-    const profile: MyProfile = {
+    const profile: StoredProfile = {
       ...structuredClone(demoProfile),
       id: `profile-${this.db.identity}`,
       username,
       nickname: nickname || null,
       bio: null,
-      followerCount: 0,
-      followingCount: 0,
     };
     this.db.accounts[this.db.identity] = {
       email,
@@ -343,7 +336,7 @@ export abstract class AccountsStore extends StoreCore {
   // ---- Withdrawal and recovery (policy: 계정 탈퇴와 복구) ----
 
   /** Mails a withdrawal code to the signed-in account's address. */
-  sendWithdrawalCode(): { challengeId: string; expiresAt: string } {
+  sendWithdrawalCode(): Api.EmailChallenge {
     const account = this.account();
     const accountId = this.accountId();
     const now = this.now();
@@ -363,7 +356,7 @@ export abstract class AccountsStore extends StoreCore {
    * Schedules the withdrawal: every profile and its content is hidden, the
    * session ends, and the account can be recovered for RECOVERY_DAYS.
    */
-  scheduleWithdrawal(challengeId: string, code: string): { recoveryDeadline: string } {
+  scheduleWithdrawal(challengeId: string, code: string): Api.WithdrawalStatus {
     const account = this.ownerOf(this.account());
     const accountId = this.accountId();
     const challenge = this.db.withdrawalChallenge;
@@ -380,7 +373,7 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** The pending withdrawal the recovery cookie stands for (GET /auth/withdrawal-recovery). */
-  withdrawalRecoveryStatus(): { recoveryDeadline: string } {
+  withdrawalRecoveryStatus(): Api.WithdrawalStatus {
     return { recoveryDeadline: this.recoverableAccount().withdrawal!.recoveryDeadline };
   }
 
@@ -388,7 +381,7 @@ export abstract class AccountsStore extends StoreCore {
    * Takes the withdrawal back with the recovery cookie and signs in to the
    * default profile at once (a new session; earlier tokens stay invalid).
    */
-  cancelWithdrawal(): Session {
+  cancelWithdrawal(): StoredSession {
     const account = this.recoverableAccount();
     const accountId = this.db.withdrawalRecovery!.accountId;
     delete account.withdrawal;

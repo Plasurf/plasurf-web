@@ -79,17 +79,17 @@ export abstract class DevStore extends MediaStore {
         }
         : null,
       myReviews: account
-        ? Object.values(account.records).flatMap((record) => record.representativeRecord ? [{
+        ? Object.values(account.records).flatMap((record) => record.representativeReview ? [{
           placeId: record.placeId,
           placeName: places.find(({ id }) => id === record.placeId)?.name ?? record.placeId,
-          restricted: record.representativeRecord.restricted,
+          restricted: record.representativeReview.restricted,
         }] : [])
         : [],
       sentRequests: account
         ? this.db.followRequests
-          .filter((request) => request.senderId === account.profile.id && request.state === "pending")
+          .filter((request) => request.senderId === account.profile.id && request.status === "pending")
           .flatMap((request) => {
-            const to = this.summaryOf(request.recipientId);
+            const to = this.profileRef(request.recipientId);
             return to ? [{ id: request.id, username: to.username }] : [];
           })
         : [],
@@ -245,16 +245,16 @@ export abstract class DevStore extends MediaStore {
     const account = this.account();
     const me = account.profile.id;
     const followers = new Set(this.connectionIds(me, "followers"));
-    const pending = new Set(this.db.followRequests.filter((r) => r.recipientId === me && r.state === "pending").map((r) => r.senderId));
+    const pending = new Set(this.db.followRequests.filter((r) => r.recipientId === me && r.status === "pending").map((r) => r.senderId));
     const sender = connectionProfiles.find((profile) =>
       profile.id.startsWith("member-") && !followers.has(profile.id) && !pending.has(profile.id) && !this.blocked(account, profile.id));
     if (!sender) throw new DataError("NOT_FOUND", "팔로우할 회원이 더 없어요.", "notFound");
     const createdAt = new Date(this.now()).toISOString();
     const id = crypto.randomUUID();
     if (account.profile.visibility === "private") {
-      this.db.followRequests.push({ id: `request-${id}`, senderId: sender.id, recipientId: me, state: "pending", createdAt });
+      this.db.followRequests.push({ id: `request-${id}`, senderId: sender.id, recipientId: me, status: "pending", createdAt });
     } else {
-      this.db.followRequests.push({ id: `request-${id}`, senderId: sender.id, recipientId: me, state: "approved", createdAt });
+      this.db.followRequests.push({ id: `request-${id}`, senderId: sender.id, recipientId: me, status: "approved", createdAt });
       this.db.events?.push({ id: `event-${id}`, kind: "followerAdded", actorId: sender.id, recipientId: me, createdAt });
     }
     this.write();
@@ -265,12 +265,11 @@ export abstract class DevStore extends MediaStore {
   answerMyRequest(requestId: string, approve: boolean) {
     const account = this.account();
     const request = this.db.followRequests.find((item) =>
-      item.id === requestId && item.senderId === account.profile.id && item.state === "pending");
+      item.id === requestId && item.senderId === account.profile.id && item.status === "pending");
     if (!request) throw new DataError("NOT_FOUND", "기다리는 요청이 없어요.", "notFound");
-    request.state = approve ? "approved" : "rejected";
+    request.status = approve ? "approved" : "rejected";
     if (approve) {
       account.followingIds = [...new Set([...account.followingIds, request.recipientId])];
-      account.profile.followingCount = account.followingIds.length;
       this.db.events?.push({
         id: `event-${crypto.randomUUID()}`, kind: "followRequestApproved", actorId: request.recipientId,
         recipientId: account.profile.id, createdAt: new Date(this.now()).toISOString(),
@@ -288,15 +287,15 @@ export abstract class DevStore extends MediaStore {
     const account = this.account();
     const [entry] = this.followingReviews(account);
     if (!entry) throw new DataError("REVIEW_NOT_FOUND", "지인의 리뷰가 없어요.", "notFound");
-    const { record, place } = entry;
+    const { review, place } = entry;
     const now = new Date(this.now()).toISOString();
-    const text = `${record.review ?? ""} (작성자가 방금 고쳤어요)`.trim();
-    const version = String(Number(record.version) + 1);
-    const stored = this.accountForProfile(record.author.id)?.records[record.placeId]?.representativeRecord;
-    if (stored) Object.assign(stored, { review: text, updatedAt: now, version });
-    else (this.db.reviewEdits ??= {})[record.id] = { review: text, updatedAt: now, version };
+    const text = `${review.text ?? ""} (작성자가 방금 고쳤어요)`.trim();
+    const version = String(Number(review.version) + 1);
+    const stored = this.accountForProfile(review.author.id)?.records[review.placeId]?.representativeReview;
+    if (stored) Object.assign(stored, { text, updatedAt: now, version });
+    else (this.db.reviewEdits ??= {})[review.id] = { text, updatedAt: now, version };
     this.write();
-    return `@${record.author.username}님의 ${place.name} 리뷰`;
+    return `@${review.author.username}님의 ${place.name} 리뷰`;
   }
 
   // ---- Operator actions ----
@@ -309,7 +308,7 @@ export abstract class DevStore extends MediaStore {
     const account = this.account();
     if (target.kind === "profile") account.profile.restricted = restricted;
     else {
-      const review = account.records[target.placeId]?.representativeRecord;
+      const review = account.records[target.placeId]?.representativeReview;
       if (!review) throw new DataError("REVIEW_NOT_FOUND", "리뷰를 찾을 수 없어요.", "notFound");
       review.restricted = restricted;
     }

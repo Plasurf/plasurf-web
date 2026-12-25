@@ -7,6 +7,7 @@ import { forgetAccess } from "../src/lib/api/session";
 import { accounts } from "../src/lib/data/accounts";
 import { profiles } from "../src/lib/data/profiles";
 import { DataError } from "../src/lib/data/errors";
+import type { ConsentKey } from "../src/lib/data/types";
 
 // Sign-in methods (policy: 로그인 수단 연결, 비밀번호와 로그인 실패, 비밀번호 재설정)
 // through the member API.
@@ -64,7 +65,7 @@ test("an email sign-up sets a password and signs in with it later", async () => 
   await accounts.verifySignupCode("new.reader@example.com", DEMO_CODE);
   const base = {
     email: "new.reader@example.com", username: "new.reader", nickname: null,
-    acceptedConsents: consents.map(({ key, version }) => ({ key, version })),
+    acceptedConsents: consents.map(({ code, version }) => ({ key: code as ConsentKey, version })),
   };
   await assert.rejects(accounts.completeSignup(base), fails("PASSWORD_INVALID"), "a password is needed");
   await assert.rejects(accounts.completeSignup({ ...base, password: "short" }), fails("PASSWORD_INVALID"));
@@ -193,7 +194,7 @@ test("a first social sign-in with another provider signs up with that provider",
   assert.equal((await accounts.signupContext()).method, "social");
   await accounts.sendSignupCode("g.user@example.com");
   await accounts.verifySignupCode("g.user@example.com", DEMO_CODE);
-  await accounts.completeSignup({ email: "", username: "g.user", nickname: null, acceptedConsents: consents.map(({ key, version }) => ({ key, version })) });
+  await accounts.completeSignup({ email: "", username: "g.user", nickname: null, acceptedConsents: consents.map(({ code, version }) => ({ key: code as ConsentKey, version })) });
   assert.deepEqual(await accounts.account(), { email: "g.user@example.com", providers: ["google"], hasPassword: false });
   setMockEngine(undefined);
 });
@@ -241,7 +242,7 @@ test("consent documents: each sign-up document opens by its code and version, si
   // Logged out and logged in read the same text.
   engine.reset();
   const [first] = consents;
-  const guest = await accounts.consentDocument(first.key, first.version);
+  const guest = await accounts.consentDocument(first.code, first.version);
   engine.loginAsDemo();
-  assert.deepEqual(await accounts.consentDocument(first.key, first.version), guest);
+  assert.deepEqual(await accounts.consentDocument(first.code, first.version), guest);
 });

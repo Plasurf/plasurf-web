@@ -58,16 +58,7 @@ route("post", "/auth/session", ({ engine, body }) => {
 
 route("get", "/me/account", ({ engine }) => {
   requireMember(engine);
-  const info = engine.accountInfo()!;
-  const methods = engine.signInMethods();
-  return {
-    id: info.accountId,
-    email: info.email,
-    defaultProfileId: methods.defaultProfileId,
-    profileId: info.profileId,
-    linkedProviders: methods.providers,
-    hasPassword: methods.hasPassword,
-  };
+  return engine.memberAccount();
 });
 
 // The provider round trip is simulated: the answer comes at once as the
@@ -110,17 +101,7 @@ route("post", "/auth/password-resets", ({ engine, body }) => {
 // Public: the same answer signed in or not.
 route("get", "/consent-documents/{code}/{version}", ({ engine, params }) => engine.consentDocument(params.code, params.version));
 
-route("get", "/signup-sessions/current", ({ engine }) => inSignup(() => {
-  const status = engine.signupStatus();
-  return {
-    expiresAt: status.expiresAt,
-    signupMethod: engine.signupMethod(),
-    email: status.email,
-    emailVerified: status.emailVerified,
-    challenge: status.challenge,
-    requiredConsents: status.requiredConsents.map(({ key, version, title, url }) => ({ code: key, version, title, documentUrl: url })),
-  };
-}), { auth: "cookie" });
+route("get", "/signup-sessions/current", ({ engine }) => inSignup(() => engine.signupStatus()), { auth: "cookie" });
 
 route("post", "/signup-sessions/current/email-challenges", ({ engine, body }) => inSignup(() => {
   if (typeof body?.email !== "string") throw invalid("이메일 주소를 확인해 주세요.");
@@ -129,19 +110,12 @@ route("post", "/signup-sessions/current/email-challenges", ({ engine, body }) =>
 
 route("post", "/signup-sessions/current/email-verifications", ({ engine, body }) => inSignup(() => {
   if (typeof body?.challengeId !== "string" || typeof body.code !== "string") throw invalid();
-  return { email: engine.verifySignupCode(body.challengeId, body.code).verifiedEmail, emailVerified: true as const };
+  return engine.verifySignupCode(body.challengeId, body.code);
 }), { auth: "cookie" });
 
 route("post", "/signup-sessions/current/complete", ({ engine, body }) => inSignup(() => {
   if (!body || typeof body.username !== "string" || !Array.isArray(body.consents)) throw invalid();
-  engine.completeSignup({
-    // The verified address comes from the sign-up session.
-    email: "",
-    username: body.username,
-    nickname: body.nickname ?? null,
-    acceptedConsents: body.consents.map(({ code, version }) => ({ key: code as never, version })),
-    ...(body.password !== undefined ? { password: body.password } : {}),
-  });
+  engine.completeSignup(body);
   return accessSession(engine);
 }), { status: 201, auth: "cookie" });
 

@@ -6,7 +6,8 @@ import {
   STORAGE_KEY,
   consents,
 } from "../src/lib/mock/engine";
-import type { NewPost, Post, ProfilePatch, ProfileView, RecordPatch } from "../src/lib/data/types";
+import type { NewPost, Post, ProfilePatch } from "../src/lib/data/types";
+import type * as Api from "../src/lib/api/contract";
 import { seedTime } from "../src/lib/mock/seed-time";
 
 function setup() {
@@ -25,9 +26,9 @@ function setup() {
 // The records store methods (lib/data/records.ts), promise-returning so the
 // tests can await and reject them like before.
 // Like a screen, a review change names the review it saw (expectedReview).
-const patchRecord = async (store: MockEngine, id: string, patch: RecordPatch) => {
-  const seen = store.placeDetail(id).myRecord?.representativeRecord;
-  return store.updatePlaceRecord(id, "representativeRecord" in patch && !("expectedReview" in patch)
+const patchRecord = async (store: MockEngine, id: string, patch: Api.RecordPatch) => {
+  const seen = store.placeDetail(id).myRecord?.representativeReview;
+  return store.updatePlaceRecord(id, "representativeReview" in patch && !("expectedReview" in patch)
     ? { ...patch, expectedReview: seen ? { id: seen.id, version: seen.version } : null } : patch);
 };
 const myRecords = async (store: MockEngine, view: "saved" | "recorded") => store.myPlaceRecords(view);
@@ -53,7 +54,7 @@ test("multiple posts can link to a place without replacing its single review", a
   const before = await patchRecord(engine, "p1", {
     saved: true,
     savedPlaceIconCode: "heart",
-    representativeRecord: { rating: 4, review: "처음 작성한 장소 리뷰" },
+    representativeReview: { rating: 4, text: "처음 작성한 장소 리뷰" },
   });
   const first = await createPost(engine, { text: "같은 장소의 첫 게시글", photoIds: [], placeId: "p1" });
   const second = await createPost(engine, { text: "같은 장소의 두 번째 게시글", photoIds: [], placeId: "p1" });
@@ -66,11 +67,11 @@ test("multiple posts can link to a place without replacing its single review", a
   await assert.rejects(createPost(engine, { text: "필름", photoIds: ["foreign"], placeId: "p1" }), { code: "VALIDATION_FAILED" });
 
   const updated = await patchRecord(engine, "p1", {
-    representativeRecord: { rating: 5, review: "수정한 장소 리뷰" },
+    representativeReview: { rating: 5, text: "수정한 장소 리뷰" },
   });
-  assert.equal(updated.representativeRecord?.id, before.representativeRecord?.id);
+  assert.equal(updated.representativeReview?.id, before.representativeReview?.id);
   await patchRecord(engine, "p2", {
-    saved: true, visibility: "private", representativeRecord: { review: "비공개 리뷰" },
+    saved: true, visibility: "private", representativeReview: { text: "비공개 리뷰" },
   });
 
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
@@ -96,14 +97,14 @@ test("multiple posts can link to a place without replacing its single review", a
   assert.deepEqual((await placePostsPage(reloaded, "p2")).items, []);
   assert.ok(JSON.parse(storage.getItem(STORAGE_KEY)!).posts.some(({ id }: Post) => id === "legacy-post"));
   const feed = await reviewFeed(reloaded);
-  assert.deepEqual(feed.items.filter(({ place }) => place.id === "p1").map(({ record }) => record.review), ["수정한 장소 리뷰"]);
-  assert.equal(feed.items.some(({ record }) => record.review === "비공개 리뷰"), false);
+  assert.deepEqual(feed.items.filter(({ place }) => place.id === "p1").map(({ review }) => review.text), ["수정한 장소 리뷰"]);
+  assert.equal(feed.items.some(({ review }) => review.text === "비공개 리뷰"), false);
   const reviews = await friendReviewsPage(reloaded, "p1");
-  assert.deepEqual(reviews.items.map(({ review }) => review), ["수정한 장소 리뷰"]);
+  assert.deepEqual(reviews.items.map(({ text }) => text), ["수정한 장소 리뷰"]);
   const profilePath = demo.profile.id;
   const ownerSaved = await savedPlaces(reloaded, profilePath);
-  assert.equal(ownerSaved.items.find(({ id }) => id === "p1")?.effectiveIconCode, "heart");
-  assert.equal(ownerSaved.items.some(({ id }) => id === "p2"), false);
+  assert.equal(ownerSaved.items.find(({ place }) => place.id === "p1")?.effectiveIconCode, "heart");
+  assert.equal(ownerSaved.items.some(({ place }) => place.id === "p2"), false);
   assert.deepEqual(await profileReview(reloaded, profilePath, "p1"), reviews.items[0]);
   assert.equal(await profileReview(reloaded, profilePath, "p2"), null);
   await unfollow(reloaded, "profile-demo");
@@ -121,7 +122,7 @@ test("multiple posts can link to a place without replacing its single review", a
 test("connection pages match profile counts, follow changes and list visibility", async () => {
   const { engine, storage } = setup();
   async function connections(profileId: string, direction: "followers" | "following") {
-    const people: ProfileView[] = [];
+    const people: Api.ProfileRef[] = [];
     let cursor: string | null = null;
     do {
       const page = engine.profileConnections(profileId, direction, cursor ?? undefined, 7);
@@ -135,16 +136,16 @@ test("connection pages match profile counts, follow changes and list visibility"
   assert.equal((await connections(mine.id, "followers")).length, mine.followerCount);
   assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
   const before = await viewProfile(engine, "suggested-hana");
-  assert.equal((await connections("suggested-hana", "followers")).length, before.profile.followerCount);
-  assert.equal((await connections("suggested-hana", "following")).length, before.profile.followingCount);
+  assert.equal((await connections("suggested-hana", "followers")).length, before.followerCount);
+  assert.equal((await connections("suggested-hana", "following")).length, before.followingCount);
   await follow(engine, "suggested-hana");
   await follow(engine, "suggested-hana");
   const followers = await connections("suggested-hana", "followers");
-  assert.equal(followers.length, before.profile.followerCount! + 1);
+  assert.equal(followers.length, before.followerCount! + 1);
   assert.equal(followers.filter((profile) => profile.id === mine.id).length, 1);
-  assert.equal((await connections(mine.id, "following")).length, mine.followingCount + 1);
+  assert.equal((await connections(mine.id, "following")).length, mine.followingCount! + 1);
   const reloaded = new MockEngine(storage);
-  assert.equal(reloaded.profileConnections(mine.id, "following").items.length, mine.followingCount + 1);
+  assert.equal(reloaded.profileConnections(mine.id, "following").items.length, mine.followingCount! + 1);
   await unfollow(engine, "suggested-hana");
   assert.equal((await connections(mine.id, "following")).length, mine.followingCount);
   assert.throws(() => engine.profileConnections(mine.id, "following", "bad"), { code: "INVALID_CURSOR" });
@@ -160,7 +161,7 @@ test("connection pages match profile counts, follow changes and list visibility"
   const privateEngine = new MockEngine(storage);
   assert.throws(() => privateEngine.profileConnections("hidden-profile", "followers"), { code: "FORBIDDEN" });
   // Hidden lists hide their counts too.
-  assert.deepEqual([privateEngine.profileView("hidden-profile").profile.followerCount, privateEngine.profileView("hidden-profile").profile.followingCount], [null, null]);
+  assert.deepEqual([privateEngine.profileView("hidden-profile").followerCount, privateEngine.profileView("hidden-profile").followingCount], [null, null]);
 });
 
 test("profile search: username prefix in code point order, restricted profiles left out", async () => {
@@ -189,32 +190,26 @@ test("public profile collections and records belong to the target profile and st
     memo: "나만의 메모",
     visibility: "private",
     savedPlaceIconCode: "heart",
-    representativeRecord: { rating: 1, review: "내 비공개 기록" },
+    representativeReview: { rating: 1, text: "내 비공개 기록" },
   });
   const path = "suggested-hana";
   assert.equal(engine.relationship(path).follow, "none");
   const saved = await savedPlaces(engine, path);
   assert.deepEqual(
-    saved.items.map((place) => place.id),
+    saved.items.map(({ place }) => place.id),
     ["p6"],
   );
   assert.equal(saved.items[0].effectiveIconCode, "coffee");
   assert.deepEqual(
     Object.keys(saved.items[0]).sort(),
     [
-      "id",
-      "name",
-      "address",
-      "position",
-      "primaryType",
-      "businessStatus",
-      "photo",
+      "place",
       "effectiveIconCode",
     ].sort(),
   );
   const record = (await profileReview(engine, path, "p6"))!;
   assert.equal(record.author.id, "suggested-hana");
-  assert.notEqual(record.review, "내 비공개 기록");
+  assert.notEqual(record.text, "내 비공개 기록");
   await follow(engine, path);
   await unfollow(engine, "suggested-hana");
   assert.deepEqual(await savedPlaces(engine, path), saved);
@@ -225,7 +220,7 @@ test("public profile collections and records belong to the target profile and st
   const own = engine.placeDetail("p6");
   assert.equal(own.myRecord?.memo, "나만의 메모");
   assert.equal(own.myRecord?.savedPlaceIconCode, "heart");
-  assert.equal(own.myRecord?.representativeRecord?.review, "내 비공개 기록");
+  assert.equal(own.myRecord?.representativeReview?.text, "내 비공개 기록");
 });
 
 test("public record reads work independently of saving and distinguish an empty collection from missing records", async () => {
@@ -271,12 +266,12 @@ test("follow recommendations persist once, update the following feed and can be 
   const followed = reloaded.profileView(path);
   assert.equal(reloaded.relationship(path).follow, "following");
   assert.equal(
-    followed.profile.followerCount,
-    candidate.profile.followerCount! + 1,
+    followed.followerCount,
+    candidate.followerCount! + 1,
   );
   const feed = await reviewFeed(reloaded);
   assert.equal(
-    feed.items.filter((item) => item.record.author.id === "suggested-hana")
+    feed.items.filter((item) => item.review.author.id === "suggested-hana")
       .length,
     1,
   );
@@ -292,7 +287,7 @@ test("follow recommendations persist once, update the following feed and can be 
   assert.equal(
     (
       await reviewFeed(reloaded)
-    ).items.some((item) => item.record.author.id === "suggested-hana"),
+    ).items.some((item) => item.review.author.id === "suggested-hana"),
     false,
   );
   assert.deepEqual(
@@ -325,7 +320,7 @@ test("a new account only sees the people it follows across feed, place records, 
   await follow(engine, "suggested-hana");
   const feed = await reviewFeed(engine);
   assert.deepEqual(
-    feed.items.map((item) => item.record.author.id),
+    feed.items.map((item) => item.review.author.id),
     ["suggested-hana"],
   );
   const records = await friendReviewsPage(engine, "p6");
@@ -353,7 +348,7 @@ test("a new account only sees the people it follows across feed, place records, 
     map.items.map((item) => item.id),
     ["p6"],
   );
-  assert.equal(map.items[0].savedByFollowing, true);
+  assert.equal(map.items[0].viewer?.savedByFollowing, true);
   assert.deepEqual(
     (
       engine.notifications()
@@ -413,7 +408,7 @@ test("choosing a custom icon can save an unsaved place while retaining its exist
     memo: "다음엔 창가 자리",
     visitStatus: "visited",
     visibility: "private",
-    representativeRecord: { rating: 4.5, review: "기억할 장소" },
+    representativeReview: { rating: 4.5, text: "기억할 장소" },
   });
   assert.equal(original.saved, false);
   const saved = await patchRecord(engine, "p1", {
@@ -425,7 +420,7 @@ test("choosing a custom icon can save an unsaved place while retaining its exist
   assert.equal(saved.memo, original.memo);
   assert.equal(saved.visitStatus, original.visitStatus);
   assert.equal(saved.visibility, original.visibility);
-  assert.deepEqual(saved.representativeRecord, original.representativeRecord);
+  assert.deepEqual(saved.representativeReview, original.representativeReview);
 });
 
 test("a new place record starts public, memo-only too, and keeps its visibility", async () => {
@@ -457,7 +452,7 @@ test("profile photos persist after reload, survive text-only edits and can be re
     { photoId: photo.id, nickname: "사진 있는 서퍼" },
   );
   assert.equal(updated.photo?.id, photo.id);
-  assert.ok(updated.photo?.url.startsWith("data:image/png;base64,"));
+  assert.ok(engine.mediaUrl(updated.photo!.id)?.startsWith("data:image/png;base64,"));
   assert.equal(updated.username, before.username);
   assert.equal(updated.followingCount, before.followingCount);
   const reloaded = new MockEngine(storage);
@@ -570,37 +565,37 @@ test("photo-only posts retain image order after reload and can remove individual
     visibility: "private",
   });
   const post = await patchRecord(engine, "p1", {
-    representativeRecord: {
+    representativeReview: {
       rating: null,
-      review: null,
+      text: null,
       photoIds: [second.id, first.id],
     },
   });
   assert.deepEqual(
-    post.representativeRecord?.photos.map((p) => p.id),
+    post.representativeReview?.photos.map((p) => p.id),
     [second.id, first.id],
   );
   assert.ok(
-    post.representativeRecord?.photos.every((p) =>
-      p.url.startsWith("data:image/png;base64,"),
+    post.representativeReview?.photos.every((p) =>
+      engine.mediaUrl(p.id)?.startsWith("data:image/png;base64,"),
     ),
   );
   const reloaded = new MockEngine(storage);
   const edited = await patchRecord(reloaded, "p1", {
-    representativeRecord: { review: "사진에 남긴 한 줄", photoIds: [first.id] },
+    representativeReview: { text: "사진에 남긴 한 줄", photoIds: [first.id] },
   });
   assert.deepEqual(
-    edited.representativeRecord?.photos.map((p) => p.id),
+    edited.representativeReview?.photos.map((p) => p.id),
     [first.id],
   );
   assert.equal(edited.memo, "나만의 메모");
   assert.equal(edited.visitStatus, "visited");
   assert.equal(edited.visibility, "private");
   const cleared = await patchRecord(reloaded, "p1", {
-    representativeRecord: { photoIds: [] },
+    representativeReview: { photoIds: [] },
   });
-  assert.deepEqual(cleared.representativeRecord?.photos, []);
-  assert.equal(cleared.representativeRecord?.review, "사진에 남긴 한 줄");
+  assert.deepEqual(cleared.representativeReview?.photos, []);
+  assert.equal(cleared.representativeReview?.text, "사진에 남긴 한 줄");
 });
 
 test("photo attachments reject unknown, duplicate and another account's media", async () => {
@@ -608,13 +603,13 @@ test("photo attachments reject unknown, duplicate and another account's media", 
   const uploaded = await engine.uploadMedia(photoUpload());
   await assert.rejects(
     patchRecord(engine, "p1", {
-      representativeRecord: { photoIds: [uploaded.id, uploaded.id] },
+      representativeReview: { photoIds: [uploaded.id, uploaded.id] },
     }),
     { code: "VALIDATION_FAILED" },
   );
   await assert.rejects(
     patchRecord(engine, "p1", {
-      representativeRecord: { photoIds: ["missing"] },
+      representativeReview: { photoIds: ["missing"] },
     }),
     { code: "VALIDATION_FAILED" },
   );
@@ -630,7 +625,7 @@ test("photo attachments reject unknown, duplicate and another account's media", 
   const other = new MockEngine(storage);
   await assert.rejects(
     patchRecord(other, "p1", {
-      representativeRecord: { photoIds: [uploaded.id] },
+      representativeReview: { photoIds: [uploaded.id] },
     }),
     { code: "VALIDATION_FAILED" },
   );
@@ -667,7 +662,7 @@ test("media upload: JPEG, PNG, WebP up to 20MB, checked by content; no GIF, anim
     await assert.rejects(engine.uploadMedia(file), (error: Error & { code?: string }) =>
       error.code === "IMAGE_TYPE_UNSUPPORTED" && error.message.includes("HEIC"), file.name);
   const png = await engine.uploadMedia(photoUpload());
-  assert.ok(png.url.startsWith("data:image/png;base64,"));
+  assert.ok(engine.mediaUrl(png.id)?.startsWith("data:image/png;base64,"));
 });
 
 test("a storage failure leaves the original post intact for retry", async () => {
@@ -684,7 +679,7 @@ test("a storage failure leaves the original post intact for retry", async () => 
   rejectWrites = true;
   await assert.rejects(
     patchRecord(engine, "p3", {
-      representativeRecord: { review: "저장에 실패할 글" },
+      representativeReview: { text: "저장에 실패할 글" },
     }),
     { code: "STORAGE_UNAVAILABLE" },
   );
@@ -695,14 +690,14 @@ test("a storage failure leaves the original post intact for retry", async () => 
 test("review text updates preserve previously attached photos", async () => {
   const { storage } = setup();
   const snapshot = JSON.parse(storage.getItem(STORAGE_KEY)!);
-  const photos = [{ id: "old-photo", url: "/images/books.jpg" }];
-  snapshot.accounts.demo.records.p3.representativeRecord.photos = photos;
+  snapshot.accounts.demo.records.p3.representativeReview.photoIds = ["old-photo"];
+  const photos = [{ id: "old-photo", accessPath: "/representative-reviews/own-p3/photos/old-photo" }];
   storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
   const engine = new MockEngine(storage);
   const updated = await patchRecord(engine, "p3",
-    { representativeRecord: { rating: 5, review: "다시 들러도 좋았어요." } },
+    { representativeReview: { rating: 5, text: "다시 들러도 좋았어요." } },
   );
-  assert.deepEqual(updated.representativeRecord?.photos, photos);
+  assert.deepEqual(updated.representativeReview?.photos, photos);
 });
 
 test("writing and editing a review leaves place shortcuts unchanged", async () => {
@@ -715,20 +710,20 @@ test("writing and editing a review leaves place shortcuts unchanged", async () =
     visibility: "private",
   });
   await patchRecord(engine, "p1", {
-    representativeRecord: {
+    representativeReview: {
       rating: 4.5,
-      review: "커피가 좋았어요.\n창가에서 읽는 책도.",
+      text: "커피가 좋았어요.\n창가에서 읽는 책도.",
     },
   });
   const edited = await patchRecord(engine, "p1", {
-    representativeRecord: {
+    representativeReview: {
       rating: null,
-      review: "글만 남기는 리뷰로 수정했어요.",
+      text: "글만 남기는 리뷰로 수정했어요.",
     },
   });
-  assert.equal(edited.representativeRecord?.rating, null);
+  assert.equal(edited.representativeReview?.rating, null);
   assert.equal(
-    edited.representativeRecord?.review,
+    edited.representativeReview?.text,
     "글만 남기는 리뷰로 수정했어요.",
   );
   assert.equal(edited.saved, true);
@@ -764,7 +759,7 @@ test("unsaving clears the custom icon and preserves memo, visit state and repres
     memo: "창가 자리",
     visitStatus: "visited",
     savedPlaceIconCode: "heart",
-    representativeRecord: { rating: 4.5, review: "좋은 공간" },
+    representativeReview: { rating: 4.5, text: "좋은 공간" },
   });
   const record = await patchRecord(engine, "p1", {
     saved: false,
@@ -772,7 +767,7 @@ test("unsaving clears the custom icon and preserves memo, visit state and repres
   assert.equal(record.savedPlaceIconCode, null);
   assert.equal(record.memo, "창가 자리");
   assert.equal(record.visitStatus, "visited");
-  assert.equal(record.representativeRecord?.rating, 4.5);
+  assert.equal(record.representativeReview?.rating, 4.5);
   const saved = await myRecords(engine, "saved");
   const recorded = await myRecords(engine, "recorded");
   assert.equal(
@@ -793,22 +788,22 @@ test("partial record updates preserve omitted fields and normalize an empty repr
   const { engine } = setup();
   await patchRecord(engine, "p1", {
     memo: "keep",
-    representativeRecord: { rating: 5, review: "review" },
+    representativeReview: { rating: 5, text: "review" },
   });
   const first = await patchRecord(engine, "p1", {
-    representativeRecord: { rating: null },
+    representativeReview: { rating: null },
   });
-  assert.equal(first.representativeRecord?.review, "review");
+  assert.equal(first.representativeReview?.text, "review");
   assert.equal(first.memo, "keep");
   assert.equal(first.saved, false);
   const second = await patchRecord(engine, "p1", {
-    representativeRecord: { review: null, photoIds: [] },
+    representativeReview: { text: null, photoIds: [] },
   });
-  assert.equal(second.representativeRecord, null);
+  assert.equal(second.representativeReview, null);
   assert.equal(second.memo, "keep");
   await assert.rejects(
     patchRecord(engine, "p1", {
-      representativeRecord: { rating: 4.2 },
+      representativeReview: { rating: 4.2 },
     }),
     { code: "VALIDATION_FAILED" },
   );
@@ -817,26 +812,26 @@ test("partial record updates preserve omitted fields and normalize an empty repr
 test("representative reviews follow the policy: content required, emptied means deleted, ids and restrictions kept", async () => {
   const { engine } = setup();
   // A new review needs a rating, text or photo; whitespace-only text is none.
-  await assert.rejects(patchRecord(engine, "p4", { representativeRecord: { review: "   " } }), { code: "REVIEW_EMPTY" });
-  const written = await patchRecord(engine, "p4", { visitStatus: "visited", representativeRecord: { review: " 다시 가고 싶어요 " } });
-  const review = written.representativeRecord!;
-  assert.equal(review.review, "다시 가고 싶어요", "trimmed and normalized");
+  await assert.rejects(patchRecord(engine, "p4", { representativeReview: { text: "   " } }), { code: "REVIEW_EMPTY" });
+  const written = await patchRecord(engine, "p4", { visitStatus: "visited", representativeReview: { text: " 다시 가고 싶어요 " } });
+  const review = written.representativeReview!;
+  assert.equal(review.text, "다시 가고 싶어요", "trimmed and normalized");
   // Editing keeps the review id and its first-written time.
-  const edited = (await patchRecord(engine, "p4", { representativeRecord: { rating: 4 } })).representativeRecord!;
+  const edited = (await patchRecord(engine, "p4", { representativeReview: { rating: 4 } })).representativeReview!;
   assert.equal(edited.id, review.id);
-  assert.equal(edited.writtenAt, review.writtenAt);
+  assert.equal(edited.createdAt, review.createdAt);
   // Saving or a memo does not touch the review's feed time.
-  const saved = (await patchRecord(engine, "p4", { saved: true, memo: "창가 자리" })).representativeRecord!;
+  const saved = (await patchRecord(engine, "p4", { saved: true, memo: "창가 자리" })).representativeReview!;
   assert.equal(saved.updatedAt, edited.updatedAt);
   // Emptying deletes it; the rest of the record stays. Writing again is a new review.
-  const emptied = await patchRecord(engine, "p4", { representativeRecord: { rating: null, review: "", photoIds: [] } });
-  assert.equal(emptied.representativeRecord, null);
+  const emptied = await patchRecord(engine, "p4", { representativeReview: { rating: null, text: "", photoIds: [] } });
+  assert.equal(emptied.representativeReview, null);
   assert.deepEqual([emptied.saved, emptied.memo, emptied.visitStatus], [true, "창가 자리", "visited"]);
-  const again = (await patchRecord(engine, "p4", { representativeRecord: { rating: 5 } })).representativeRecord!;
+  const again = (await patchRecord(engine, "p4", { representativeReview: { rating: 5 } })).representativeReview!;
   assert.notEqual(again.id, review.id);
   // Lengths are code points after NFC: 2,000 emoji fit, the memo stops at 500.
-  await patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2000) } });
-  await assert.rejects(patchRecord(engine, "p4", { representativeRecord: { review: "😀".repeat(2001) } }), { code: "VALIDATION_FAILED" });
+  await patchRecord(engine, "p4", { representativeReview: { text: "😀".repeat(2000) } });
+  await assert.rejects(patchRecord(engine, "p4", { representativeReview: { text: "😀".repeat(2001) } }), { code: "VALIDATION_FAILED" });
   await assert.rejects(patchRecord(engine, "p4", { memo: "가".repeat(501) }), { code: "VALIDATION_FAILED" });
 });
 
@@ -848,21 +843,20 @@ test("signup enforces verification and current consent versions, creates an isol
   // Before signing up, places are public information only (policy).
   const guestView = engine.placeDetail("p1");
   assert.equal(guestView.myRecord, null);
-  assert.equal(guestView.savedMemberCount, null);
+  assert.equal(guestView.viewer, null);
+  const email = "new@example.com";
   const body = {
-    email: "new@example.com",
     username: "New.Surfer",
-    nickname: null,
-    acceptedConsents: consents.map((c) => ({ key: c.key, version: c.version })),
+    consents: consents.map((c) => ({ code: c.code, version: c.version })),
   };
   assert.throws(() => engine.completeSignup(body), { code: "SIGNUP_EMAIL_VERIFICATION_REQUIRED" });
-  const sent = engine.sendSignupCode(body.email);
+  const sent = engine.sendSignupCode(email);
   assert.ok(sent.challengeId);
   assert.throws(() => engine.verifySignupCode(sent.challengeId, "000000"), { code: "EMAIL_CODE_INVALID" });
   engine.verifySignupCode(sent.challengeId, DEMO_CODE);
   assert.throws(() => engine.verifySignupCode(sent.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" }, "a code works once");
   assert.throws(
-    () => engine.completeSignup({ ...body, acceptedConsents: [{ key: "privacy", version: "old" }] }),
+    () => engine.completeSignup({ ...body, consents: [{ code: "privacy", version: "old" }] }),
     { code: "SIGNUP_CONSENTS_CHANGED" },
   );
   assert.throws(() => engine.completeSignup({ ...body, username: "admin" }), { code: "USERNAME_INVALID" });
@@ -896,7 +890,7 @@ test("sign-up codes: 10 tries each, a new send replaces the code, 5 sends per 10
   // A new code starts over; the old challenge no longer works.
   const second = engine.sendSignupCode("try@example.com");
   assert.throws(() => engine.verifySignupCode(first.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" });
-  assert.deepEqual(engine.verifySignupCode(second.challengeId, DEMO_CODE), { verifiedEmail: "try@example.com" });
+  assert.deepEqual(engine.verifySignupCode(second.challengeId, DEMO_CODE), { email: "try@example.com", emailVerified: true });
   for (let i = 0; i < 3; i++) engine.sendSignupCode("TRY@example.com");
   assert.throws(() => engine.sendSignupCode("try@example.com"), { code: "EMAIL_CHALLENGE_RATE_LIMITED" });
   assert.ok(engine.sendSignupCode("other@example.com").challengeId, "counted per address");
@@ -907,7 +901,7 @@ test("name search returns matching locations, empty search results and consisten
   await patchRecord(engine, "p1", { saved: true });
   const page = engine.searchPlaces({ q: "오후" }).items;
   assert.equal(page.length, 1);
-  assert.equal(page[0].savedByMe, true);
+  assert.equal(page[0].viewer?.savedByMe, true);
   assert.ok(page[0].position.latitude);
   assert.deepEqual(engine.searchPlaces({ q: "없는장소" }).items, []);
   assert.throws(() => engine.searchPlaces({ q: "  " }).items, { code: "VALIDATION_FAILED" });
@@ -918,11 +912,11 @@ test("closed places leave search but stay reachable; suspended ones stay in sear
   assert.equal(engine.placeDetail("p8").place.businessStatus, "closed");
   assert.deepEqual(engine.searchPlaces({ q: "테이블" }).items, [], "closed: out of general search");
   assert.ok(engine.placeDetail("p8"), "closed: still reachable by link");
-  assert.deepEqual(engine.searchPlaces({ q: "뚝섬 피크닉" }).items.map((place) => place.businessStatus), ["suspended"]);
+  assert.deepEqual(engine.searchPlaces({ q: "뚝섬 피크닉" }).items.map((place) => place.businessStatus), ["temporarilyClosed"]);
 
   engine.logout();
   const [guest] = engine.searchPlaces({ q: "오후" }).items;
-  assert.deepEqual([guest.savedByMe, guest.savedByFollowing, guest.savedMemberCount], [false, false, null]);
+  assert.equal(guest.viewer, null);
   assert.deepEqual(engine.followingPlacesInArea({
     bounds: { south: -90, north: 90, west: -180, east: 180 }, center: { latitude: 0, longitude: 0 }, limit: 10,
   }), { items: [], truncated: false });

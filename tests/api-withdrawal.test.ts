@@ -51,7 +51,7 @@ test("a withdrawn account is hidden from other members", async () => {
   // Another member signs up and looks for the withdrawn profile.
   engine.startNewSignup();
   engine.verifySignupCode(engine.sendSignupCode("watcher@example.com").challengeId, DEMO_CODE);
-  engine.completeSignup({ email: "", username: "watcher", nickname: null, acceptedConsents: consents.map(({ key, version }) => ({ key, version })) });
+  engine.completeSignup({ username: "watcher", consents: consents.map(({ code, version }) => ({ code, version })) });
   await accounts.session();
   await assert.rejects(profiles.get(demoId), fails("NOT_FOUND"));
   assert.deepEqual((await profiles.search("slow")).items, []);

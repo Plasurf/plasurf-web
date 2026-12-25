@@ -1,36 +1,45 @@
-import type { ConsentItem, PlaceRecord, Session } from "../../data/types";
-import { demoProfile, feed, friends, seedRecords } from "../data";
+import type * as Api from "../../api/contract";
+import { avatarUrls, demoProfile, feed, friends, seedRecords } from "../data";
 import { suggestedFeed } from "../suggestions";
-import type { FollowRequest, MyProfile, ReportReason, ReportTarget } from "../../data/types";
 import { connectionProfiles } from "../connections";
-import { type StoredPost } from "../posts";
+import { placePhotoUrls } from "../catalog";
+import { postPhotoUrls } from "../posts";
 import { seedTime } from "../seed-time";
+import type { SeedReview, StoredMedia, StoredPost, StoredProfile, StoredRecord, StoredSession } from "./model";
 
-export const sampleReviews = [...feed, ...suggestedFeed];
+export const sampleReviews: SeedReview[] = [...feed, ...suggestedFeed];
 export const otherProfiles = connectionProfiles;
 
+/** Seed images by media id (place photos, avatars, post photos): served like uploads. */
+export const seedMediaUrls: Record<string, string> = Object.fromEntries([
+  ...Object.entries(placePhotoUrls),
+  ...Object.entries(avatarUrls),
+  ...Object.entries(postPhotoUrls),
+]);
+
+/** The saved data's format: saves of another one start over from the seed. */
+export const DATABASE_VERSION = 2;
+
 export const STORAGE_KEY = "plasurf.prototype.v1";
-export const consents: ConsentItem[] = [
+/** The consent documents a sign-up needs, current versions (API: SignupSession.requiredConsents). */
+export const consents: Api.ConsentDocument[] = [
   {
-    key: "termsOfService",
+    code: "termsOfService",
     version: "2026-11",
     title: "서비스 이용약관",
-    url: "/legal/termsOfService/2026-11",
-    required: true,
+    documentUrl: "/legal/termsOfService/2026-11",
   },
   {
-    key: "privacy",
+    code: "privacy",
     version: "2026-11",
     title: "개인정보 수집 및 이용",
-    url: "/legal/privacy/2026-11",
-    required: true,
+    documentUrl: "/legal/privacy/2026-11",
   },
   {
-    key: "locationInformation",
+    code: "locationInformation",
     version: "2026-11",
     title: "위치정보 이용약관",
-    url: "/legal/locationInformation/2026-11",
-    required: true,
+    documentUrl: "/legal/locationInformation/2026-11",
   },
 ];
 /**
@@ -80,8 +89,8 @@ export type Account = {
   ownerId?: string;
   /** The profile a new sign-in starts with (owner entries); its own profile when unset. */
   defaultProfileId?: string;
-  profile: MyProfile;
-  records: Record<string, PlaceRecord>;
+  profile: StoredProfile;
+  records: Record<string, StoredRecord>;
   followingIds: string[];
   closeFriendIds: string[];
   blockedIds: string[];
@@ -98,7 +107,7 @@ export type StoredFollowRequest = {
   id: string;
   senderId: string;
   recipientId: string;
-  state: FollowRequest["status"];
+  status: Api.FollowRequest["status"];
   createdAt: string;
   /** Decided by the recipient (not by turning public): keeps its notification. */
   decidedByRecipient?: true;
@@ -108,46 +117,39 @@ export type StoredFollowRequest = {
 export type StoredReport = {
   id: string;
   reporterId: string;
-  target: ReportTarget;
+  targetType: Api.ReportCreate["targetType"];
+  targetId: string;
   /** The content version the reporter saw. */
   version: string;
-  reason: ReportReason;
-  note: string | null;
+  reason: Api.ReportReason;
+  description: string | null;
   createdAt: string;
 };
-/**
- * A representative review's version: the one its author edits and deletes
- * with (expectedReview) and the one readers report (one review, one version).
- * Reviews kept before versions existed count as the first version.
- */
-export function reviewVersion(review: { version?: string } | null | undefined) {
-  return review?.version ?? "1";
-}
-
 /** A short opaque version for content without its own revision counter. */
 export const contentVersion = (content: string) => {
   let hash = 5381;
   for (const char of content) hash = (hash * 33 + char.codePointAt(0)!) >>> 0;
   return hash.toString(36);
 };
-export const REPORT_REASONS: ReportReason[] = ["spam", "harassment", "hate", "sexualContent", "impersonation", "other"];
+export const REPORT_REASONS: Api.ReportReason[] = ["spam", "harassment", "hate", "sexualContent", "impersonation", "other"];
 // Mock members other than the demo accounts that keep their profile private:
 // following them sends a request that stays pending.
 export const privateMockProfiles = new Set(["suggested-taeo"]);
 // Requests waiting for the demo profile; listed while it is private and
 // approved automatically when it turns public again (policy).
 export const seedFollowRequests = (): StoredFollowRequest[] => [
-  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, state: "pending", createdAt: seedTime("2026-12-02T09:30:00Z") },
-  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, state: "pending", createdAt: seedTime("2026-12-01T13:10:00Z") },
+  { id: "request-seed-1", senderId: "member-61", recipientId: demoProfile.id, status: "pending", createdAt: seedTime("2026-12-02T09:30:00Z") },
+  { id: "request-seed-2", senderId: "member-74", recipientId: demoProfile.id, status: "pending", createdAt: seedTime("2026-12-01T13:10:00Z") },
 ];
 export type StoredPostKey = { placeId: string; text: string; photoIds: string[]; postId: string; createdAt: string };
 
 export type Database = {
-  version: 1;
-  media: Record<string, { profileId: string; url: string }>;
+  version: typeof DATABASE_VERSION;
+  /** Uploaded images by media id. */
+  media: Record<string, StoredMedia>;
   posts: StoredPost[];
   accounts: Record<string, Account>;
-  session: Session;
+  session: StoredSession;
   identity: string;
   verifiedEmail: string | null;
   /** The active sign-up code; a new send replaces it, success uses it up. */
@@ -176,7 +178,7 @@ export type Database = {
   /** Failed password sign-ins by address (lower case), for the attempt limit. */
   loginFailures?: Record<string, { count: number; blockedUntil: number }>;
   /** Edits to seeded reviews (Mock panel: a friend edits a review), by review id. */
-  reviewEdits?: Record<string, { review: string; updatedAt: string; version: string }>;
+  reviewEdits?: Record<string, { text: string; updatedAt: string; version: string }>;
   /** Deleted profiles by id, with their account: their tokens answer PROFILE_UNAVAILABLE. */
   deletedProfiles?: Record<string, string>;
   /**
@@ -207,7 +209,7 @@ export type OutboxMail = {
   link?: string;
 };
 
-export type OAuthProvider = "kakao" | "naver" | "google";
+export type OAuthProvider = Api.OAuthProvider;
 /** A code for an account action (withdrawal). */
 export type StoredChallenge = { id: string; accountId: string; email: string; expiresAt: number; attempts: number };
 
@@ -237,14 +239,14 @@ export const initialDevSettings = (): DevSettings => ({
 });
 export type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 export const expires = (now = Date.now()) => new Date(now + 86_400_000).toISOString();
-export const memberSession = (id: string, profileId: string, now = Date.now()): Session => ({
+export const memberSession = (id: string, profileId: string, now = Date.now()): StoredSession => ({
   state: "authenticated",
   accountId: id,
   profileId,
   expiresAt: expires(now),
 });
 export const initial = (): Database => ({
-  version: 1,
+  version: DATABASE_VERSION,
   media: {},
   posts: [],
   accounts: {
