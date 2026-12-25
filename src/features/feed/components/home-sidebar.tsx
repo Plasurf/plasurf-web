@@ -31,7 +31,8 @@ export function HomeSidebar({
       query.data ? [[query.data.profile.id, query.data]] : [],
     ),
   );
-  const loaded = candidates.isSuccess && suggestions.every((query) => query.isSuccess) && relations.loaded;
+  // Shown once everything has answered: one person failing leaves the others listed.
+  const loaded = candidates.isSuccess && suggestions.every((query) => !query.isPending) && relations.settled;
   const error =
     (candidates.error ?? suggestions.find((query) => query.error)?.error ?? relations.error ?? followMutation.error)
       ?.message ?? "";
@@ -99,7 +100,10 @@ export function HomeSidebar({
       <button
         onClick={() => {
           followMutation.reset();
-          suggestions.forEach((query) => void query.refetch());
+          // Whatever failed: the list itself, a person, or a relationship.
+          if (candidates.error) void candidates.refetch();
+          suggestions.forEach((query) => query.error && void query.refetch());
+          relations.retry();
         }}
       >
         다시 불러오기

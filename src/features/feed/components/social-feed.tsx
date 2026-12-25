@@ -55,7 +55,8 @@ export function SocialFeed() {
             )}
           </div>
         )}
-        {!busy && !error && hasEntries && (
+        {/* Only once the last page is in: before that 더 보기 still has more. */}
+        {!busy && !error && hasEntries && !more.hasNextPage && (
           <div className="feed-end">
             <CheckCircle2 size={42} strokeWidth={1.2} />
             <h2>오늘의 취향을 모두 둘러봤어요</h2>

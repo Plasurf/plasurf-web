@@ -29,20 +29,25 @@ export function CloseFriendsPanel({ profileId, active }: { profileId: string; ac
   const following = useProfileConnections(active ? profileId : "", "following");
   const closeFriends = useCloseFriends(active);
   const toggle = useSetCloseFriend();
-  const [pendingId, setPendingId] = useState<string>();
+  // Everyone with a change on its way: one finishing leaves the others locked.
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const people = following.data?.pages.flatMap((page) => page.items) ?? [];
   const chosen = new Set(closeFriends.data?.map(({ id }) => id));
 
   async function flip(person: ProfileRef) {
     const closeFriend = !chosen.has(person.id);
-    setPendingId(person.id);
+    setPending((now) => new Set(now).add(person.id));
     try {
       await toggle.mutateAsync({ profileId: person.id, closeFriend });
       notify(closeFriend ? "친한 친구로 지정했어요." : "친한 친구에서 뺐어요.");
     } catch (error) {
       notify((error as Error).message, true);
     } finally {
-      setPendingId(undefined);
+      setPending((now) => {
+        const next = new Set(now);
+        next.delete(person.id);
+        return next;
+      });
     }
   }
 
@@ -69,7 +74,7 @@ export function CloseFriendsPanel({ profileId, active }: { profileId: string; ac
                   className={`${styles.toggle} ${on ? styles.on : ""}`}
                   aria-pressed={on}
                   aria-label={`${person.username} 친한 친구${on ? "에서 빼기" : "로 지정"}`}
-                  disabled={pendingId === person.id}
+                  disabled={pending.has(person.id)}
                   onClick={() => void flip(person)}
                 >
                   <Star size={15} fill={on ? "currentColor" : "none"} aria-hidden="true" />
