@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,7 +23,12 @@ export function useSignup() {
   );
   const verifyEmail = useVerifyEmail();
   const context = contextQuery.data;
-  const [step, setStep] = useState(0);
+  // The step lives in the address (/signup, ?step=2, ?step=3) so Back goes to
+  // the previous step instead of leaving the sign-up.
+  const params = useSearchParams();
+  const step = stepOf(params.get("step"));
+  // The step this visit started on: history below it is not ours to go back into.
+  const entry = useRef(step);
   const form = useForm<SignupFormValues>({
     resolver: zodResolver(signupFormSchema),
     defaultValues: { email: "", code: "", username: "", nickname: "", password: "", passwordConfirm: "" },
@@ -53,6 +58,27 @@ export function useSignup() {
     }
     if (context?.verifiedEmail) setValue("email", context.verifiedEmail);
   }, [ready, session.state, router, context?.verifiedEmail, setValue]);
+  /**
+   * Moves to a step: forward adds a history entry; back returns through the
+   * entries this visit added, so the browser's Back and 이전 agree.
+   */
+  function setStep(next: number) {
+    if (next === step) return;
+    if (next > step) router.push(stepPath(next), { scroll: false });
+    else if (next >= entry.current) window.history.go(next - step);
+    else {
+      entry.current = next;
+      router.replace(stepPath(next), { scroll: false });
+    }
+  }
+  // A later step needs what the earlier ones gave: a verified email, then a
+  // username (kept only in this page; gone after a reload). Otherwise go back.
+  const reachable = !contextQuery.isSuccess || contextQuery.isFetching ? step : !verified ? 0 : step === 2 && !username ? 1 : step;
+  useEffect(() => {
+    if (reachable === step) return;
+    entry.current = Math.min(entry.current, reachable);
+    router.replace(stepPath(reachable), { scroll: false });
+  }, [reachable, step, router]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -77,3 +103,12 @@ export function useSignup() {
 }
 
 export type Signup = ReturnType<typeof useSignup>;
+
+/** ?step=2 and ?step=3 are the 2nd and 3rd steps; anything else the first. */
+function stepOf(value: string | null) {
+  return value === "2" ? 1 : value === "3" ? 2 : 0;
+}
+
+function stepPath(step: number) {
+  return step === 0 ? "/signup" : `/signup?step=${step + 1}`;
+}
