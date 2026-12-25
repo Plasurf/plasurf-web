@@ -32,6 +32,13 @@ function useEngine() {
 
 const fails = (code: string) => (error: unknown) => error instanceof DataError && error.code === code;
 
+test("one's own profile or content is not reported: 403 FORBIDDEN before the version is compared", async () => {
+  useEngine();
+  const me = await profiles.me();
+  await assert.rejects(safety.report({ target: { kind: "profile", profileId: me.id }, version: "not-checked", reason: "spam" }), fails("FORBIDDEN"));
+  setMockEngine(undefined);
+});
+
 test("reports use the version that comes with the content", async () => {
   useEngine();
   const [review] = (await records.friendsReviews("p1")).items;

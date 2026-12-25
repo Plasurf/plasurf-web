@@ -42,9 +42,10 @@ export abstract class SafetyStore extends RelationshipsStore {
     if (!REPORT_REASONS.includes(reason))
       throw new DataError("VALIDATION_FAILED", "신고 사유를 골라 주세요.", "invalid");
     if (textLength(text) > MAX_REPORT_NOTE) throw tooLong("추가 설명은", MAX_REPORT_NOTE);
+    // Readable first (404), then not one's own (403), then the version (409).
     const current = this.reportable(account, target);
     if (current.authorId === account.profile.id)
-      throw new DataError("REPORT_OWN_CONTENT", "내 프로필이나 내가 쓴 글은 신고할 수 없어요.", "invalid");
+      throw new DataError("FORBIDDEN", "내 프로필이나 내가 쓴 글은 신고할 수 없어요.", "forbidden");
     // The reporter must have seen the current content.
     if (current.version !== version)
       throw new DataError("REPORT_CONTENT_CHANGED", "보고 있던 내용이 그사이 바뀌었어요. 최신 내용을 확인한 뒤 다시 신고해 주세요.", "conflict");

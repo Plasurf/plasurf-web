@@ -121,7 +121,7 @@ test("reports are tied to the content version the reporter saw", async () => {
   const friend = { targetType: "profile", targetId: "friend-1" } as const;
   const friendVersion = store.reportSnapshot(friend).version;
   fails(() => store.report({ ...friend, version: friendVersion, reason: "nope" as never }), "VALIDATION_FAILED");
-  fails(() => store.report({ targetType: "profile", targetId: "profile-demo", version: "1", reason: "spam" }), "REPORT_OWN_CONTENT");
+  fails(() => store.report({ targetType: "profile", targetId: "profile-demo", version: "1", reason: "spam" }), "FORBIDDEN", "forbidden");
   store.report({ ...friend, version: friendVersion, reason: "impersonation" });
 });
 

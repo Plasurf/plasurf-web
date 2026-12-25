@@ -150,7 +150,7 @@ export abstract class AccountsStore extends StoreCore {
     const token = `reset-${crypto.randomUUID()}`;
     const expiresAt = Math.min(now + RESET_LINK_MINUTES * 60_000, deadline);
     this.db.resetLinks[token] = { accountId, expiresAt, used: false, sentAt: now };
-    this.db.dev?.outbox.push({ id: `mail-${crypto.randomUUID()}`, to: account.email, code: "", sentAt: now, expiresAt, purpose: "passwordReset", link: `/password/reset?token=${token}` });
+    this.db.dev?.outbox.push({ id: `mail-${crypto.randomUUID()}`, to: account.email, code: "", sentAt: now, expiresAt, purpose: "passwordReset", link: `/password/reset#token=${token}` });
     this.persist();
   }
 

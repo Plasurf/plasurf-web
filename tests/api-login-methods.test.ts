@@ -28,7 +28,8 @@ function useEngine() {
 const fails = (code: string) => (error: unknown) => error instanceof DataError && error.code === code;
 const resultOf = (url: string) => new URLSearchParams(url.split("?")[1]).get("result");
 const lastLink = (engine: MockEngine) => engine.devSnapshot().outbox.find((mail) => mail.purpose === "passwordReset");
-const tokenOf = (link?: string) => new URLSearchParams(link?.split("?")[1]).get("token") ?? "";
+// Mailed links carry the token after `#` (API: 비밀번호 설정 링크).
+const tokenOf = (link?: string) => new URLSearchParams(link?.split("#")[1]).get("token") ?? "";
 
 test("email and password sign-in; a wrong pair is one answer", async () => {
   const engine = useEngine();

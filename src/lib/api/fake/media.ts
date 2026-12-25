@@ -3,6 +3,7 @@ import { imageProblem } from "../../data/media";
 import type { MockEngine } from "../../mock/engine";
 import { accessPaths } from "../../mock/store/model";
 import { requireMember } from "./params";
+import type * as Api from "../contract";
 import { route } from "./router";
 
 // Member images in the fake server. The store answers with { id, accessPath }
@@ -51,9 +52,13 @@ route("post", "/media/uploads", ({ engine, body }) => {
     mediaId,
     status: "pending" as const,
     upload: {
-      method: "PUT",
+      method: "PUT" as const,
       url: `${FAKE_STORAGE}${mediaId}`,
-      headers: { "Content-Type": body.contentType },
+      // The two headers a signed upload carries (API: 이미지 업로드 공통 규약).
+      headers: {
+        "Content-Type": body.contentType as Api.UploadTarget["headers"]["Content-Type"],
+        "x-goog-content-length-range": "1,20971520" as const,
+      },
       expiresAt: new Date(Date.now() + UPLOAD_MINUTES * 60_000).toISOString(),
     },
   };

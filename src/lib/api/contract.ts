@@ -1,6 +1,6 @@
 // The member API contract the web uses, written here by hand from the spec
 // (plasurf-docs design/api: the API documents and openapi/member*.yaml).
-// Spec checked against: plasurf-docs c6fb5fa (2026-12-25).
+// Spec checked against: plasurf-docs c22ee3f (2026-12-26).
 //
 // Only what the web calls or the fake server answers is here, under the
 // spec's names. When the spec changes, compare it with this file and update
@@ -317,9 +317,13 @@ export type MediaUploadRequest = {
 };
 
 export type UploadTarget = {
-  method: string;
+  method: "PUT";
   url: string;
+  /** Sent as they are with the upload: the server signed both. */
   headers: {
+    "Content-Type": "image/jpeg" | "image/png" | "image/webp";
+    /** The least and most bytes, both allowed. */
+    "x-goog-content-length-range": "1,20971520";
     [key: string]: string;
   };
   expiresAt: string;
