@@ -96,8 +96,8 @@ test("place search: exact name, then prefix, then the rest, each in code point o
   useEngine();
   const ids = async (q: { q?: string; categoryCode?: string }) =>
     (await ok(api.GET("/places", { params: { query: q } }))).items.map(({ id }) => id);
-  assert.deepEqual(await ids({ q: "서울" }), ["p5", "p2"]);
-  assert.deepEqual(await ids({ q: "성수" }), ["p9", "p3"]);
+  assert.deepEqual(await ids({ q: "서울" }), ["p5", "p22", "p2"]);
+  assert.deepEqual(await ids({ q: "성수" }), ["p19", "p20", "p9", "p3"]);
   assert.deepEqual(await ids({ categoryCode: "cafe" }), ["p15", "p9", "p1", "p6", "p2"]);
   assert.deepEqual(await ids({ categoryCode: "" }), [], "an empty category is a code no place has");
   setMockEngine(undefined);
@@ -111,9 +111,9 @@ test("map: nearest first with longitude scaled by latitude; the category narrows
   const ids = (await area({})).items.map(({ id }) => id);
   // p11 is nearer on raw degrees, p10 once longitude is scaled.
   assert.ok(ids.indexOf("p10") < ids.indexOf("p11"));
-  const parks = await area({ categoryCode: "park", limit: 1 });
-  assert.deepEqual(parks.items.map(({ id }) => id), ["p5"]);
-  assert.equal(parks.truncated, true);
+  const culture = await area({ categoryCode: "culture", limit: 1 });
+  assert.deepEqual(culture.items.map(({ id }) => id), ["p5"]);
+  assert.equal(culture.truncated, true);
 
   const scale = Math.cos((center.latitude * Math.PI) / 180);
   const distance = (id: string) =>
