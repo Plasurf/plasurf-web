@@ -9,7 +9,7 @@ import { useAuthState, useRefreshSession } from "@/features/auth/hooks";
 import { takeReturnPath } from "@/features/auth/return-path";
 import { useSignupContext, useVerifyEmail } from "@/features/auth/queries";
 import { useUIStore } from "@/shared/ui/provider";
-import { DataError } from "@/lib/data/errors";
+import { DataError, isDataError } from "@/lib/data/errors";
 import type { ConsentItem } from "@/lib/data/types";
 import { keys } from "@/shared/query/keys";
 
@@ -82,21 +82,41 @@ export function useSignup() {
     entry.current = Math.min(entry.current, reachable);
     router.replace(stepPath(reachable), { scroll: false });
   }, [reachable, step, router]);
+  /** The email step again: the code is spent, the address editable (API: 가입 완료 조건). */
+  function verifyAgain(message: string) {
+    setError(message);
+    setStep(0);
+    setSent(false);
+    setVerified(false);
+    setValue("code", "");
+    void client.invalidateQueries({ queryKey: keys.signupContexts() });
+  }
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
     try {
       await action();
     } catch (e) {
-      if (e instanceof DataError && e.code === "SIGNUP_EMAIL_IN_USE") {
-        // Found once the code matched, or taken by another sign-up before completing:
-        // either way the code is spent and the email step starts again with the address editable.
-        setError("이미 가입된 이메일이에요.");
-        setStep(0);
-        setSent(false);
-        setVerified(false);
-        setValue("code", "");
+      const code = e instanceof DataError ? e.code : "";
+      if (code === "SIGNUP_EMAIL_IN_USE")
+        // Found once the code matched, or taken by another sign-up before completing.
+        verifyAgain("이미 가입된 이메일이에요.");
+      else if (code === "SIGNUP_EMAIL_VERIFICATION_REQUIRED")
+        // The check is gone (a new code for another address, elsewhere): verify again.
+        verifyAgain("이메일 확인이 필요해요. 인증 코드를 다시 받아 주세요.");
+      else if (code === "SIGNUP_CONSENTS_CHANGED") {
+        // Newer documents: read them and agree again, nothing ticked.
+        setAccepted([]);
+        setError("필수 동의 항목이 바뀌었어요. 내용을 확인하고 다시 동의해 주세요.");
         void client.invalidateQueries({ queryKey: keys.signupContexts() });
+      } else if (code === "SIGNUP_SESSION_UNAVAILABLE" || isDataError(e, "unavailable")) {
+        // No answer, or the sign-up is gone: the session says whether it went
+        // through (a lost answer, a second click) or ran out (30 minutes).
+        const now = await refresh().catch(() => null);
+        if (now?.state === "authenticated") notify("반가워요! 첫 번째 장소를 발견해 보세요.");
+        else if (now?.state === "anonymous") notify("가입 시간이 지났어요. 처음부터 다시 시작해 주세요.", true);
+        else setError((e as Error).message);
+        // Signed in or out, the effect above moves on (home, or the login screen).
       } else setError((e as Error).message);
     } finally {
       setBusy(false);
