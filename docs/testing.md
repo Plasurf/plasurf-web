@@ -61,21 +61,10 @@ await page.reload();
 
 ## 로컬에서 Chrome으로 e2e 돌리기
 
-Playwright용 Chromium을 설치하지 않았다면, 설치된 Chrome을 쓰는 임시 설정으로 실행할 수 있다. 설정 파일은 커밋하지 않는다.
-
-```ts
-// .pw-chrome.config.ts (임시)
-import base from "./playwright.config";
-import { defineConfig } from "@playwright/test";
-export default defineConfig({
-  ...base,
-  projects: base.projects!.map((p) => ({ ...p, use: { ...p.use, channel: "chrome" } })),
-});
-```
+Playwright용 Chromium을 설치하지 않았다면 `PLAYWRIGHT_CHANNEL=chrome`으로 설치된 Chrome을 쓴다.
 
 ```sh
-pnpm build && npx playwright test -c .pw-chrome.config.ts
-rm .pw-chrome.config.ts
+pnpm build && PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e
 ```
 
 e2e는 빌드 결과를 3010 포트에서 직접 띄우고 끝나면 닫는다. 개발 서버(3000)를 재사용하거나 종료하지 않는다.
