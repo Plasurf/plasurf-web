@@ -141,7 +141,7 @@ export function ResetPasswordScreen() {
 /**
  * The token of a mailed link (API: 비밀번호 설정 링크): `#token=` in the
  * address, read once, kept in memory and taken out of the address so it is
- * not left in history or shared. A `?token=` link sent earlier still works.
+ * not left in history or shared.
  * null until read (the first render has no address on the server).
  */
 function useLinkToken() {
@@ -151,10 +151,9 @@ function useLinkToken() {
   const taken = useRef<string | null>(null);
   useEffect(() => {
     const url = new URL(window.location.href);
-    const value = taken.current ?? new URLSearchParams(url.hash.slice(1)).get("token") ?? url.searchParams.get("token") ?? "";
+    const value = taken.current ?? new URLSearchParams(url.hash.slice(1)).get("token") ?? "";
     taken.current = value;
     url.hash = "";
-    url.searchParams.delete("token");
     window.history.replaceState(window.history.state, "", url);
     // Read from the address once, after the first render (none on the server).
     setToken(value);
