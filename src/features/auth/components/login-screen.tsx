@@ -1,6 +1,6 @@
 "use client";
 import { useUIStore } from "@/shared/ui/provider";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { accounts } from "@/lib/data/accounts";
@@ -8,7 +8,7 @@ import { DataError, isDataError } from "@/lib/data/errors";
 import { useCountdown } from "@/shared/ui/use-countdown";
 import type { OAuthProvider } from "@/lib/data/types";
 import { routes } from "@/shared/routes";
-import { useRefreshSession } from "../hooks";
+import { useAuthState, useRefreshSession } from "../hooks";
 import { PROVIDERS } from "../providers";
 import { takeReturnPath } from "../return-path";
 import { AuthFrame } from "./auth-frame";
@@ -27,6 +27,11 @@ export function LoginScreen() {
   const [error, setError] = useState("");
   // The API's attempt limit: wait the seconds its Retry-After says.
   const waiting = useCountdown();
+  // Already signed in (Back after a login, a bookmark): go on instead of a second login.
+  const { ready, session } = useAuthState();
+  useEffect(() => {
+    if (ready && session.state === "authenticated" && busy === null) router.replace(takeReturnPath() ?? "/");
+  }, [ready, session.state, busy, router]);
 
   async function social(provider: OAuthProvider) {
     setBusy(provider);

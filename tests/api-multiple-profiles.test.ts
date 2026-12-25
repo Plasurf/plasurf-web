@@ -4,7 +4,7 @@ import { DEMO_CODE, MockEngine } from "../src/lib/mock/engine";
 import { setMockEngine } from "../src/lib/mock/instance";
 import { API_BASE_URL } from "../src/lib/api/client";
 import { fakeFetch } from "../src/lib/api/fake/server";
-import { forgetAccess, refreshAccess, tabProfileId } from "../src/lib/api/session";
+import { forgetAccess, refreshAccess, setAccess, tabProfileId } from "../src/lib/api/session";
 import { accounts } from "../src/lib/data/accounts";
 import { profiles } from "../src/lib/data/profiles";
 import { records } from "../src/lib/data/records";
@@ -181,6 +181,25 @@ test("the deleted profile's token is refused on public routes too, and a stale r
   assert.notEqual(renewed?.profileId, second.id);
   assert.equal((await profiles.me()).username, "slow.surfer");
   assert.notEqual(tabProfileId(), second.id);
+  setMockEngine(undefined);
+});
+
+test("a tab left on another account's profile renews on the default one (404, not an error)", async () => {
+  useEngine();
+  await accounts.session();
+  // Another account's profile, or none: 404 (a deleted one of mine is the 409 above).
+  for (const profileId of ["member-61", "no-such-profile"]) {
+    const renewal = await fakeFetch(new Request(`${API_BASE_URL}/auth/session/refresh`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profileId }),
+    }));
+    assert.equal(renewal.status, 404);
+  }
+  // The tab kept X's profile after signing out and in as Y elsewhere.
+  setAccess({ accessToken: "stale", expiresAt: new Date(0).toISOString(), profileId: "member-61" });
+  const renewed = await refreshAccess();
+  assert.ok(renewed && renewed.profileId !== "member-61");
+  assert.equal(tabProfileId(), renewed.profileId);
+  assert.equal((await profiles.me()).username, "slow.surfer");
   setMockEngine(undefined);
 });
 

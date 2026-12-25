@@ -6,7 +6,7 @@ import type { Signup } from "../use-signup";
 
 /** Step 3: required consents, then create the account. */
 export function SignupConsentStep({ signup }: { signup: Signup }) {
-  const { refresh, notify, router, context, setStep, email, username, nickname, accepted, setAccepted, busy, error, setLegal, run } = signup;
+  const { refresh, notify, context, setStep, email, username, nickname, accepted, setAccepted, busy, error, setLegal, run } = signup;
   const consents = context?.requiredConsents ?? [];
   // With no required documents there is nothing to tick: no "agree to all" shown checked.
   const allAccepted = consents.length > 0 && accepted.length === consents.length;
@@ -28,7 +28,7 @@ export function SignupConsentStep({ signup }: { signup: Signup }) {
           });
           await refresh();
           notify("반가워요! 첫 번째 장소를 발견해 보세요.");
-          router.replace("/");
+          // Signed in now: the sign-up screen moves on (useSignup), back where the guest chose to log in.
         });
       }}
     >

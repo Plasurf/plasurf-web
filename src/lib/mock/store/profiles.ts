@@ -215,14 +215,17 @@ export abstract class ProfilesStore extends AccountsStore {
 
   /**
    * Picks the profile a token is renewed for (POST /auth/session/refresh):
-   * the asked one while it is the account's, the default without one.
+   * the asked one while it is the account's, the default without one. A
+   * deleted profile of the account is 409; another account's or none, 404.
    */
   selectProfile(profileId?: string) {
     const session = this.db.session;
     if (session.state !== "authenticated") return;
     const chosen = profileId ?? this.defaultProfileId(session.accountId);
-    if (!this.profileKeys(session.accountId).some((key) => this.db.accounts[key].profile.id === chosen))
-      throw profileUnavailable();
+    if (!this.profileKeys(session.accountId).some((key) => this.db.accounts[key].profile.id === chosen)) {
+      if (this.profileDeleted(session.accountId, chosen)) throw profileUnavailable();
+      throw new DataError("NOT_FOUND", "프로필을 찾을 수 없어요.", "notFound");
+    }
     this.db.session = { ...session, profileId: chosen };
     this.persist();
   }
