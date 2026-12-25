@@ -40,8 +40,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     path.startsWith("/legal/");
   const home = path === "/" || path === "/feed";
   const editor = path === "/posts/new" || /^\/places\/[^/]+\/(review|posts\/new|posts\/[^/]+\/edit)$/.test(path);
-  // Guests may browse public pages (explore, a place's page); the rest asks to log in.
-  const guest = ready && session.state === "anonymous" && isPublicPath(path);
+  // Guests may browse public pages (explore, a place's page); the rest asks to
+  // log in. A sign-up left half way (its session lasts 30 minutes) browses as a
+  // guest too; member pages send it back to the sign-up.
+  const guest = ready && session.state !== "authenticated" && isPublicPath(path);
   useEffect(() => {
     if (ready && !authPage && !guest && session.state !== "authenticated")
       router.replace(session.state === "signupRequired" ? "/signup" : "/login");

@@ -6,6 +6,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signupFormSchema, type SignupFormValues } from "@/features/auth/forms";
 import { useAuthState, useRefreshSession } from "@/features/auth/hooks";
+import { takeReturnPath } from "@/features/auth/return-path";
 import { useSignupContext, useVerifyEmail } from "@/features/auth/queries";
 import { useUIStore } from "@/shared/ui/provider";
 import { DataError } from "@/lib/data/errors";
@@ -53,7 +54,9 @@ export function useSignup() {
   useEffect(() => {
     if (!ready) return;
     if (session.state !== "signupRequired") {
-      router.replace(session.state === "authenticated" ? "/" : "/login");
+      // Signed in (the sign-up just finished, or opened when already a member):
+      // back where the guest chose to log in, as after a login.
+      router.replace(session.state === "authenticated" ? takeReturnPath() ?? "/" : "/login");
       return;
     }
     if (context?.verifiedEmail) setValue("email", context.verifiedEmail);

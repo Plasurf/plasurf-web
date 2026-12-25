@@ -74,14 +74,21 @@ async function requestRefresh(): Promise<AccessSession | null> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(profileId ? { profileId } : {}),
   }));
-  // This tab's profile was deleted: go on with the default profile.
-  if (response.status === 409 && profileId) {
+  // This tab's profile was deleted (409), or is not this account's (404: the
+  // tab kept another account's profile after a sign-out and a new sign-in):
+  // go on with the default profile. Only a deletion is worth telling.
+  if ((response.status === 409 || response.status === 404) && profileId) {
     rememberTabProfile(null);
     const fallback = await requestRefresh();
-    if (fallback) announceProfileFallback(profileId, fallback.profileId);
+    if (fallback && response.status === 409) announceProfileFallback(profileId, fallback.profileId);
     return fallback;
   }
-  if (response.status === 401 || response.status === 409) return null;
+  // No session: the tab's profile ends with it, so the next sign-in starts on the default.
+  if (response.status === 401) {
+    rememberTabProfile(null);
+    return null;
+  }
+  if (response.status === 409) return null;
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     throw new DataError(body?.code ?? "UNEXPECTED_ERROR", body?.message ?? "요청을 처리하지 못했어요.", "unavailable");
