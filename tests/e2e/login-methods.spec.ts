@@ -21,7 +21,11 @@ test("signing in with email and password, and resetting it from the mailed link"
   await page.getByRole("button", { name: "링크 받기" }).click();
   await expect(page.getByText("가입된 이메일이라면", { exact: false })).toBeVisible();
   const link = await page.evaluate(() => window.__plasurfStore!.devSnapshot().outbox.find((mail) => mail.purpose === "passwordReset")?.link);
+  // The token rides in the fragment (never sent to servers) and leaves the address once read.
+  expect(link).toContain("/password/reset#token=");
   await page.goto(link!);
+  await expect(page.getByLabel("새 비밀번호", { exact: true })).toBeVisible();
+  expect(page.url()).not.toContain("token");
   await page.getByLabel("새 비밀번호", { exact: true }).fill("my new password");
   await page.getByLabel("새 비밀번호 확인").fill("my new password");
   await page.getByRole("button", { name: "비밀번호 바꾸기" }).click();
