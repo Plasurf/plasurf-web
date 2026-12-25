@@ -636,7 +636,7 @@ test("photo attachments reject unknown, duplicate and another account's media", 
   );
 });
 
-test("media upload: JPEG, PNG, WebP and HEIC up to 20MB, checked by content; no GIF or animation", async () => {
+test("media upload: JPEG, PNG, WebP up to 20MB, checked by content; no GIF, animation or HEIC", async () => {
   const { engine } = setup();
   await assert.rejects(engine.uploadMedia(new File([], "empty.png", { type: "image/png" })), { code: "IMAGE_INVALID" });
   const bytes = (text: string, size = 64) => {
@@ -653,13 +653,19 @@ test("media upload: JPEG, PNG, WebP and HEIC up to 20MB, checked by content; no 
     // A GIF renamed as PNG is caught by its content.
     [new File([bytes("GIF89a")], "photo.png", { type: "image/png" }), "IMAGE_ANIMATED"],
     [new File([webpAnimated], "moving.webp", { type: "image/webp" }), "IMAGE_ANIMATED"],
-    [new File([bytes("\0\0\0\x18ftypmsf1")], "burst.heic", { type: "image/heic" }), "IMAGE_ANIMATED"],
+    // A HEIF sequence under a JPEG name and type is caught by its content.
+    [new File([bytes("\0\0\0\x18ftypmsf1")], "burst.jpg", { type: "image/jpeg" }), "IMAGE_ANIMATED"],
     [new File([new Uint8Array(20 * 1024 * 1024 + 1)], "big.png", { type: "image/png" }), "IMAGE_TOO_LARGE"],
   ] as const)
     await assert.rejects(engine.uploadMedia(file), { code }, file.name);
-  // HEIC is accepted, even when the browser gives it no type.
-  const heic = await engine.uploadMedia(new File([bytes("\0\0\0\x18ftypheic")], "IMG_0001.HEIC", { type: "" }));
-  assert.ok(heic.id.startsWith("media-"));
+  // HEIC is not taken: by its type, by its name without a type, or by its content; the message says what to do.
+  for (const file of [
+    new File([bytes("\0\0\0\x18ftypheic")], "IMG_0001.HEIC", { type: "image/heic" }),
+    new File([bytes("\0\0\0\x18ftypheic")], "IMG_0001.HEIC", { type: "" }),
+    new File([bytes("\0\0\0\x18ftypheic")], "renamed.jpg", { type: "image/jpeg" }),
+  ])
+    await assert.rejects(engine.uploadMedia(file), (error: Error & { code?: string }) =>
+      error.code === "IMAGE_TYPE_UNSUPPORTED" && error.message.includes("HEIC"), file.name);
   const png = await engine.uploadMedia(photoUpload());
   assert.ok(png.url.startsWith("data:image/png;base64,"));
 });
