@@ -6,22 +6,31 @@ import type { MediaRef } from "./types";
 
 // Image upload rules (product policy: 이미지 업로드와 변환).
 
-export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic"];
-/** For file inputs: some browsers give HEIC files no type, so the extension too. */
-export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,.heic";
-/** 20 MB per image, counted as 20 × 1,024 × 1,024 bytes. */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+/**
+ * For file inputs. HEIC is left out on purpose: iPhone browsers then hand over
+ * a JPEG of the photo (the API takes no HEIC; policy: 이미지 업로드와 변환).
+ */
+export const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp";
+/** 20 MiB per image, counted as 20 × 1,024 × 1,024 bytes. */
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+/** And at most 50 million pixels (width × height); the server checks it. */
+export const MAX_IMAGE_PIXELS = 50_000_000;
 
-/** The declared type, reading a type-less `.heic` file as HEIC. */
-export function declaredImageType(file: { type: string; name?: string }) {
-  if (!file.type && file.name?.toLowerCase().endsWith(".heic")) return "image/heic";
-  return file.type;
+export const HEIC_GUIDE = "HEIC 사진은 올릴 수 없어요. 기기에서 JPG, PNG, WebP로 바꿔 올려 주세요.";
+const TYPE_GUIDE = "JPG, PNG, WebP 사진을 선택해 주세요.";
+const SIZE_GUIDE = "사진은 한 장당 20MB, 5천만 화소 이하로 선택해 주세요.";
+
+/** A HEIC/HEIF photo by its type, or by its name when the browser gives no type. */
+function isHeic(file: { type: string; name?: string }) {
+  return /^image\/hei[cf]/.test(file.type) || (!file.type && /\.hei[cf]$/i.test(file.name ?? ""));
 }
 
-/** A quick check before uploading; the upload still checks the real format. */
+/** A quick check before uploading; the upload still checks the real format and pixels. */
 export function imageProblem(file: { type: string; name?: string; size: number }): string | null {
-  if (!IMAGE_TYPES.includes(declaredImageType(file))) return "JPG, PNG, WebP, HEIC 사진을 선택해 주세요.";
-  if (file.size > MAX_IMAGE_BYTES) return "사진은 한 장당 20MB 이하로 선택해 주세요.";
+  if (isHeic(file)) return HEIC_GUIDE;
+  if (!IMAGE_TYPES.includes(file.type)) return TYPE_GUIDE;
+  if (file.size > MAX_IMAGE_BYTES) return SIZE_GUIDE;
   return null;
 }
 
@@ -36,8 +45,8 @@ export type MediaClient = {
 
 /** Why the server refused an uploaded image, as a message to show. */
 const UPLOAD_FAILURE: Record<string, DataError> = {
-  UNSUPPORTED_TYPE: new DataError("IMAGE_TYPE_UNSUPPORTED", "JPG, PNG, WebP, HEIC 사진을 선택해 주세요. 움직이는 이미지는 올릴 수 없어요.", "invalid"),
-  TOO_LARGE: new DataError("IMAGE_TOO_LARGE", "사진은 한 장당 20MB 이하로 선택해 주세요.", "invalid"),
+  UNSUPPORTED_TYPE: new DataError("IMAGE_TYPE_UNSUPPORTED", `${TYPE_GUIDE} 움직이는 이미지와 HEIC는 올릴 수 없어요.`, "invalid"),
+  TOO_LARGE: new DataError("IMAGE_TOO_LARGE", SIZE_GUIDE, "invalid"),
   PROCESSING_FAILED: new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다시 올리거나 다른 사진을 선택해 주세요.", "unavailable"),
 };
 
@@ -48,7 +57,7 @@ const STATUS_POLL_LIMIT = 100;
 export const media = dataClient<MediaClient>("media", {
   async upload(file) {
     // 1. The API issues an upload address after checking the declared type and size.
-    const issued = await ok(api.POST("/media/uploads", { body: { contentType: declaredImageType(file), sizeBytes: file.size } }));
+    const issued = await ok(api.POST("/media/uploads", { body: { contentType: file.type, sizeBytes: file.size } }));
     // 2. The file goes straight to object storage.
     let sent: Response;
     try {

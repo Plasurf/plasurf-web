@@ -40,6 +40,16 @@ const photo = () => media.upload(new File([Uint8Array.from(PNG)], "photo.png", {
 const pending = async () =>
   (await ok(api.POST("/media/uploads", { body: { contentType: "image/png", sizeBytes: PNG.length } }))).mediaId;
 
+test("an upload for HEIC is refused when issued (400 IMAGE_INVALID) with what to do", async () => {
+  useEngine();
+  const issued = await api.POST("/media/uploads", { body: { contentType: "image/heic", sizeBytes: 1024 } });
+  assert.equal(issued.response.status, 400);
+  assert.equal((issued.error as { code?: string } | undefined)?.code, "IMAGE_INVALID");
+  // Through the data layer the message says what to do.
+  await assert.rejects(media.upload(new File(["heic"], "IMG_0001.HEIC", { type: "image/heic" })), (error: Error) => error.message.includes("HEIC"));
+  setMockEngine(undefined);
+});
+
 test("attaching an image still being prepared is 409 MEDIA_NOT_READY everywhere photos attach", async () => {
   useEngine();
   const waiting = await pending();

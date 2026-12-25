@@ -157,7 +157,7 @@
 |---|---|---|
 | `upload(file)` | 실제 형식을 확인하고 표시용으로 변환해 현재 프로필의 사진으로 보관 | `POST /media/uploads` → 발급된 주소로 파일 전송 → `GET /media/{mediaId}`가 `ready`일 때까지 확인 |
 
-허용: JPEG·PNG·WebP·HEIC, 장당 20MB(`MAX_IMAGE_BYTES`). GIF와 움직이는 이미지는 거절한다. 형식은 파일 이름이 아니라 내용으로 판단한다. 올라간 사진은 같은 프로필의 프로필 사진·리뷰·게시글에 연결할 수 있다. 업로드 전 빠른 확인용으로 `imageProblem(file)`을 쓴다.
+허용: JPEG·PNG·WebP 정지 이미지, 장당 20MiB(`MAX_IMAGE_BYTES`)와 5천만 화소(`MAX_IMAGE_PIXELS`, 서버가 검사). HEIC는 받지 않고 "기기에서 JPG, PNG, WebP로 바꿔 올려 주세요"라고 안내한다(파일 선택 창의 `accept`에서 HEIC를 빼 iPhone 브라우저는 JPEG로 넘겨준다). GIF와 움직이는 이미지는 거절한다. 형식은 파일 이름이 아니라 내용으로 판단한다. 올라간 사진은 같은 프로필의 프로필 사진·리뷰·게시글에 연결할 수 있다. 업로드 전 빠른 확인용으로 `imageProblem(file)`을 쓴다.
 
 실패: 선언한 형식·크기가 맞지 않으면 발급 단계에서 `IMAGE_INVALID`. 파일을 올린 뒤 서버가 실제 내용을 읽고 거절하면 상태가 `failed`가 되고, 클라이언트가 그 이유를 `IMAGE_TYPE_UNSUPPORTED`(형식·움직이는 이미지)·`IMAGE_TOO_LARGE`·`IMAGE_CONVERSION_FAILED`(손상·변환 실패)로 바꾼다.
 

@@ -1,6 +1,6 @@
 import { DataError } from "../../data/errors";
 import type { MediaRef } from "../../data/types";
-import { imageProblem, MAX_IMAGE_BYTES } from "../../data/media";
+import { HEIC_GUIDE, imageProblem, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS } from "../../data/media";
 import { convertForDisplay, sniffImage } from "../convert";
 import { SafetyStore } from "./safety";
 
@@ -23,9 +23,12 @@ export class MediaStore extends SafetyStore {
     if ("problem" in sniffed)
       throw sniffed.problem === "animated"
         ? new DataError("IMAGE_ANIMATED", "움직이는 이미지(GIF 등)는 올릴 수 없어요.", "invalid")
+        // A HEIC under another name or type: the content decides.
+        : sniffed.problem === "heic" ? new DataError("IMAGE_TYPE_UNSUPPORTED", HEIC_GUIDE, "invalid")
         : new DataError("IMAGE_INVALID", "사진 파일을 읽지 못했어요.", "invalid");
     // The Mock panel can make conversion fail.
-    const url = this.db.dev?.photoFailure ? null : await convertForDisplay(bytes, sniffed.type);
+    const url = this.db.dev?.photoFailure ? null : await convertForDisplay(bytes, sniffed.type, MAX_IMAGE_PIXELS);
+    if (url === "tooLarge") throw new DataError("IMAGE_TOO_LARGE", "사진은 한 장당 20MB, 5천만 화소 이하로 선택해 주세요.", "invalid");
     if (!url)
       throw new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다른 사진을 선택해 주세요.", "unavailable");
     this.db.media[id] = { profileId: account.profile.id, url };

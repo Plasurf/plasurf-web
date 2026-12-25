@@ -10,14 +10,18 @@ function dataUrl(bytes: Uint8Array, type: string) {
   return `data:${type};base64,${btoa(binary)}`;
 }
 
-/** A display data URL, or null when this browser cannot decode the image. */
-export async function convertForDisplay(bytes: Uint8Array, type: string): Promise<string | null> {
+/**
+ * A display data URL; null when this browser cannot decode the image,
+ * "tooLarge" past `maxPixels` (width × height).
+ */
+export async function convertForDisplay(bytes: Uint8Array, type: string, maxPixels = Infinity): Promise<string | null | "tooLarge"> {
   if (typeof document === "undefined") return dataUrl(bytes, type);
   const source = URL.createObjectURL(new Blob([bytes as BlobPart], { type }));
   try {
     const image = new Image();
     image.src = source;
     if (!(await image.decode().then(() => true, () => false))) return null;
+    if (image.width * image.height > maxPixels) return "tooLarge";
     const ratio = Math.min(1, DISPLAY_EDGE / Math.max(image.width, image.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.width * ratio));
@@ -36,7 +40,7 @@ export async function convertForDisplay(bytes: Uint8Array, type: string): Promis
 const text = (bytes: Uint8Array, start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
 
 /** The real still-image format from the file's bytes, or why it is refused. */
-export function sniffImage(bytes: Uint8Array): { type: string } | { problem: "animated" | "unsupported" } {
+export function sniffImage(bytes: Uint8Array): { type: string } | { problem: "animated" | "heic" | "unsupported" } {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return { type: "image/jpeg" };
   if (Array.from(bytes.subarray(0, 8)).join() === "137,80,78,71,13,10,26,10") {
     // APNG declares its animation (acTL) before the image data.
@@ -52,7 +56,8 @@ export function sniffImage(bytes: Uint8Array): { type: string } | { problem: "an
   if (/^GIF8[79]a$/.test(text(bytes, 0, 6))) return { problem: "animated" };
   if (text(bytes, 4, 8) === "ftyp") {
     const brand = text(bytes, 8, 12);
-    if (["heic", "heix", "mif1"].includes(brand)) return { type: "image/heic" };
+    // HEIC/HEIF is not taken (policy: 이미지 업로드와 변환); its sequences are animations.
+    if (["heic", "heix", "mif1"].includes(brand)) return { problem: "heic" };
     if (["hevc", "hevx", "msf1"].includes(brand)) return { problem: "animated" };
   }
   return { problem: "unsupported" };
