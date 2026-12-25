@@ -10,11 +10,12 @@ src/lib/mock/
   demo-code.ts       가입 인증 코드(항상 같은 값)
   instance.ts        브라우저용 단일 인스턴스, 테스트용 setMockEngine
   store/
-    database.ts      저장 형태(Database, Account 등)와 초기 데이터
+    model.ts         저장하는 것의 형태(장소·기록·리뷰·게시글·프로필·세션)와 API 응답 만들기
+    database.ts      저장 전체(Database, Account, 팔로우 요청, 신고 등)와 초기 데이터
     core.ts          상태·저장·세션, 영역이 함께 쓰는 판정(열람 권한, 차단, 프로필 조회 등)
     accounts.ts      ┐
     profiles.ts      │
-    feed.ts          │ lib/data의 같은 이름 영역을 구현
+    feed.ts          │ 회원 API의 영역별 동작, 답은 계약 타입
     records.ts       │ (core → accounts → … → media 순서로 상속)
     places.ts        │
     notifications.ts │
@@ -31,7 +32,7 @@ src/lib/mock/
   convert.ts         사진 형식 판별과 표시용 변환
 src/lib/data/run.ts  runData, dataClient: 모든 데이터 함수의 장애 주입·오류 처리
 src/lib/data/mock.ts runMock, mockClient: 아직 API로 옮기지 않은 클라이언트와 저장소 연결
-src/lib/api/fake/    가짜 회원 API: OpenAPI 경로별 처리 함수가 저장소를 부름
+src/lib/api/fake/    가짜 회원 API: OpenAPI 경로별 처리 함수가 요청을 읽어 저장소를 부르고 그 답을 그대로 돌려줌
 src/dev/mock-panel.tsx  Mock 패널 화면
 ```
 
@@ -39,6 +40,15 @@ src/dev/mock-panel.tsx  Mock 패널 화면
 - 저장소의 시각은 `now()` 하나로 읽는다. Mock 패널의 시간 이동이 이 시계를 앞당긴다.
 - 여러 영역이 쓰는 판정은 `core.ts`에 둔다. 한 영역에서만 쓰는 메서드는 그 영역 파일에 둔다.
 - 새 영역을 추가할 때는 `store/<영역>.ts` 클래스를 만들어 상속 순서에 끼우고 `engine.ts`가 마지막 클래스를 잇게 한다.
+
+## 저장 형태와 응답
+
+저장소는 서버를 대신하므로 회원 API의 말로 저장하고 답한다. 화면 타입(`lib/data/types.ts`)은 쓰지 않는다. `lib/data`에서는 타입이 아닌 것(`DataError`, `MAX_*` 같은 상수, 글자 수·사용자명·비밀번호 검사)만 가져다 쓴다.
+
+- **저장 형태**: `store/model.ts`의 `StoredPlace`, `StoredRecord`, `StoredReview`, `SeedReview`, `StoredPost`, `StoredProfile`, `SeedProfile`, `StoredSession`, `StoredMedia`. 필드 이름은 명세를 따른다(`roadAddress`·`lotAddress`, `primaryCategory`, `businessStatus`의 `temporarilyClosed`, `representativeReview`, 리뷰의 `text`·`createdAt`, 팔로우 요청의 `status`, 신고의 `targetType`·`targetId`·`description`).
+- **응답**: 가짜 서버 경로와 Mock 패널·테스트가 부르는 메서드는 `lib/api/contract.ts`의 타입(`Api.PlaceSummary`, `Api.PlaceDetail`, `Api.PlaceRecord`, `Api.RepresentativeReview`, `Api.Post`, `Api.FeedItem`, `Api.ProfileView`, `Api.MyProfile`, `Api.Notification`, `Api.MapHighlight`의 `new`/`open`/`hot` 등)으로 답한다. 가짜 서버 경로는 요청의 형식만 검사하고 그 답을 그대로 돌려준다. 목록 전체를 돌려주는 메서드는 경로가 `pageOf`로 페이지를 나눈다.
+- **사진**: 저장소는 회원 이미지를 미디어 ID로만 저장한다(리뷰·게시글의 `photoIds`, 프로필의 `photoId`). 올린 이미지의 표시용 data URL은 `db.media[미디어 ID]`에, 시드 이미지(장소 사진, 지인 프로필 사진, 예시 게시글 사진)의 주소는 `seedMediaUrls`에 있다. 응답의 사진은 명세대로 `{ id, accessPath }`이고(`model.ts`의 `accessPaths`), 가짜 서버의 사진 경로가 `mediaUrl(id)`로 찾은 주소로 리디렉션한다. 화면 주소로 바꾸는 일은 `lib/api/media.ts`가 한다.
+- 같은 정보를 계약 타입에서 화면 타입으로 바꾸는 일은 `lib/api/convert.ts`만 한다.
 
 ## 브라우저 저장
 
@@ -48,7 +58,7 @@ src/dev/mock-panel.tsx  Mock 패널 화면
 | `plasurf.review-draft.v1:{프로필}:{장소}` | `localStorage` | 리뷰 임시 글 |
 | `plasurf.returnTo` | `sessionStorage` | 비회원이 로그인하러 떠난 화면 |
 
-저장된 형태를 읽을 수 없으면 초기 데이터로 다시 시작한다. 저장 공간이 가득 차면 `STORAGE_UNAVAILABLE`을 내고 마지막으로 저장된 상태로 되돌린다. 되돌리기는 `persist()`가 맡으므로 각 메서드는 바꾸고 `persist()`만 부르면 된다. 불러올 때의 정리 저장은 Mock 패널의 "저장 공간 가득 참"과 관계없이 저장한다.
+저장된 형태를 읽을 수 없거나 저장 형식 버전(`DATABASE_VERSION`, 지금 2)이 다르면 초기 데이터로 다시 시작한다. 저장 공간이 가득 차면 `STORAGE_UNAVAILABLE`을 내고 마지막으로 저장된 상태로 되돌린다. 되돌리기는 `persist()`가 맡으므로 각 메서드는 바꾸고 `persist()`만 부르면 된다. 불러올 때의 정리 저장은 Mock 패널의 "저장 공간 가득 참"과 관계없이 저장한다.
 
 ## 데모 데이터
 
@@ -60,7 +70,7 @@ src/dev/mock-panel.tsx  Mock 패널 화면
 | 배경 회원 | 160명. 팔로워·팔로잉 목록을 여러 페이지로 보여주기 위한 계정 |
 | 팔로우 요청 | `member-61`, `member-74`가 데모 계정에 보낸 요청. 데모 계정을 비공개로 바꾸면 알림에 나오고, 공개로 돌리면 자동 승인 |
 | 알림 | 위 요청 두 건과 새 팔로워·요청 승인 예시 두 건 |
-| 장소 | `p1`~`p14`(성수 일대의 가상 장소). `p8` 테이블 포 투는 폐업, `p12` 뚝섬 피크닉 마당은 휴업, `p14`는 술집 예시. 관리자 콘솔과 같은 경계 사례 `p15` 지번주소만·방문 안내, `p16` 주소 없이 시·군·구만, `p17` 행정구역 미확인, `p18` 방문 안내(지하 1층). `p19`~`p23`은 생활편의, 스포츠, 여행·숙박, 의료·건강, 교육 카테고리 예시(각 한 곳). `p1`·`p3`·`p11`은 사진 여러 장 |
+| 장소 | `p1`~`p14`(성수 일대의 가상 장소). `p8` 테이블 포 투는 폐업, `p12` 뚝섬 피크닉 마당은 휴업(`temporarilyClosed`), `p14`는 술집 예시. 관리자 콘솔과 같은 경계 사례 `p15` 지번주소만·방문 안내, `p16` 주소 없이 시·군·구만, `p17` 행정구역 미확인, `p18` 방문 안내(지하 1층). `p19`~`p23`은 생활편의, 스포츠, 여행·숙박, 의료·건강, 교육 카테고리 예시(각 한 곳). `p1`·`p3`·`p11`은 사진 여러 장 |
 | 카테고리 | 정책의 초기 카테고리 11개와 기본 아이콘(`restaurant`·`cafe`·`bar`·`shopping`·`services`·`culture`·`sports`·`travel`·`health`·`education`·`other`). 서점은 쇼핑, 공원은 문화·여가(`p16`은 기타) |
 | OPEN·HOT | OPEN `p9`·`p10`·`p13`·`p15`(개업일은 저장소 시계 기준 며칠 전), HOT `p2`·`p5`·`p11`·`p12`. 비회원에게는 OPEN만 |
 | 시드 시각 | 리뷰·게시글·알림·팔로우 요청 시각은 2026-12-03 기준으로 적고, 앱을 연 날까지 지난 날수만큼 옮긴다(`src/lib/mock/seed-time.ts`). 시각의 간격과 시간대는 그대로라 NEW(최근 7일)에 늘 지인 리뷰가 몇 건 있다 |
@@ -97,7 +107,7 @@ src/dev/mock-panel.tsx  Mock 패널 화면
 | 훅 | 쓰는 곳 | 용도 |
 |---|---|---|
 | `setMockEngine(engine)` | 단위 테스트 | 데이터 클라이언트가 쓸 저장소를 지정(메모리 저장소로 격리) |
-| `window.__plasurfStore` | e2e, 브라우저 확인 | 저장소 메서드를 직접 불러 데이터를 준비 |
+| `window.__plasurfStore` | e2e, 브라우저 확인 | 저장소 메서드를 직접 불러 데이터를 준비(입력과 답은 계약 타입, 예: `updatePlaceRecord("p1", { representativeReview: { text }, expectedReview: null })`) |
 | `window.__plasurfRequests` | e2e, 브라우저 확인 | 이 탭이 가짜 서버에 보낸 요청(`GET /me/place-records/p1` 형식, 최근 500개). 화면이 어떤 요청을 몇 번 보내는지 셀 때 쓴다 |
 | `window.__plasurfFailures` | e2e | `{ "records.mine": { code, message, kind? } }`처럼 `영역.함수` 이름으로 실패를 주입 |
 | Mock 패널의 저장소 메서드 | e2e | `store.startNewSignup()`, `store.setRestriction(...)`, `store.receiveFollow()`, `store.setFailure(...)`, `store.shiftClock(...)` 등 패널과 같은 시나리오를 코드로 준비 |

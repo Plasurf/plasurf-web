@@ -13,7 +13,7 @@ import { HIGHLIGHTS_PER_KIND, MAX_PLACE_QUERY } from "../../data/places";
 /** Public profiles a place needs to be recommended (API: 추천 장소). */
 const RECOMMEND_MIN_SAVES = 5;
 
-/** Places (lib/data/places.ts). Guests may call these. */
+/** Places and discovery (API: member/places.yaml). Guests may call these. */
 export abstract class PlacesStore extends RecordsStore {
   /**
    * Name and/or category search; at least one is needed (API: GET /places).

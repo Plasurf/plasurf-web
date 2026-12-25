@@ -3,7 +3,7 @@ import type * as Api from "../../api/contract";
 import type { Account } from "./database";
 import { NotificationsStore } from "./notifications";
 
-/** Relationships (lib/data/relationships.ts). */
+/** Follows, close friends and blocks (API: member/social.yaml). */
 export abstract class RelationshipsStore extends NotificationsStore {
   relationship(id: string): Api.ProfileRelationship {
     const account = this.account();

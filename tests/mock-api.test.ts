@@ -662,7 +662,7 @@ test("media upload: JPEG, PNG, WebP up to 20MB, checked by content; no GIF, anim
     await assert.rejects(engine.uploadMedia(file), (error: Error & { code?: string }) =>
       error.code === "IMAGE_TYPE_UNSUPPORTED" && error.message.includes("HEIC"), file.name);
   const png = await engine.uploadMedia(photoUpload());
-  assert.ok(png.url.startsWith("data:image/png;base64,"));
+  assert.ok(engine.mediaUrl(png.id)?.startsWith("data:image/png;base64,"));
 });
 
 test("a storage failure leaves the original post intact for retry", async () => {
@@ -844,20 +844,19 @@ test("signup enforces verification and current consent versions, creates an isol
   const guestView = engine.placeDetail("p1");
   assert.equal(guestView.myRecord, null);
   assert.equal(guestView.viewer, null);
+  const email = "new@example.com";
   const body = {
-    email: "new@example.com",
     username: "New.Surfer",
-    nickname: null,
-    acceptedConsents: consents.map((c) => ({ key: c.key, version: c.version })),
+    consents: consents.map((c) => ({ code: c.code, version: c.version })),
   };
   assert.throws(() => engine.completeSignup(body), { code: "SIGNUP_EMAIL_VERIFICATION_REQUIRED" });
-  const sent = engine.sendSignupCode(body.email);
+  const sent = engine.sendSignupCode(email);
   assert.ok(sent.challengeId);
   assert.throws(() => engine.verifySignupCode(sent.challengeId, "000000"), { code: "EMAIL_CODE_INVALID" });
   engine.verifySignupCode(sent.challengeId, DEMO_CODE);
   assert.throws(() => engine.verifySignupCode(sent.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" }, "a code works once");
   assert.throws(
-    () => engine.completeSignup({ ...body, acceptedConsents: [{ key: "privacy", version: "old" }] }),
+    () => engine.completeSignup({ ...body, consents: [{ code: "privacy", version: "old" }] }),
     { code: "SIGNUP_CONSENTS_CHANGED" },
   );
   assert.throws(() => engine.completeSignup({ ...body, username: "admin" }), { code: "USERNAME_INVALID" });
@@ -891,7 +890,7 @@ test("sign-up codes: 10 tries each, a new send replaces the code, 5 sends per 10
   // A new code starts over; the old challenge no longer works.
   const second = engine.sendSignupCode("try@example.com");
   assert.throws(() => engine.verifySignupCode(first.challengeId, DEMO_CODE), { code: "EMAIL_CHALLENGE_UNAVAILABLE" });
-  assert.deepEqual(engine.verifySignupCode(second.challengeId, DEMO_CODE), { verifiedEmail: "try@example.com" });
+  assert.deepEqual(engine.verifySignupCode(second.challengeId, DEMO_CODE), { email: "try@example.com", emailVerified: true });
   for (let i = 0; i < 3; i++) engine.sendSignupCode("TRY@example.com");
   assert.throws(() => engine.sendSignupCode("try@example.com"), { code: "EMAIL_CHALLENGE_RATE_LIMITED" });
   assert.ok(engine.sendSignupCode("other@example.com").challengeId, "counted per address");

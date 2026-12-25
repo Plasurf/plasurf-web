@@ -1,12 +1,11 @@
 import type * as Api from "../../api/contract";
-import type { ConsentItem, Session } from "../../data/types";
 import { avatarUrls, demoProfile, feed, friends, seedRecords } from "../data";
 import { suggestedFeed } from "../suggestions";
 import { connectionProfiles } from "../connections";
 import { placePhotoUrls } from "../catalog";
 import { postPhotoUrls } from "../posts";
 import { seedTime } from "../seed-time";
-import type { SeedReview, StoredMedia, StoredPost, StoredProfile, StoredRecord } from "./model";
+import type { SeedReview, StoredMedia, StoredPost, StoredProfile, StoredRecord, StoredSession } from "./model";
 
 export const sampleReviews: SeedReview[] = [...feed, ...suggestedFeed];
 export const otherProfiles = connectionProfiles;
@@ -22,27 +21,25 @@ export const seedMediaUrls: Record<string, string> = Object.fromEntries([
 export const DATABASE_VERSION = 2;
 
 export const STORAGE_KEY = "plasurf.prototype.v1";
-export const consents: ConsentItem[] = [
+/** The consent documents a sign-up needs, current versions (API: SignupSession.requiredConsents). */
+export const consents: Api.ConsentDocument[] = [
   {
-    key: "termsOfService",
+    code: "termsOfService",
     version: "2026-11",
     title: "서비스 이용약관",
-    url: "/legal/termsOfService/2026-11",
-    required: true,
+    documentUrl: "/legal/termsOfService/2026-11",
   },
   {
-    key: "privacy",
+    code: "privacy",
     version: "2026-11",
     title: "개인정보 수집 및 이용",
-    url: "/legal/privacy/2026-11",
-    required: true,
+    documentUrl: "/legal/privacy/2026-11",
   },
   {
-    key: "locationInformation",
+    code: "locationInformation",
     version: "2026-11",
     title: "위치정보 이용약관",
-    url: "/legal/locationInformation/2026-11",
-    required: true,
+    documentUrl: "/legal/locationInformation/2026-11",
   },
 ];
 /**
@@ -152,7 +149,7 @@ export type Database = {
   media: Record<string, StoredMedia>;
   posts: StoredPost[];
   accounts: Record<string, Account>;
-  session: Session;
+  session: StoredSession;
   identity: string;
   verifiedEmail: string | null;
   /** The active sign-up code; a new send replaces it, success uses it up. */
@@ -212,7 +209,7 @@ export type OutboxMail = {
   link?: string;
 };
 
-export type OAuthProvider = "kakao" | "naver" | "google";
+export type OAuthProvider = Api.OAuthProvider;
 /** A code for an account action (withdrawal). */
 export type StoredChallenge = { id: string; accountId: string; email: string; expiresAt: number; attempts: number };
 
@@ -242,7 +239,7 @@ export const initialDevSettings = (): DevSettings => ({
 });
 export type Storage = Pick<globalThis.Storage, "getItem" | "setItem" | "removeItem">;
 export const expires = (now = Date.now()) => new Date(now + 86_400_000).toISOString();
-export const memberSession = (id: string, profileId: string, now = Date.now()): Session => ({
+export const memberSession = (id: string, profileId: string, now = Date.now()): StoredSession => ({
   state: "authenticated",
   accountId: id,
   profileId,

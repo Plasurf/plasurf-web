@@ -12,7 +12,7 @@ import type { Account } from "./database";
 import { MAX_BIO, MAX_NICKNAME, MAX_PROFILES, MAX_USERNAME_QUERY } from "../../data/profiles";
 import { SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 
-/** Profiles (lib/data/profiles.ts). */
+/** Profiles (API: member/profiles.yaml). */
 export abstract class ProfilesStore extends AccountsStore {
   myProfile(): Api.MyProfile {
     return this.ownProfile(this.account());
@@ -230,7 +230,7 @@ export abstract class ProfilesStore extends AccountsStore {
   }
 
   /** Mails a code to delete one of my profiles (to the account's address). */
-  sendProfileDeletionCode(profileId: string): { challengeId: string; expiresAt: string } {
+  sendProfileDeletionCode(profileId: string): Api.EmailChallenge {
     const owner = this.ownerOf(this.account());
     const accountId = this.accountId();
     this.ownedKey(accountId, profileId);
@@ -256,7 +256,7 @@ export abstract class ProfilesStore extends AccountsStore {
    * and name go (the name is held for USERNAME_HOLD_DAYS). The last profile
    * can't be deleted; deleting the default one names another as default.
    */
-  deleteProfile(profileId: string, input: { challengeId: string; code: string; replacementDefaultProfileId?: string }) {
+  deleteProfile(profileId: string, input: Api.ProfileDeletionRequest) {
     this.account();
     const accountId = this.accountId();
     const key = this.ownedKey(accountId, profileId);

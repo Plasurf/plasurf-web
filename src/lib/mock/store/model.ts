@@ -2,7 +2,7 @@ import type * as Api from "../../api/contract";
 
 // What the mock store keeps, under the member API's names (contract.ts), and
 // the API values it answers with. The store stands in for the server: it
-// knows nothing of the screens' types (lib/data/types.ts).
+// answers in the contract's types and knows nothing of the screens' ones.
 
 // ---- Member images ----
 
@@ -19,6 +19,18 @@ export const accessPaths = {
 
 /** An uploaded image: whose it is and its display data URL, by media id. */
 export type StoredMedia = { profileId: string; url: string };
+
+// ---- Session ----
+
+/**
+ * The browser's session cookie as the store keeps it: a guest, a sign-up in
+ * progress (signed in with a provider but not a member yet), or a member
+ * acting as one of the account's profiles.
+ */
+export type StoredSession =
+  | { state: "anonymous" }
+  | { state: "signupRequired"; expiresAt: string }
+  | { state: "authenticated"; accountId: string; profileId: string; expiresAt: string };
 
 // ---- Profiles ----
 
