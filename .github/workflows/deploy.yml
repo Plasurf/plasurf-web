@@ -1,0 +1,111 @@
+# Deploys a vX.Y.Z tag to production. The verify job checks the tag before anyone
+# is asked to approve; the deploy job waits for a reviewer of the "production"
+# environment and then serves the commit's existing image by digest.
+# Renaming this file means updating the deploy allow list in plasurf-infra.
+name: Deploy
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# One production deploy at a time; a later tag waits instead of cancelling.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  REGION: asia-northeast3
+  SERVICE: plasurf-web
+
+jobs:
+  verify:
+    name: verify tag, CI and image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      statuses: read
+      deployments: read
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+      digest: ${{ steps.verify.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: verify
+        run: .github/scripts/verify-release.sh "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  deploy:
+    name: deploy to production
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SHA: ${{ needs.verify.outputs.sha }}
+      DIGEST: ${{ needs.verify.outputs.digest }}
+      REPOSITORY: ${{ secrets.GCP_IMAGE_REPOSITORY }}
+    steps:
+      # The repository path holds the project ID; keep it out of the public log.
+      - run: echo "::add-mask::$(echo "$REPOSITORY" | cut -d/ -f2)"
+      # Pinned to a commit because it receives GCP credentials.
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        id: auth
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 900s
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: deploy the image by digest
+        run: |
+          set -euo pipefail
+          umask 077
+          token_file="$RUNNER_TEMP/gcp-token"
+          printf '%s' "$TOKEN" > "$token_file"
+          project=$(echo "$REPOSITORY" | cut -d/ -f2)
+          gcloud() { command gcloud --quiet --project "$project" --access-token-file "$token_file" "$@"; }
+          # Output may carry service URLs with the project number; show it only on failure, URLs hidden.
+          run() { "$@" > "$RUNNER_TEMP/out" 2>&1 || { sed -E 's#https://[^ ]+#<url>#g' "$RUNNER_TEMP/out" >&2; exit 1; }; }
+
+          # The registry tag must still point at the digest recorded on the commit.
+          echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${REPOSITORY%%/*}" > /dev/null
+          found=$(docker buildx imagetools inspect "$REPOSITORY/web:$SHA" --format '{{.Manifest.Digest}}')
+          if [ "$found" != "$DIGEST" ]; then
+            echo "The registry has $found for this commit, not the recorded $DIGEST." >&2
+            exit 1
+          fi
+
+          serving() { gcloud run services describe "$SERVICE" --region "$REGION" --format=json | jq -r '[.status.traffic[] | select(.percent == 100) | .revisionName][0] // "none"'; }
+          previous=$(serving)
+          run gcloud run services update "$SERVICE" --region "$REGION" --image "$REPOSITORY/web@$DIGEST"
+          # A rollback pins traffic to a revision; move it back to the new one.
+          run gcloud run services update-traffic "$SERVICE" --region "$REGION" --to-latest
+          current=$(serving)
+
+          {
+            echo "## Deployed $GITHUB_REF_NAME"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$SHA\` |"
+            echo "| Image digest | \`$DIGEST\` |"
+            echo "| Serving revision | \`$current\` |"
+            echo "| Rollback target | \`$previous\` |"
+            echo
+            echo "Roll back: \`gcloud run services update-traffic $SERVICE --region $REGION --to-revisions $previous=100\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}

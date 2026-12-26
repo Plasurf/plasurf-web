@@ -1,0 +1,68 @@
+# Builds the production image for a main commit once its CI run passed, pushes it
+# tagged with the full commit SHA, and records the digest on the commit as the
+# "image" status that the deploy workflow checks. It does not deploy.
+# Renaming this file means updating the image push allow list in plasurf-infra.
+name: Image
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: build and push
+    # Runs once GCP is connected and the repository variable GCP_IMAGE_PUSH is true.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      vars.GCP_IMAGE_PUSH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      REPOSITORY: ${{ secrets.GCP_IMAGE_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      # The repository path holds the project ID; keep it out of the public log.
+      - run: echo "::add-mask::$(echo "$REPOSITORY" | cut -d/ -f2)"
+      # Pinned to a commit because it receives GCP credentials.
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        id: auth
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_IMAGE_PUSH_ACCOUNT }}
+          token_format: access_token
+          access_token_lifetime: 900s
+          create_credentials_file: false
+          export_environment_variables: false
+      - run: echo "$TOKEN" | docker login -u oauth2accesstoken --password-stdin "https://${REPOSITORY%%/*}"
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+      - id: push
+        run: .github/scripts/push-image.sh "$REPOSITORY/web:$SHA"
+        env:
+          NEXT_PUBLIC_API_BASE_URL: ${{ vars.WEB_API_BASE_URL }}
+          NEXT_PUBLIC_KAKAO_MAP_APP_KEY: ${{ secrets.KAKAO_MAP_APP_KEY }}
+      - run: >-
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA"
+          -f state=success -f context=image -f description="$DIGEST"
+          -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ steps.push.outputs.digest }}

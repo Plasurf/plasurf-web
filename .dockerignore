@@ -1,0 +1,17 @@
+# Only the sources the build needs; never local secrets or build output.
+.git
+.github
+.next
+.context
+.pnpm-store
+node_modules
+test-results
+playwright-report
+coverage
+*.tsbuildinfo
+.env*
+!.env.example
+docs
+tests
+Dockerfile
+.dockerignore

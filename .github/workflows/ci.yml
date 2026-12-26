@@ -6,9 +6,10 @@ on:
   push:
     branches: [main]
 
-# A newer commit on the same branch or PR cancels the run in progress.
+# A newer commit on the same PR cancels the run in progress. Runs on main all
+# finish, since the Image workflow builds only commits whose run passed.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
