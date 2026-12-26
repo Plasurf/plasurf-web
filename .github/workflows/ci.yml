@@ -16,6 +16,22 @@ permissions:
   contents: read
 
 jobs:
+  co-author:
+    name: Co-Authored-By 검사
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Only this PR's commits: history before the rule is left as it is.
+      - run: .github/scripts/check-co-author.sh "$BASE..$HEAD"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
   check:
     name: check (build · typecheck · lint · test)
     runs-on: ubuntu-latest
