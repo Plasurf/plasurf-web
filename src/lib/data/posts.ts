@@ -1,5 +1,5 @@
 import { api, ok } from "../api/client";
-import { toPost } from "../api/convert";
+import { toPost, toPage } from "../api/convert";
 import { DataError } from "./errors";
 import { dataClient } from "./run";
 import type { NewPost, Page, Post, PostChange } from "./types";
@@ -38,7 +38,7 @@ const IN_PROGRESS_WAIT_MS = 400;
 export const posts = dataClient<PostsClient>("posts", {
   async atPlace(placeId, cursor) {
     const page = await ok(api.GET("/places/{placeId}/posts", { params: { path: { placeId }, query: { cursor } } }));
-    return { items: await Promise.all(page.items.map(toPost)), nextCursor: page.nextCursor };
+    return toPage(page, toPost);
   },
   async create({ placeId, text, photoIds, attemptKey }) {
     for (let attempt = 0; ; attempt++) {

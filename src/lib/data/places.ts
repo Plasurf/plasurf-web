@@ -1,5 +1,5 @@
 import { api, ok } from "../api/client";
-import { toHighlight, toPlace, toPlaceDetail, toProfileRef } from "../api/convert";
+import { toHighlight, toPlace, toPlaceDetail, toProfileRef, toPage } from "../api/convert";
 import { dataClient } from "./run";
 
 /** A place name search, in code points (see text.ts). */
@@ -70,11 +70,11 @@ function areaQuery({ bounds, center, limit }: AreaQuery) {
 export const places = dataClient<PlacesClient>("places", {
   async search(query, cursor) {
     const page = await ok(api.GET("/places", { params: { query: { q: query, cursor, limit: SEARCH_PAGE } } }));
-    return { items: page.items.map(toPlace), nextCursor: page.nextCursor };
+    return toPage(page, toPlace);
   },
   async inCategory(categoryCode, cursor) {
     const page = await ok(api.GET("/places", { params: { query: { categoryCode, cursor, limit: SEARCH_PAGE } } }));
-    return { items: page.items.map(toPlace), nextCursor: page.nextCursor };
+    return toPage(page, toPlace);
   },
   async searchArea(area, query) {
     const result = await ok(api.GET("/places/map", { params: { query: { ...areaQuery(area), q: query || undefined } } }));
@@ -87,7 +87,7 @@ export const places = dataClient<PlacesClient>("places", {
   get: async (placeId) => toPlaceDetail(await ok(api.GET("/places/{placeId}", { params: { path: { placeId } } }))),
   async savers(placeId, cursor) {
     const page = await ok(api.GET("/places/{placeId}/savers", { params: { path: { placeId }, query: { scope: "following", cursor } } }));
-    return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };
+    return toPage(page, toProfileRef);
   },
   options: () => ok(api.GET("/place-options")),
   async highlights(bounds) {
@@ -96,6 +96,6 @@ export const places = dataClient<PlacesClient>("places", {
   },
   async recommended(cursor) {
     const page = await ok(api.GET("/discovery/places", { params: { query: { cursor, limit: RECOMMENDED_PAGE } } }));
-    return { items: page.items.map(toPlace), nextCursor: page.nextCursor };
+    return toPage(page, toPlace);
   },
 });

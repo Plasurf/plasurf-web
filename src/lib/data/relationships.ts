@@ -1,6 +1,6 @@
 import { api, ok } from "../api/client";
 import type * as Api from "../api/contract";
-import { toFollowRequest, toProfileRef, toProfileView } from "../api/convert";
+import { toFollowRequest, toProfileRef, toProfileView, toPage } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
 import type { FollowRequest, FollowState, ProfileRef, ProfileSuggestion, Relationship } from "./types";
@@ -35,7 +35,7 @@ export type RelationshipsClient = {
 const profileRefs = (read: (cursor: string | undefined) => Promise<{ items: Api.ProfileRef[]; nextCursor: string | null }>) =>
   allPages(async (cursor) => {
     const page = await read(cursor);
-    return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };
+    return toPage(page, toProfileRef);
   });
 
 export const relationships = dataClient<RelationshipsClient>("relationships", {
@@ -46,7 +46,7 @@ export const relationships = dataClient<RelationshipsClient>("relationships", {
   },
   requests: (direction) => allPages(async (cursor) => {
     const page = await ok(api.GET("/me/follow-requests", { params: { query: { direction, cursor, limit: MAX_PAGE } } }));
-    return { items: await Promise.all(page.items.map(toFollowRequest)), nextCursor: page.nextCursor };
+    return toPage(page, toFollowRequest);
   }),
   decideRequest: async (requestId, decision) => toFollowRequest(await ok(api.POST("/me/follow-requests/{requestId}/decisions", {
     params: { path: { requestId } },

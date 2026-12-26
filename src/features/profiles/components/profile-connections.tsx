@@ -4,7 +4,7 @@ import type { ProfileRef } from "@/lib/data/types";
 import { useMyProfile, useProfileConnections } from "@/features/profiles/queries";
 import { useFollow, useRelationship } from "@/features/relationships/queries";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { ConnectionDirection } from "@/lib/data/types";
 import { Loading, Modal } from "@/shared/ui/components";
 import { ProfileListPerson } from "./profile-list-person";
@@ -22,7 +22,7 @@ export function ProfileConnections({
 }) {
   const { data: viewer } = useMyProfile();
   const query = useProfileConnections(profileId, direction);
-  const current = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+  const current = query.items;
   const keepRows = direction === "following" && profileId === viewer?.id;
   const [seen, setSeen] = useState<{ source: typeof current; people: typeof current }>();
   const [person, setPerson] = useState<ProfileRef>();

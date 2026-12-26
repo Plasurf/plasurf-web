@@ -16,7 +16,7 @@ export function PlacePosts({ placeId, viewerId }: { placeId: string; viewerId?: 
   const router = useRouter();
   const query = usePlacePosts(placeId);
   const [author, setAuthor] = useState<ProfileRef>();
-  const posts = query.data?.items ?? [];
+  const posts = query.items;
 
   return (
     <section aria-label="이 장소의 게시글">

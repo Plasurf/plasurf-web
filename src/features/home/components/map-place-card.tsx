@@ -170,7 +170,7 @@ function Savers({ placeId, compact = false }: { placeId: string; compact?: boole
   const savers = usePlaceSavers(placeId);
   // Names from the first page; how many in all from the place's counts.
   const total = useFollowingCounts(placeId)?.savedProfiles;
-  const people = savers.data?.items ?? [];
+  const people = savers.items;
   if (!people.length) return null;
   const names = people.slice(0, 2).map(displayName).join(", ");
   const rest = (total ?? people.length) - Math.min(2, people.length);

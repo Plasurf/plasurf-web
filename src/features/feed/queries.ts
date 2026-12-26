@@ -1,5 +1,6 @@
 "use client";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { useCursorList } from "@/shared/query/cursor-list";
 import { feed } from "@/lib/data/feed";
 import { places } from "@/lib/data/places";
 import { keys } from "../../shared/query/keys";
@@ -8,15 +9,13 @@ import { useAccountId, usePublicDataReady } from "../auth/queries";
 /** The home feed: posts and reviews, already in policy order, a page at a time. */
 export function useHomeTimeline() {
   const accountId = useAccountId();
-  const query = useInfiniteQuery({
+  const query = useCursorList({
     queryKey: keys.homeFeed(accountId),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => feed.home(pageParam ?? undefined),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    fetchPage: (cursor) => feed.home(cursor),
     enabled: !!accountId,
   });
   return {
-    items: query.data?.pages.flatMap((page) => page.items) ?? [],
+    items: query.items,
     busy: query.isPending,
     error: query.error?.message ?? "",
     more: query,

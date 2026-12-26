@@ -1,5 +1,5 @@
 import { api, ok } from "../api/client";
-import { toApiRecordPatch, toFeedReview, toPlace, toRecord } from "../api/convert";
+import { toApiRecordPatch, toFeedReview, toPlace, toRecord, toPage } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
 import type { FeedReview, MyPlaceEntry, OwnReview, Page, PlaceRecord, RecordPatch, ReviewVersion } from "./types";
@@ -44,10 +44,7 @@ export const records = dataClient<RecordsClient>("records", {
   async mine(view) {
     const items = await allPages(async (cursor) => {
       const page = await ok(api.GET("/me/place-records", { params: { query: { view, cursor, limit: MAX_PAGE } } }));
-      return {
-        items: await Promise.all(page.items.map(async ({ place, record }) => ({ place: toPlace(place), record: await toRecord(record) }))),
-        nextCursor: page.nextCursor,
-      };
+      return toPage(page, async ({ place, record }) => ({ place: toPlace(place), record: await toRecord(record) }));
     });
     return { items, nextCursor: null };
   },
@@ -62,6 +59,6 @@ export const records = dataClient<RecordsClient>("records", {
     const page = await ok(api.GET("/places/{placeId}/representative-reviews", {
       params: { path: { placeId }, query: { scope: "following", cursor } },
     }));
-    return { items: await Promise.all(page.items.map(toFeedReview)), nextCursor: page.nextCursor };
+    return toPage(page, toFeedReview);
   },
 });

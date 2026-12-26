@@ -180,3 +180,28 @@ test("a writing key whose post is gone says so, keeps the text, and the next try
   expect(keys).toHaveLength(2);
   expect(keys[1]).not.toBe(keys[0]);
 });
+
+test("a cursor the API refuses (INVALID_CURSOR) reloads the list from its first page", async ({ page }) => {
+  await page.goto("/profile");
+  await page.getByRole("button", { name: /^팔로워 .* 목록 보기$/ }).click();
+  const followers = page.getByRole("dialog", { name: "팔로워", exact: true });
+  await expect(followers.getByRole("listitem")).toHaveCount(20);
+  // The next page's request is refused once, as when the list changed under its cursor.
+  await page.evaluate(() => {
+    let used = false;
+    Object.defineProperty(window, "__plasurfFailures", {
+      configurable: true,
+      get: () => {
+        if (used) return undefined;
+        used = true;
+        return { "profiles.connections": { code: "INVALID_CURSOR", message: "목록을 다시 불러와 주세요.", kind: "invalid" } };
+      },
+    });
+  });
+  await followers.getByRole("button", { name: "더 보기", exact: true }).click();
+  // Read again from the first page: no error, and the rest still comes with 더 보기.
+  await expect(followers.getByRole("listitem")).toHaveCount(20);
+  await expect(followers.getByRole("alert")).toHaveCount(0);
+  await followers.getByRole("button", { name: "더 보기", exact: true }).click();
+  await expect(followers.getByRole("listitem")).toHaveCount(24);
+});
