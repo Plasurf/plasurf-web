@@ -109,3 +109,29 @@ test("a bad cursor is 400 before a missing target is 404", async () => {
   }
   setMockEngine(undefined);
 });
+
+test("a page cursor follows the last item: a post added in front between pages does not come back", async () => {
+  const { engine, call } = await signedIn();
+  for (let i = 0; i < 24; i++) engine.createPost({ placeId: "p2", text: `글 ${i}`, photoIds: [], attemptKey: `page-${i}` });
+  const first = (await call("GET", "/places/p2/posts?limit=10")).body;
+  engine.createPost({ placeId: "p2", text: "사이에 올린 글", photoIds: [], attemptKey: "page-new" });
+  const second = (await call("GET", `/places/p2/posts?limit=10&cursor=${encodeURIComponent(first.nextCursor)}`)).body;
+  const ids = [...first.items, ...second.items].map(({ id }: { id: string }) => id);
+  assert.equal(new Set(ids).size, ids.length, "no post twice");
+  assert.ok(!second.items.some(({ text }: { text: string }) => text === "사이에 올린 글"));
+  setMockEngine(undefined);
+});
+
+test("a cursor is good only for its own path and conditions; a changed one is 400 INVALID_CURSOR", async () => {
+  const { engine, call } = await signedIn();
+  for (let i = 0; i < 12; i++) engine.createPost({ placeId: "p2", text: `글 ${i}`, photoIds: [], attemptKey: `bound-${i}` });
+  const { nextCursor } = (await call("GET", "/places/p2/posts?limit=5")).body;
+  assert.ok(nextCursor);
+  assert.equal((await call("GET", `/places/p2/posts?limit=5&cursor=${encodeURIComponent(nextCursor)}`)).status, 200);
+  for (const path of [`/places/p3/posts?limit=5&cursor=${encodeURIComponent(nextCursor)}`, `/places/p2/posts?limit=5&cursor=${encodeURIComponent(nextCursor)}x`]) {
+    const answer = await call("GET", path);
+    assert.equal(answer.status, 400, path);
+    assert.equal(answer.body.code, "INVALID_CURSOR", path);
+  }
+  setMockEngine(undefined);
+});

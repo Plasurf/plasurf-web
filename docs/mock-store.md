@@ -74,6 +74,7 @@ src/dev/mock-panel.tsx  Mock 패널 화면
 | 카테고리 | 정책의 초기 카테고리 11개와 기본 아이콘(`restaurant`·`cafe`·`bar`·`shopping`·`services`·`culture`·`sports`·`travel`·`health`·`education`·`other`). 서점은 쇼핑, 공원은 문화·여가(`p16`은 기타) |
 | OPEN·HOT | OPEN `p9`·`p10`·`p13`·`p15`(개업일은 저장소 시계 기준 며칠 전), HOT `p2`·`p5`·`p11`·`p12`. 비회원에게는 OPEN만 |
 | 시드 시각 | 리뷰·게시글·알림·팔로우 요청 시각은 2026-12-03 기준으로 적고, 앱을 연 날까지 지난 날수만큼 옮긴다(`src/lib/mock/seed-time.ts`). 시각의 간격과 시간대는 그대로라 NEW(최근 7일)에 늘 지인 리뷰가 몇 건 있다 |
+| 목록 커서 | 마지막으로 준 항목 바로 뒤부터 다음 페이지를 준다(`store/paging.ts`). 그 항목이 그사이 지워졌으면 예전 위치에서 잇는다. 가짜 서버 입구(`fake/cursors.ts`)가 커서를 경로·조회 조건(`cursor`·`limit` 제외)·요청자에 묶어 부호화하고, 다른 요청에서 쓰면 `400 INVALID_CURSOR`다 |
 | 인증 코드 | 항상 `123456` |
 
 장소 이름·주소·사진은 화면 검토용 예시이며 실제 업소가 아니다. 사진·글꼴 출처는 [ASSETS.md](../ASSETS.md).

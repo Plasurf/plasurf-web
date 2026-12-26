@@ -1,5 +1,6 @@
 import { DataError } from "../../data/errors";
 import type { MockEngine } from "../../mock/engine";
+import { pageAfter, readCursor } from "../../mock/store/paging";
 
 // Reading query parameters the way the API validates them.
 
@@ -75,18 +76,13 @@ export function requireMember(engine: MockEngine) {
  * the conditions, `cursor`, then 404). Returns it for the store.
  */
 export function cursor(query: URLSearchParams): string | undefined {
-  const raw = single(query, "cursor");
-  if (raw !== null && !(/^\d+$/.test(raw) && Number.isSafeInteger(Number(raw))))
-    throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
-  return raw ?? undefined;
+  const raw = single(query, "cursor") ?? undefined;
+  readCursor(raw);
+  return raw;
 }
 
-/** Offset pages over a list the store returns whole. */
+/** Pages over a list the store returns whole: after the last item handed out (store/paging.ts). */
 export function pageOf<T>(items: T[], query: URLSearchParams) {
   const size = limit(query);
-  const raw = single(query, "cursor");
-  const offset = raw === null ? 0 : Number(raw);
-  if (!Number.isSafeInteger(offset) || offset < 0)
-    throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
-  return { items: items.slice(offset, offset + size), nextCursor: offset + size < items.length ? String(offset + size) : null };
+  return pageAfter(items, cursor(query), size);
 }

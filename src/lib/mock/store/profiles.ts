@@ -1,6 +1,7 @@
 import { places } from "../data";
 import { savedByProfile } from "../suggestions";
 import { DataError } from "../../data/errors";
+import { pageAfter } from "./paging";
 import type * as Api from "../../api/contract";
 import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, USERNAME_HOLD_DAYS, usernameProblem } from "../../data/username";
@@ -114,12 +115,9 @@ export abstract class ProfilesStore extends AccountsStore {
     return this.page(people, cursor, limit);
   }
 
-  /** Offset pages for the mock; cursors are opaque to screens. */
+  /** Pages after the last item handed out (store/paging.ts); cursors are opaque to screens. */
   protected page<T>(items: T[], cursor: string | undefined, limit: number): { items: T[]; nextCursor: string | null } {
-    const offset = cursor === undefined ? 0 : Number(cursor);
-    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
-      throw new DataError("INVALID_CURSOR", "목록을 다시 불러와 주세요.", "invalid");
-    return { items: items.slice(offset, offset + limit), nextCursor: offset + limit < items.length ? String(offset + limit) : null };
+    return pageAfter(items, cursor, limit);
   }
 
   /**
