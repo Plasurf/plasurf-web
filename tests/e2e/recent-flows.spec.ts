@@ -130,6 +130,28 @@ test("the home map keeps its view and card across a place's page, and its feed a
   await expect.poll(async () => (await camera())?.level).toBe(level + 1);
 });
 
+test("a zoom made before the home map's pins arrive is kept when they do", async ({ page }) => {
+  const camera = () => page.evaluate(() => sessionStorage.getItem("plasurf.homeMap.camera"));
+  await page.goto("/");
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  // Slow answers: the map is ready well before its pins.
+  await page.evaluate(() => window.__plasurfStore!.setLatency(1500));
+  await page.goto("/?view=map");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  await expect(page.getByRole("button", { name: /, NEW/ })).toHaveCount(0);
+  // Two levels out: farther than a fit to the first pins would choose.
+  await zoomOut.click();
+  await zoomOut.click();
+  await expect.poll(async () => (JSON.parse((await camera()) ?? "null") as { level: number } | null)?.level).toBeGreaterThanOrEqual(5);
+  const chosen = await camera();
+  // The pins arrive; the view the user chose stays.
+  await expect(page.getByRole("button", { name: /, NEW/ }).first()).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(1000);
+  expect(await camera()).toBe(chosen);
+});
+
 test("editors go back where they were opened: closing a review editor does not reopen it on Back", async ({ page }) => {
   await page.goto("/explore");
   await page.goto("/places/p14");

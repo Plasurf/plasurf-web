@@ -111,7 +111,11 @@ export function MapCanvas<T extends MapPlace>({
 
   // Camera hooks, in this order (map-canvas-camera.ts): the load-time camera
   // is set before the first idle report.
-  const fitPlaces = useFitPlaces(runtime, coordinates, surface, fit, position);
+  // Whether the user has used the map (drag, wheel, pinch, a control or a
+  // pin): a one-time fit arriving later must not undo what they chose.
+  const touched = useRef(false);
+  const markTouched = () => { touched.current = true; };
+  const fitPlaces = useFitPlaces(runtime, coordinates, surface, fit, position, touched);
   useCameraRequests(runtime, { initialCenter, camera, zoomIn });
   useIdleReports(runtime, onIdle);
   const centerOnLocation = useLocationOnMap(runtime, currentLocation);
@@ -145,6 +149,7 @@ export function MapCanvas<T extends MapPlace>({
       className={`map-canvas ${styles.canvas} ${simple ? "map-simple" : ""}`}
       role="region" aria-label="장소 지도" aria-busy={!runtime && !error}
       data-map-provider="kakao" data-map-ready={!!runtime}
+      onPointerDownCapture={markTouched} onWheelCapture={markTouched} onClickCapture={markTouched}
     >
       <div className={styles.surface} ref={surface} />
       {!runtime && (
