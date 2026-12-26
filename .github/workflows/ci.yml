@@ -41,6 +41,9 @@ jobs:
     env:
       # The home map needs it; set in the repository's Actions secrets.
       NEXT_PUBLIC_KAKAO_MAP_APP_KEY: ${{ secrets.KAKAO_MAP_APP_KEY }}
+      # An address the key allows, so the home map flow runs instead of being skipped.
+      PLAYWRIGHT_HOST: localhost
+      PLAYWRIGHT_PORT: "3000"
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

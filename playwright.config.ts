@@ -1,5 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Where the built app is served for the flows. Kakao Maps loads only on
+// addresses allowed for its key: CI uses http://localhost:3000 (allowed), local
+// runs keep 127.0.0.1:3010 so they don't clash with `pnpm dev` on 3000.
+const host = process.env.PLAYWRIGHT_HOST ?? "127.0.0.1";
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3010);
+
 export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
@@ -7,7 +13,7 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3010",
+    baseURL: `http://${host}:${port}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -23,8 +29,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm start --port 3010",
-    url: "http://127.0.0.1:3010",
+    command: `pnpm start --port ${port}`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 60_000,
   },
