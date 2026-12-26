@@ -5,7 +5,7 @@ import { UsersRound } from "lucide-react";
 import type { ProfileRef } from "@/lib/data/types";
 import { usePlaceSavers } from "@/features/places/queries";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
-import { Avatar, Loading, Modal } from "@/shared/ui/components";
+import { Avatar, Loading, Modal, LoadError } from "@/shared/ui/components";
 import styles from "./explore-place-card.module.css";
 
 export function PlaceSavingFriends({
@@ -80,21 +80,7 @@ export function PlaceSavingFriends({
             </ul>
           )}
           {query.isError ? (
-            <div className={styles.friendsFeedback} role="alert">
-              <p>저장한 지인을 불러오지 못했어요.</p>
-              <button
-                type="button"
-                className="button secondary"
-                disabled={query.isFetching}
-                onClick={() =>
-                  void (query.isFetchNextPageError
-                    ? query.fetchNextPage()
-                    : query.refetch())
-                }
-              >
-                다시 시도
-              </button>
-            </div>
+            <LoadError className={styles.friendsFeedback} message="저장한 지인을 불러오지 못했어요." button="secondary" retrying={query.isFetching} onRetry={query.retry} />
           ) : !query.isPending && !people.length ? (
             <p className={styles.friendsEmpty}>아직 저장한 지인이 없어요.</p>
           ) : query.hasNextPage ? (

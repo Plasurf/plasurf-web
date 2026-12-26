@@ -2,7 +2,7 @@
 
 import { usePlaceSearch } from "@/features/places/queries";
 import type { Category } from "@/lib/data/types";
-import { EmptyState, Loading } from "@/shared/ui/components";
+import { EmptyState, Loading, LoadError } from "@/shared/ui/components";
 import type { ExploreUpdate } from "../curation";
 import { ExplorePlaceCard } from "./explore-place-card";
 import { ExploreResultsMap } from "./explore-results-map";
@@ -44,14 +44,11 @@ export function ExploreResults({
   if (results.isPending) return <Loading />;
   if (results.error)
     return (
-      <EmptyState
+      <LoadError
         title="장소를 불러오지 못했어요"
-        description={results.error.message}
-        action={
-          <button className="button" onClick={() => void results.refetch()}>
-            다시 시도
-          </button>
-        }
+        message={results.error.message}
+        retrying={results.isFetching}
+        onRetry={() => void results.refetch()}
       />
     );
   return (

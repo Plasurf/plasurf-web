@@ -7,7 +7,7 @@ import { ArrowLeft, ChevronRight, Map, UsersRound } from "lucide-react";
 import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { usePlacesInCategory } from "@/features/places/queries";
 import type { Category } from "@/lib/data/types";
-import { EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
+import { EmptyState, Loading, TypeIcon, LoadError } from "@/shared/ui/components";
 import { RECOMMENDATION_COPY, type CollectionId } from "../curation";
 import { ExplorePlaceCard } from "./explore-place-card";
 import cardStyles from "./explore-place-card.module.css";
@@ -27,10 +27,7 @@ export function ExploreCuration({ types }: { types: Category[] }) {
       {guest ? null : discovery.isPending ? (
         <Loading />
       ) : discovery.error ? (
-        <p className="field-error" role="alert">
-          추천 장소를 불러오지 못했어요. {discovery.error.message}{" "}
-          <button type="button" className="text-link" onClick={() => void discovery.refetch()}>다시 시도</button>
-        </p>
+        <LoadError className="field-error" message={`추천 장소를 불러오지 못했어요. ${discovery.error.message}`} retrying={discovery.isFetching} onRetry={() => void discovery.refetch()} />
       ) : recommended.length > 0 && (
         <section className={styles.section} aria-labelledby="collection-recommended">
           <header className={styles.sectionHeader}>
@@ -115,17 +112,13 @@ export function ExploreCollection({
       </Link>
       <div className={styles.resultsHeader}>
         <h2 id="explore-collection-heading">
-          {title} {!query.isPending && !(type && inType.hasNextPage) && <span>{shown.length}곳</span>}
+          {title} {!query.isPending && !query.error && !(type && inType.hasNextPage) && <span>{shown.length}곳</span>}
         </h2>
       </div>
       {query.isPending ? (
         <Loading />
       ) : query.error ? (
-        <EmptyState
-          title="장소를 불러오지 못했어요"
-          description={query.error.message}
-          action={<button className="button" onClick={() => void query.refetch()}>다시 시도</button>}
-        />
+        <LoadError title="장소를 불러오지 못했어요" message={query.error.message} retrying={query.isFetching} onRetry={() => void query.refetch()} />
       ) : shown.length ? (
         <>
           <div className={cardStyles.grid}>

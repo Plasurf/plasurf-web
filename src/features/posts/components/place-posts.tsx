@@ -8,7 +8,7 @@ import { PenLine } from "lucide-react";
 import { FeedCards } from "@/features/feed/components/feed-cards";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import type { ProfileRef } from "@/lib/data/types";
-import { Loading, MoreButton } from "@/shared/ui/components";
+import { Loading, MoreButton, LoadError } from "@/shared/ui/components";
 import { usePlacePosts } from "../queries";
 import styles from "./post.module.css";
 
@@ -29,10 +29,7 @@ export function PlacePosts({ placeId, viewerId }: { placeId: string; viewerId?: 
       {query.isPending ? (
         <Loading text="이 장소의 게시글을 불러오는 중…" />
       ) : query.error ? (
-        <div className={styles.placePostStatus} role="alert">
-          <p>{query.error.message}</p>
-          <button type="button" className="text-link" onClick={() => void query.refetch()}>다시 시도</button>
-        </div>
+        <LoadError className={styles.placePostStatus} message={query.error.message} retrying={query.isFetching} onRetry={() => void query.refetch()} />
       ) : posts.length ? (
         <FeedCards
           items={posts.map((post) => ({ kind: "post", post }))}

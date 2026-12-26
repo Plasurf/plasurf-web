@@ -7,7 +7,8 @@ import type { Page } from "@/lib/data/types";
 /**
  * A list read a page at a time with the API's cursors (API: 페이지 조회).
  * `items` holds the pages read so far, in order; the rest is the query
- * (hasNextPage, fetchNextPage, isPending, error, refetch…).
+ * (hasNextPage, fetchNextPage, isPending, error, refetch…), and `retry`:
+ * the page that failed again (a later one, or the list from its start).
  *
  * A cursor the API no longer takes (INVALID_CURSOR: the list or its
  * conditions changed under it) drops the pages and reads from the first
@@ -34,5 +35,6 @@ export function useCursorList<T>({ queryKey, fetchPage, enabled = true }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorRefused, client, JSON.stringify(queryKey)]);
   const items = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
-  return { ...query, items };
+  const retry = () => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch());
+  return { ...query, items, retry };
 }

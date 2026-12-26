@@ -14,7 +14,7 @@ import { useOtherProfile, useProfileCards, useProfileRecord } from "@/features/p
 import { ProfileSafetyMenu } from "@/features/relationships/components/profile-safety-menu";
 import { useFollowActions } from "@/features/relationships/use-follow-actions";
 import type { ConnectionDirection } from "@/lib/data/types";
-import { EmptyState, Loading, Modal } from "@/shared/ui/components";
+import { EmptyState, Loading, Modal, LoadError } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { ProfilePlaceCard } from "./profile-place-card";
 import { MapCanvas } from "@/features/places/components/map-canvas";
@@ -283,10 +283,7 @@ function PublicPlaceRecord({
       {busy ? (
         <Loading text="장소 기록을 불러오는 중…" />
       ) : error ? (
-        <div className="follow-suggestion-feedback" role="alert">
-          <p>{error}</p>
-          <button onClick={() => void recordQuery.refetch()}>다시 시도</button>
-        </div>
+        <LoadError className="follow-suggestion-feedback" message={error} retrying={recordQuery.isFetching} onRetry={() => void recordQuery.refetch()} />
       ) : (
         <div className="public-place-empty">
           <PlaceImage src={place.photo?.url} alt={place.name} />
