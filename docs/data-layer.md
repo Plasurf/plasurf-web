@@ -13,6 +13,7 @@
 - **결과는 사본**: 함수 결과는 매번 새 객체다. 받은 값을 고쳐도 저장소에 영향이 없다.
 - **실패**: 모두 `DataError(code, message, kind)`로 던진다([errors.ts](../src/lib/data/errors.ts)). `message`는 화면에 그대로 보여줄 수 있는 문장이다.
 - **열람 권한**: 다른 프로필의 기록은 조회 시점의 공개 범위·팔로우·차단·노출 제한을 적용한 결과만 돌려준다. 볼 수 없는 항목은 목록에서 빠지거나 `forbidden`·`notFound`가 된다.
+- **커서 목록**: 화면은 커서로 이어 읽는 목록을 `useCursorList`(`shared/query/cursor-list.ts`)로 읽는다. 지금까지 읽은 페이지가 `items`에 순서대로 모이고, 다음 페이지 요청이 `INVALID_CURSOR`로 거절되면 첫 페이지부터 다시 읽는다(API: 페이지 조회). 커서는 받은 `nextCursor`를 그대로 넘기는 불투명한 문자열이다. API 페이지를 화면 타입으로 옮길 때는 `toPage(page, convert)`(`lib/api/convert.ts`)를 쓴다.
 
 ## 영역별 함수
 
