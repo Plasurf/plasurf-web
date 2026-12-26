@@ -17,3 +17,14 @@ export function isCurrentAccount(
 ) {
   return sessionScope(client.getQueryData<Session>(keys.session)) === accountId;
 }
+
+/**
+ * `placeholderData` that keeps the previous result while a new key loads,
+ * but only within the same cache scope: after a profile switch or sign-out
+ * the previous profile's results are not shown even for a moment (policy:
+ * 지도 재조회와 선택 핀). Keys start with ["account", scope] (keys.ts).
+ */
+export function keepPreviousInScope(accountId: string | null) {
+  return <T>(previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }) =>
+    previousQuery?.queryKey[0] === "account" && previousQuery.queryKey[1] === accountId ? previous : undefined;
+}

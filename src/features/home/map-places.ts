@@ -59,7 +59,8 @@ export type HomeMapPlaces = {
 // The home map shows places people I follow saved in the visible area plus
 // highlighted places (new following reviews, trending, newly opened) inside
 // it. Counts describe that area; only the strongest MAX_PINS are drawn.
-// `keep` (the selected or open place) is always drawn.
+// `keep` (the selected or open place) is always drawn and listed in `all`,
+// but counted only while it is on screen.
 export function buildHomeMap(
   areaPlaces: Place[],
   highlights: MapHighlight[],
@@ -87,16 +88,17 @@ export function buildHomeMap(
 
   const kept = new Set(keep.filter(Boolean));
   // Before the first area loads, everything counts (so the map can fit it).
-  const inArea = (place: Place) => !area || kept.has(place.id) || containsPosition(area, place.position);
+  const onScreen = (place: Place) => !area || containsPosition(area, place.position);
   const all = [...byId.values()]
-    .filter(inArea)
+    .filter((place) => onScreen(place) || kept.has(place.id))
     .sort((a, b) => compareReasons(reasons.get(a.id)![0], reasons.get(b.id)![0]));
   const has = (kind: MapReasonKind) => (place: Place) => reasons.get(place.id)!.some((reason) => reason.kind === kind);
+  const counted = all.filter(onScreen);
   const counts: Record<HomeMapFilter, number> = {
-    all: all.length,
-    review: all.filter(has("review")).length,
-    trending: all.filter(has("trending")).length,
-    opened: all.filter(has("opened")).length,
+    all: counted.length,
+    review: counted.filter(has("review")).length,
+    trending: counted.filter(has("trending")).length,
+    opened: counted.filter(has("opened")).length,
   };
   const matching = filter === "all" ? all : all.filter(has(filter));
   const places = matching.slice(0, maxPins);
@@ -169,3 +171,28 @@ export function nearbyMapHref({ latitude, longitude }: Place["position"]) {
   return `/?view=map&at=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 }
 
+/**
+ * Whether a finished area load ends the pin selection (policy: 지도 재조회와
+ * 선택 핀). It ends when the place left the screen or the latest results say
+ * it no longer fits the filter. Missing from capped results (`truncated`) is
+ * not enough while it may still be on screen. `lastPosition`: where the place
+ * was last seen, for when the results no longer list it.
+ */
+export function selectionEnds(
+  id: string,
+  map: Pick<HomeMapPlaces, "all" | "reasons">,
+  { area, filter, truncated, lastPosition }: {
+    area: MapArea;
+    filter: HomeMapFilter;
+    truncated: boolean;
+    lastPosition?: Place["position"];
+  },
+): boolean {
+  const place = map.all.find((item) => item.id === id);
+  if (!place) {
+    const offScreen = !!lastPosition && !containsPosition(area, lastPosition);
+    return offScreen || !truncated;
+  }
+  if (!containsPosition(area, place.position)) return true;
+  return filter !== "all" && !map.reasons.get(id)?.some((reason) => reason.kind === filter);
+}
