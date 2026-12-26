@@ -113,15 +113,21 @@ test("the home map keeps its view and card across a place's page, and its feed a
   await page.getByRole("button", { name: /^리뷰( \d+개)? 보기$/ }).click();
   await expect(page).toHaveURL(new RegExp(`[?&]placeFeed=${placeId}`));
   await expect(page.getByRole("complementary", { name: "선택한 장소 피드" })).toBeVisible();
+  const beforeResize = await page.evaluate(() => sessionStorage.getItem("plasurf.homeMap.camera"));
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page).toHaveURL(new RegExp(`[?&]placeFeed=${placeId}`));
   await expect(page.getByRole("heading", { name: new RegExp(name) }).first()).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.getByRole("complementary", { name: "선택한 장소 피드" })).toBeVisible();
+  // A width change lays the map out again: that is not a view to keep.
+  expect(await page.evaluate(() => sessionStorage.getItem("plasurf.homeMap.camera"))).toBe(beforeResize);
   // Back closes the feed and leaves the card.
   await page.goBack();
   await expect(page).not.toHaveURL(/placeFeed=/);
   await expect(card).toBeVisible();
+  // A view the user changes after the resize is kept again.
+  await zoomOut.click();
+  await expect.poll(async () => (await camera())?.level).toBe(level + 1);
 });
 
 test("editors go back where they were opened: closing a review editor does not reopen it on Back", async ({ page }) => {
