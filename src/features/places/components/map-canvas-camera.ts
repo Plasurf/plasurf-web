@@ -21,9 +21,13 @@ type Runtime = KakaoMapRuntime | null | undefined;
  * Fitting the camera to the places. true: refit whenever the place list
  * changes. "once": fit the first non-empty list, then leave the camera to the
  * user, and yield to the current location (the user's surroundings come
- * first). Returns the fit itself, for the "show all places" control.
+ * first) and to a user who already used the map (`touched`) while the places
+ * were loading. Returns the fit itself, for the "show all places" control.
  */
-export function useFitPlaces(runtime: Runtime, coordinates: string, surface: RefObject<HTMLDivElement | null>, fit: boolean | "once", position?: Place["position"]) {
+export function useFitPlaces(
+  runtime: Runtime, coordinates: string, surface: RefObject<HTMLDivElement | null>,
+  fit: boolean | "once", position: Place["position"] | undefined, touched: RefObject<boolean>,
+) {
   const fitPlaces = useCallback(() => {
     if (!runtime) return;
     const { maps, map } = runtime;
@@ -43,10 +47,10 @@ export function useFitPlaces(runtime: Runtime, coordinates: string, surface: Ref
   const fitted = useRef(false);
   useEffect(() => {
     if (!fit || !runtime || coordinates === "[]") return;
-    if (fit === "once" && (position || fitted.current)) return;
+    if (fit === "once" && (position || fitted.current || touched.current)) return;
     fitted.current = true;
     fitPlaces();
-  }, [fit, fitPlaces, position, runtime, coordinates]);
+  }, [fit, fitPlaces, position, runtime, coordinates, touched]);
   return fitPlaces;
 }
 
