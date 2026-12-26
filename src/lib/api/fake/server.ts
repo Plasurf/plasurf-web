@@ -5,6 +5,7 @@ import { routes, type Redirect, type WithStatus } from "./router";
 import "./routes";
 import { FAKE_STORAGE, receiveUpload } from "./media";
 import { checkToken } from "./tokens";
+import { openCursor, sealCursors } from "./cursors";
 
 // The fake member API: answers requests in the OpenAPI shape from the mock
 // store, in the same JS context as the app (decision 0009). Data clients
@@ -76,7 +77,6 @@ export async function fakeFetch(request: Request): Promise<Response> {
       // Characters UTF-8 cannot store, in the body or the query: an input error, never cleaned.
       if (hasUnstorableText(body) || hasUnstorableText([...url.searchParams.entries()]))
         return json(400, { code: "VALIDATION_FAILED", message: "저장할 수 없는 문자가 들어 있어요.", requestId }, requestId);
-      const context = { engine, params, query: url.searchParams, headers: request.headers, body } as never;
       // Bearer routes: no token is a guest; a token for another or ended session is expired.
       const token = candidate.auth === "bearer" ? checkToken(engine, request.headers.get("Authorization")) : null;
       if (token?.state === "expired")
@@ -84,17 +84,24 @@ export async function fakeFetch(request: Request): Promise<Response> {
       // Public routes too: the token names a profile deleted in another tab.
       if (token?.state === "profileUnavailable")
         return json(409, { code: "PROFILE_UNAVAILABLE", message: PROFILE_GONE, requestId }, requestId);
+      // A cursor is good only for the path, query and caller it was issued to.
+      const caller = token?.state === "valid" ? token.profileId : token?.state === "none" ? "guest" : "session";
+      const query = new URLSearchParams(url.searchParams);
+      const sent = url.searchParams.getAll("cursor");
+      if (sent.length === 1) query.set("cursor", openCursor(sent[0], path, url.searchParams, caller));
+      const context = { engine, params, query, headers: request.headers, body } as never;
+      const seal = <T,>(value: T) => sealCursors(value, path, url.searchParams, caller);
       const answer = await (token?.state === "none" ? engine.asGuest(() => candidate.handler(context))
         : token?.state === "valid" ? engine.asProfile(token.profileId, () => candidate.handler(context))
         : candidate.handler(context));
       if (isWithStatus(answer))
         return answer.body === undefined
           ? empty(answer.status, requestId)
-          : json(answer.status, answer.body, requestId);
+          : json(answer.status, seal(answer.body), requestId);
       if (isRedirect(answer))
         return new Response(null, { status: 302, headers: { Location: answer.redirect, "X-Request-Id": requestId } });
       if (answer === undefined) return empty(204, requestId);
-      return json(candidate.status, answer, requestId);
+      return json(candidate.status, seal(answer), requestId);
     } catch (error) {
       if (error instanceof SyntaxError)
         return json(400, { code: "VALIDATION_FAILED", message: "요청 형식을 확인해 주세요.", requestId }, requestId);
