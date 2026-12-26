@@ -15,10 +15,11 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 
 ## CI
 
-`main`으로 가는 PR과 `main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 두 작업을 돌린다.
+`main`으로 가는 PR과 `main` push마다 GitHub Actions(`.github/workflows/ci.yml`)가 아래 작업을 돌린다. 세 작업 모두 `main`에 합치기 위한 필수 검사다.
 
 | 작업 | 내용 |
 |---|---|
+| `Co-Authored-By 검사` | PR의 커밋에 Claude 이름이나 Anthropic 주소의 `Co-Authored-By` 줄이 있으면 실패([작업 규칙](../CONTRIBUTING.md#커밋-메시지)). PR에서만 돈다 |
 | `check` | `build` → `typecheck` → `lint` → `test`(빌드가 `next-env.d.ts`가 가져오는 경로 타입을 만들므로 먼저) |
 | `e2e` | Playwright Chromium 설치 → `build` → `test:e2e`. 실패하면 `test-results/`(스크린샷·trace)를 7일 보관 |
 

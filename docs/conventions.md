@@ -1,43 +1,6 @@
 # 개발 규칙
 
-## 브랜치와 커밋
-
-- 작업은 `main`에서 브랜치를 만들어 한다. 이름은 `feature/…`, `fix/…`, `refactor/…`, `design/…`, `docs/…`.
-- `main`에는 작업이 끝나고 검사를 모두 통과한 브랜치만 fast-forward로 합친다.
-- 커밋 메시지는 한국어로 `type(scope): 요약` 형식을 쓴다. 배경은 [결정 0007](decisions/0007-commit-history.md).
-
-```text
-feat(map): 검색 결과를 탐색 화면 안의 지도에서 표시
-
-- 현재 위치 주변 영역에서 시작하고 그 영역의 결과만 표시
-- 전체 지역에서 찾기는 전국 범위로 표시
-```
-
-| type | 쓰는 경우 |
-|---|---|
-| `feat` | 사용자가 쓸 수 있는 기능 추가·변경 |
-| `fix` | 잘못된 동작이나 정책과 다른 동작 수정 |
-| `refactor` | 동작을 바꾸지 않는 구조 변경 |
-| `style` | 화면 모양·CSS만 바꿈 |
-| `docs` | 문서 |
-| `test` | 테스트만 추가·수정 |
-| `chore` | 도구·설정·의존성 |
-
-scope는 바뀐 영역이다: `map`, `explore`, `feed`, `home`, `place`, `profile`, `review`, `auth`, `relationships`, `safety`, `notifications`, `data`, `mock`, `query`, `ui`, `shell`, `design`, `mobile`, `lint`, `policy`. 여러 영역이면 생략한다.
-
-- 요약은 결과를 쓴다("~ 추가", "~ 수정", "~로 이전"). 본문은 필요할 때만 짧은 줄이나 `-` 목록으로 쓴다.
-- 작은 UI 조정을 여러 번 오간 커밋은 합치기 전에 최종 결과 하나로 묶는다.
-- 하나의 커밋에는 하나의 목적만 담는다. 리팩토링과 기능 변경을 섞지 않는다.
-
-## 커밋 전에
-
-1. `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`, `pnpm test:e2e`를 모두 통과한다. [테스트](testing.md)
-2. 화면을 바꿨으면 데스크톱과 모바일(약 390px) 너비에서 직접 확인한다.
-3. 다음 파일은 커밋하지 않는다.
-   - `.env.local`(카카오 지도 키)
-   - `next-env.d.ts`의 자동 변경: 개발 서버가 바꾸면 `git checkout -- next-env.d.ts`로 되돌린다.
-   - 임시 테스트 설정(`.pw-chrome.config.ts`), 확인용 스크립트
-4. 정책 동작을 바꿨으면 `plasurf-docs`의 정책 검토 문서·시나리오·기능 명세도 함께 갱신한다.
+브랜치, 커밋 메시지, PR과 커밋 전 확인은 [작업 규칙](../CONTRIBUTING.md)에 있다. 이 문서는 코드와 스타일 규칙이다.
 
 ## 코드
 
