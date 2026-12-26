@@ -1,0 +1,182 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Flows changed in recent pull requests (#36, #42, #45, #54, #61), kept here
+// so a later change can't quietly undo them.
+
+async function signedOut(page: Page) {
+  await page.goto("/login");
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  await page.evaluate(() => window.__plasurfStore!.logout());
+  await page.reload();
+}
+
+/** Google sign-in with an account no one linked yet: the sign-up opens. */
+async function startSocialSignUp(page: Page) {
+  await page.getByRole("button", { name: "구글로 계속하기" }).click();
+  await expect(page).toHaveURL(/\/signup$/);
+}
+
+/** From the sign-up's first step, through to its step `upTo` (2 or 3). */
+async function signUpSteps(page: Page, username: string, upTo: 2 | 3) {
+  await page.getByRole("textbox", { name: "이메일 주소", exact: true }).fill(`${username}@example.com`);
+  await page.getByRole("button", { name: "인증 코드 받기", exact: true }).click();
+  await page.getByRole("textbox", { name: "이메일 인증 코드", exact: true }).fill("123456");
+  await page.getByRole("button", { name: "인증 코드 확인", exact: true }).click();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\?step=2$/);
+  if (upTo === 2) return;
+  await page.getByPlaceholder("my.surf").fill(username);
+  await expect(page.getByText("쓸 수 있는 이름이에요.")).toBeVisible();
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\?step=3$/);
+}
+
+const stepHeading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
+
+test("sign-up steps live in the address: Back, Forward and 이전 move between them", async ({ page }) => {
+  await signedOut(page);
+  await startSocialSignUp(page);
+  await signUpSteps(page, "steps.back", 3);
+  await expect(stepHeading(page, "마지막으로 확인해 주세요.")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/signup\?step=2$/);
+  await expect(stepHeading(page, "어떤 이름으로 만날까요?")).toBeVisible();
+  // The typed username stays while moving between steps.
+  await expect(page.getByPlaceholder("my.surf")).toHaveValue("steps.back");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/signup$/);
+  await expect(stepHeading(page, "이메일을 알려 주세요.")).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/signup\?step=2$/);
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\?step=3$/);
+  await page.getByRole("button", { name: "이전", exact: true }).click();
+  await expect(page).toHaveURL(/\/signup\?step=2$/);
+
+  // A spent attempt (Back to the provider and on again) goes on with the open sign-up.
+  await page.goto("/auth/oauth/result?provider=google&result=restartRequired");
+  await expect(page).toHaveURL(/\/signup$/);
+  // A later step's address without its earlier steps goes back.
+  await page.goto("/signup?step=3");
+  await expect(page).toHaveURL(/\/signup\?step=2$/);
+});
+
+test("a sign-up left half way still browses public pages, and finishing it returns to the place", async ({ page }) => {
+  await signedOut(page);
+  await page.goto("/places/p3");
+  await page.getByRole("link", { name: "로그인", exact: true }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await startSocialSignUp(page);
+
+  await page.goto("/explore");
+  await expect(page.getByRole("heading", { name: "장소 탐색" })).toBeVisible();
+  await page.goto("/places/p1");
+  await expect(page.getByRole("heading", { name: /오후의 여백/ })).toBeVisible();
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/signup$/);
+
+  await signUpSteps(page, "back.to.place", 3);
+  await page.getByRole("checkbox", { name: "필수 항목에 모두 동의해요" }).check();
+  await page.getByRole("button", { name: /가입.*완료|시작하기/ }).click();
+  await expect(page).toHaveURL(/\/places\/p3$/);
+  // Signed in now: the login page moves on instead of asking again.
+  await page.goto("/login");
+  await expect(page).not.toHaveURL(/\/login$/);
+});
+
+test("the home map keeps its view and card across a place's page, and its feed across widths", async ({ page }) => {
+  const camera = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("plasurf.homeMap.camera") ?? "null") as { level: number } | null);
+  await page.goto("/?view=map");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  // Kakao Maps loads only with a key allowed for this address (not in CI by default).
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  await zoomOut.click();
+  await expect.poll(async () => (await camera())?.level).toBeGreaterThan(0);
+  const level = (await camera())!.level;
+
+  // A NEW pin (a friend's recent review): its card opens the friends' reviews.
+  const pin = page.getByRole("button", { name: /, NEW/ }).first();
+  const name = (await pin.getAttribute("aria-label"))!.split(",")[0];
+  await pin.click();
+  await expect(page).toHaveURL(/[?&]place=p\d+/);
+  const placeId = new URL(page.url()).searchParams.get("place")!;
+  const card = page.getByRole("link", { name, exact: true });
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`/places/${placeId}$`));
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`[?&]place=${placeId}`));
+  await expect(card).toBeVisible();
+  expect((await camera())!.level).toBe(level);
+
+  // The open feed lives in the address on every width.
+  await page.getByRole("button", { name: /^리뷰( \d+개)? 보기$/ }).click();
+  await expect(page).toHaveURL(new RegExp(`[?&]placeFeed=${placeId}`));
+  await expect(page.getByRole("complementary", { name: "선택한 장소 피드" })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page).toHaveURL(new RegExp(`[?&]placeFeed=${placeId}`));
+  await expect(page.getByRole("heading", { name: new RegExp(name) }).first()).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(page.getByRole("complementary", { name: "선택한 장소 피드" })).toBeVisible();
+  // Back closes the feed and leaves the card.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/placeFeed=/);
+  await expect(card).toBeVisible();
+});
+
+test("editors go back where they were opened: closing a review editor does not reopen it on Back", async ({ page }) => {
+  await page.goto("/explore");
+  await page.goto("/places/p14");
+  await page.getByRole("link", { name: "리뷰 쓰기" }).first().click();
+  await expect(page).toHaveURL(/\/places\/p14\/review$/);
+  await page.getByRole("button", { name: /작성을 닫고/ }).click();
+  await expect(page).toHaveURL(/\/places\/p14$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explore$/);
+
+  // A post edited from the place's posts tab saves back to that tab.
+  await page.evaluate(() => window.__plasurfStore!.createPost({ placeId: "p1", text: "고칠 글", photoIds: [], attemptKey: "e2e-edit" }));
+  await page.goto("/places/p1");
+  await page.getByRole("tab", { name: /게시글/ }).click();
+  await expect(page).toHaveURL(/\/places\/p1\?tab=posts$/);
+  await page.getByRole("button", { name: "내 게시글 메뉴" }).first().click();
+  await page.getByRole("link", { name: "수정" }).first().click();
+  await expect(page).toHaveURL(/\/edit$/);
+  await page.getByLabel("게시글 내용").fill("고친 글");
+  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(page).toHaveURL(/\/places\/p1\?tab=posts$/);
+  await expect(page.getByRole("tab", { name: /게시글/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("고친 글")).toBeVisible();
+});
+
+test("a writing key whose post is gone says so, keeps the text, and the next try uses a new key", async ({ page }) => {
+  await page.goto("/places/p1/posts/new");
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  await page.evaluate(() => {
+    const store = window.__plasurfStore!;
+    const keys: string[] = [];
+    (window as unknown as { __keys: string[] }).__keys = keys;
+    const create = store.createPost.bind(store);
+    let first = true;
+    // The first attempt's post is made, deleted before the answer, and the same key comes back.
+    store.createPost = (input) => {
+      keys.push(input.attemptKey);
+      if (first) {
+        first = false;
+        store.deletePost(create(input).post.id);
+      }
+      return create(input);
+    };
+  });
+  const text = page.getByLabel("게시글 내용");
+  await text.fill("다시 올릴 글");
+  await page.getByRole("button", { name: "공유하기" }).click();
+  await expect(page.getByText("이미 올라간 뒤 삭제된 글이에요.")).toBeVisible();
+  await expect(text).toHaveValue("다시 올릴 글");
+  await page.getByRole("button", { name: "공유하기" }).click();
+  await expect(page).toHaveURL(/\/places\/p1\?tab=posts$/);
+  const keys = await page.evaluate(() => (window as unknown as { __keys: string[] }).__keys);
+  // One key per attempt the screen made: the second is new.
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).not.toBe(keys[0]);
+});

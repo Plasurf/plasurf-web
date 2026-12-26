@@ -22,7 +22,7 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 | `check` | `build` → `typecheck` → `lint` → `test`(빌드가 `next-env.d.ts`가 가져오는 경로 타입을 만들므로 먼저) |
 | `e2e` | Playwright Chromium 설치 → `build` → `test:e2e`. 실패하면 `test-results/`(스크린샷·trace)를 7일 보관 |
 
-가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다.
+가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다. 홈 지도 e2e는 카카오 지도가 뜨는 환경에서만 돈다(키가 없거나 키에 `http://127.0.0.1:3010`이 허용 도메인으로 등록되지 않았으면 건너뜀).
 
 ## 무엇을 어디서 검증하나
 
@@ -32,6 +32,7 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 | 순수 함수 | `feed-order`, `home-map-places`, `map-area`, `review-draft`, `pagination` | 피드 순서, 홈 지도 배치·NEW 판단, 지도 영역 계산, 임시 글, 커서 페이지 |
 | 상태 관리 | `tests/state-and-http.test.ts` | 데이터 클라이언트의 오류 종류, Query 중복 조회 공유, 갱신 범위(`AFFECTED_BY`), 계정 전환 시 캐시 제거와 늦은 응답 차단, UI store 분리 |
 | 사용자 흐름 | `tests/e2e/flows.spec.ts` | 저장·메모·리뷰·게시글, 프로필 필터와 편집, 팔로우·요청·차단·신고, 알림, 가입과 재로그인, 비회원 열람, 모바일 배치, 목록 오류 격리 |
+| 최근 바뀐 흐름 | `tests/e2e/recent-flows.spec.ts` | 가입 단계와 뒤로 가기, 가입 중 둘러보기와 가입 뒤 복귀, 홈 지도 위치·카드·피드 유지, 작성기를 연 곳으로 돌아가기, 게시글 작성 키 오류 뒤 새 키 |
 
 정책 규칙은 저장소 단위 테스트로 빠짐없이 확인하고, e2e는 화면에서 사용자가 겪는 흐름만 확인한다. 같은 규칙을 두 곳에서 세세하게 반복하지 않는다.
 
