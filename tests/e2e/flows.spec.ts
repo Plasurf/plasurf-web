@@ -538,10 +538,11 @@ test("both profile card grids share default metadata and desktop hover behavior"
 
 test("mobile keeps profile information visible and shell tools open correctly", async ({
   browser,
+  baseURL,
 }) => {
   const context = await browser.newContext({
     ...devices["iPhone 13"],
-    baseURL: "http://127.0.0.1:3010",
+    baseURL,
   });
   const page = await context.newPage();
   try {
