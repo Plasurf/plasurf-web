@@ -53,6 +53,8 @@ export function HomeMap({
   const [restored] = useState(() => (startAt ? undefined : readMapCamera()));
   const [area, setArea] = useState<MapArea>();
   const areaTimer = useRef<number>(undefined);
+  // The window width at the last idle report: a change means a relayout, not a move.
+  const idleWidth = useRef<number>(undefined);
   const mapHeading = useRef<HTMLHeadingElement>(null);
   // Mobile: the card docks at the bottom and may cover the tapped pin; each
   // tap asks the map (once) to bring the previewed pin above it.
@@ -172,8 +174,13 @@ export function HomeMap({
               onIdle={(next, level) => {
                 window.clearTimeout(areaTimer.current);
                 areaTimer.current = window.setTimeout(() => setArea(next), AREA_DELAY);
-                // Not while the mobile feed screen covers the map (its size is not the user's view).
-                if (!(mobile && placeFeedId)) saveMapCamera({ position: next.center, level });
+                // Kept only for views the user chose: not while the mobile feed
+                // screen covers the map, nor right after the window changed
+                // width (the map was laid out again and its centre moved).
+                const width = window.innerWidth;
+                const resized = idleWidth.current !== undefined && idleWidth.current !== width;
+                idleWidth.current = width;
+                if (!resized && !(mobile && placeFeedId)) saveMapCamera({ position: next.center, level });
               }}
               currentLocation={{
                 position: location.position,
