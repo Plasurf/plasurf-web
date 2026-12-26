@@ -24,6 +24,8 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 
 가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다. 홈 지도 e2e는 카카오 지도가 뜨는 환경에서만 돈다(키가 없거나 키에 `http://127.0.0.1:3010`이 허용 도메인으로 등록되지 않았으면 건너뜀).
 
+`main` push의 CI가 통과하면 Image 워크플로가 운영 이미지를 만든다([배포](deployment.md)).
+
 ## 무엇을 어디서 검증하나
 
 | 종류 | 위치 | 대상 |
