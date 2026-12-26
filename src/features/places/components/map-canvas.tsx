@@ -1,18 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LocateFixed, Minus, Plus, Scan } from "lucide-react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Place } from "@/lib/data/types";
-import { revealOffset, type MapArea } from "@/features/places/map-area";
-import { DEFAULT_MAP_LEVEL, MAX_MAP_LEVEL, MIN_MAP_LEVEL, useKakaoMap } from "../use-kakao-map";
+import type { MapArea } from "@/features/places/map-area";
+import { useKakaoMap } from "../use-kakao-map";
 import { groupPoints } from "../map-clusters";
 import { ClusterMarker } from "./cluster-marker";
+import { useCameraRequests, useFitPlaces, useIdleReports, useLocationOnMap, useReveal, useSelectionInView } from "./map-canvas-camera";
+import { MapControls } from "./map-controls";
 import { ClusterPlacesDialog } from "./cluster-places-dialog";
 import { PlaceMarker, type MapPlace } from "./place-marker";
 import styles from "./map-canvas.module.css";
 
-// Keep a revealed pin this far from the edges of the unobstructed area.
-const REVEAL_MARGIN = 48;
 // Pins closer than this on screen (px) are grouped: full pins are larger
 // than zoomed-out dots, so they need more room.
 const PIN_GROUP_RADIUS = 40;
@@ -40,7 +39,7 @@ export type CameraRequest = {
   key: string | number;
 };
 
-type CurrentLocation = {
+export type CurrentLocation = {
   position?: Place["position"];
   locating: boolean;
   onLocate: () => void;
@@ -110,140 +109,16 @@ export function MapCanvas<T extends MapPlace>({
     [validPlaces],
   );
 
-  const fitPlaces = useCallback(() => {
-    if (!runtime) return;
-    const { maps, map } = runtime;
-    const points = JSON.parse(coordinates) as [number, number][];
-    if (!points.length) return;
-    if (points.length === 1) {
-      map.setCenter(new maps.LatLng(...points[0]));
-      map.setLevel(DEFAULT_MAP_LEVEL);
-      return;
-    }
-    const bounds = new maps.LatLngBounds();
-    points.forEach(([latitude, longitude]) => bounds.extend(new maps.LatLng(latitude, longitude)));
-    const horizontalPadding = (surface.current?.clientWidth ?? 650) < 420 ? 36 : 65;
-    map.setBounds(bounds, 60, horizontalPadding, 85, horizontalPadding);
-  }, [runtime, coordinates, surface]);
-
-  const locationLevel = currentLocation?.level ?? 4;
-  const centerOnLocation = useCallback(() => {
-    if (!runtime || !position) return;
-    runtime.map.setCenter(new runtime.maps.LatLng(position.latitude, position.longitude));
-    runtime.map.setLevel(locationLevel);
-  }, [runtime, position, locationLevel]);
-
-  // "once" yields to the current location (the user's surroundings come
-  // first); `true` (e.g. search results) fits even when the location is known.
-  const fitted = useRef(false);
-  useEffect(() => {
-    if (!fit || !runtime || coordinates === "[]") return;
-    if (fit === "once" && (position || fitted.current)) return;
-    fitted.current = true;
-    fitPlaces();
-  }, [fit, fitPlaces, position, runtime, coordinates]);
-  const startLatitude = initialCenter?.latitude;
-  const startLongitude = initialCenter?.longitude;
-  useEffect(() => {
-    if (!runtime || startLatitude === undefined || startLongitude === undefined) return;
-    runtime.map.setCenter(new runtime.maps.LatLng(startLatitude, startLongitude));
-    runtime.map.setLevel(4);
-  }, [runtime, startLatitude, startLongitude]);
-  const cameraKey = camera?.key;
-  const cameraTarget = useEffectEvent(() => camera);
-  useEffect(() => {
-    const request = cameraTarget();
-    if (!runtime || !request) return;
-    runtime.map.setCenter(new runtime.maps.LatLng(request.position.latitude, request.position.longitude));
-    runtime.map.setLevel(request.level);
-  }, [runtime, cameraKey]);
-  useEffect(() => {
-    if (!runtime || !zoomIn) return;
-    runtime.map.setLevel(Math.max(MIN_MAP_LEVEL, runtime.map.getLevel() - 1));
-  }, [runtime, zoomIn]);
-  const reportIdle = useEffectEvent((area: MapArea, level: number) => onIdle?.(area, level));
-  const reportsIdle = !!onIdle;
-  useEffect(() => {
-    if (!runtime || !reportsIdle) return;
-    const { maps, map } = runtime;
-    const report = () => {
-      const bounds = map.getBounds();
-      const southWest = bounds.getSouthWest();
-      const northEast = bounds.getNorthEast();
-      const center = map.getCenter();
-      reportIdle({
-        bounds: {
-          south: southWest.getLat(), west: southWest.getLng(),
-          north: northEast.getLat(), east: northEast.getLng(),
-        },
-        center: { latitude: center.getLat(), longitude: center.getLng() },
-      }, map.getLevel());
-    };
-    maps.event.addListener(map, "idle", report);
-    report();
-    return () => maps.event.removeListener(map, "idle", report);
-  }, [runtime, reportsIdle]);
-  // Centre on a location when it arrives (or is refreshed), not when
-  // autoCenter flips back on: leaving search keeps the user's view.
-  const autoCenter = currentLocation?.autoCenter ?? true;
-  const seenPosition = useRef<Place["position"]>(undefined);
-  useEffect(() => {
-    if (!runtime || !position || seenPosition.current === position) return;
-    seenPosition.current = position;
-    if (autoCenter) centerOnLocation();
-  }, [runtime, position, autoCenter, centerOnLocation]);
-  useEffect(() => {
-    if (!runtime || !position) return;
-    const content = document.createElement("div");
-    content.className = styles.currentMarker;
-    content.setAttribute("role", "img");
-    content.setAttribute("aria-label", "현재 위치");
-    const marker = new runtime.maps.CustomOverlay({
-      map: runtime.map, content,
-      position: new runtime.maps.LatLng(position.latitude, position.longitude),
-      clickable: false, xAnchor: 0.5, yAnchor: 0.5, zIndex: 4,
-    });
-    return () => marker.setMap(null);
-  }, [runtime, position]);
-  // Bring a newly selected place into view once. Depend on the selection and
-  // its coordinates only: list re-renders (e.g. after the user pans) must not
-  // pull the camera back to the selected marker.
+  // Camera hooks, in this order (map-canvas-camera.ts): the load-time camera
+  // is set before the first idle report.
+  const fitPlaces = useFitPlaces(runtime, coordinates, surface, fit, position);
+  useCameraRequests(runtime, { initialCenter, camera, zoomIn });
+  useIdleReports(runtime, onIdle);
+  const centerOnLocation = useLocationOnMap(runtime, currentLocation);
   const selectedPlace = places.find((item) => item.id === selected);
-  const selectedPoint = selectedPlace && validPosition(selectedPlace)
-    ? [selectedPlace.position.latitude, selectedPlace.position.longitude] as const
-    : undefined;
-  const selectedLatitude = selectedPoint?.[0];
-  const selectedLongitude = selectedPoint?.[1];
-  useEffect(() => {
-    if (!runtime || !selected || selectedLatitude === undefined || selectedLongitude === undefined) return;
-    const point = new runtime.maps.LatLng(selectedLatitude, selectedLongitude);
-    if (runtime.map.getBounds().contain(point)) return;
-    runtime.map.panTo(point);
-  }, [runtime, selected, selectedLatitude, selectedLongitude]);
-
-  // Reveal: if the position is off screen or under something covering the
-  // map (page edges, a card row), pan just enough to centre it in the part
-  // of the map that is actually visible. The zoom level is kept.
-  const revealSeq = reveal?.seq;
-  const revealTarget = useEffectEvent(() => reveal);
-  useEffect(() => {
-    const request = revealTarget();
-    const element = surface.current;
-    if (!runtime || !request || !element) return;
-    const box = element.getBoundingClientRect();
-    const point = runtime.map.getProjection().containerPointFromCoords(
-      new runtime.maps.LatLng(request.position.latitude, request.position.longitude),
-    );
-    // The visible part of the map, in container pixels.
-    const offset = revealOffset(point, {
-      top: Math.max(0, -box.top) + REVEAL_MARGIN,
-      bottom: Math.min(box.height, (request.safeBottom?.() ?? window.innerHeight) - box.top) - REVEAL_MARGIN,
-      left: REVEAL_MARGIN,
-      right: box.width - REVEAL_MARGIN,
-    });
-    if (!offset) return;
-    runtime.map.panBy(offset.dx, offset.dy);
-  }, [runtime, revealSeq, surface]);
+  useSelectionInView(runtime, selected, selectedPlace && validPosition(selectedPlace)
+    ? [selectedPlace.position.latitude, selectedPlace.position.longitude] : undefined);
+  useReveal(runtime, surface, reveal);
 
   const badgeFor = (place: T) => typeof markerBadge === "function" ? markerBadge(place) : markerBadge;
   // The open group's places as loaded now; none left (the list changed
@@ -313,29 +188,13 @@ export function MapCanvas<T extends MapPlace>({
         />
       )}
       {runtime && !simple && (
-        <div className={`map-controls ${styles.controls} ${currentLocation ? styles.locationControls : ""}`}>
-          <button type="button" aria-label="지도 확대" disabled={level <= MIN_MAP_LEVEL} onClick={() => runtime.map.setLevel(runtime.map.getLevel() - 1)}><Plus size={19} /></button>
-          <button type="button" aria-label="지도 축소" disabled={level >= MAX_MAP_LEVEL} onClick={() => runtime.map.setLevel(runtime.map.getLevel() + 1)}><Minus size={19} /></button>
-          {currentLocation && (
-            <button
-              type="button"
-              aria-label="현재 위치로 이동"
-              title="현재 위치로 이동"
-              disabled={currentLocation.locating}
-              onClick={() => {
-                centerOnLocation();
-                currentLocation.onLocate();
-              }}
-            >
-              <LocateFixed size={19} />
-            </button>
-          )}
-          {(!currentLocation || validPlaces.length > 0) && (
-            <button type="button" aria-label="장소 전체 보기" title="장소 전체 보기" onClick={fitPlaces}>
-              {currentLocation ? <Scan size={19} /> : <LocateFixed size={19} />}
-            </button>
-          )}
-        </div>
+        <MapControls
+          runtime={runtime}
+          level={level}
+          currentLocation={currentLocation}
+          onCenterOnLocation={centerOnLocation}
+          onFitPlaces={validPlaces.length > 0 || !currentLocation ? fitPlaces : undefined}
+        />
       )}
     </div>
   );
