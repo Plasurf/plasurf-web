@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { MapCanvas, type RevealRequest } from "@/features/places/components/map-canvas";
 import { useAreaPlaces, usePlace, type MapArea } from "@/features/places/queries";
+import type { Place } from "@/lib/data/types";
 import { Loading, LoadError } from "@/shared/ui/components";
 import { useMobileViewport } from "@/shared/ui/use-mobile-viewport";
 import {
@@ -14,7 +15,9 @@ import {
   distanceMeters,
   parseCenter,
   parseHomeMapFilter,
+  selectionEnds,
   summaryFromDetail,
+  type HomeMapPlaces,
 } from "../map-places";
 import { useMapHighlights } from "../queries";
 import { useCurrentLocation } from "../use-current-location";
@@ -87,6 +90,28 @@ export function HomeMap({
   const feedPlace = listed ?? (linked.data ? summaryFromDetail(linked.data) : undefined);
   const selected = feedId ?? preview?.id;
 
+  // A new area is loading while the previous results stand in: their pins
+  // show where they overlap the screen, but counts and the empty state wait
+  // for the new results (policy: 지도 재조회와 선택 핀).
+  const waiting = highlights.isPlaceholderData || areaPlaces.isPlaceholderData;
+  const [counts, setCounts] = useState(map.counts);
+  if (!waiting && !sameCounts(counts, map.counts)) setCounts(map.counts);
+
+  // A finished load ends the pin selection once the place left the screen or
+  // no longer fits the filter; an open place feed stays.
+  const lastPreviewAt = useRef<Place["position"]>(undefined);
+  useEffect(() => {
+    if (preview) lastPreviewAt.current = preview.position;
+  }, [preview]);
+  const settled = !waiting && !highlights.isPending && !areaPlaces.isPending && !highlights.isError && !areaPlaces.isError;
+  const truncated = !!areaPlaces.data?.truncated;
+  useEffect(() => {
+    if (!settled || !area || !previewId) return;
+    if (selectionEnds(previewId, map, { area, filter, truncated, lastPosition: lastPreviewAt.current })) {
+      setMapParams({ place: null });
+    }
+  }, [settled, area, previewId, map, filter, truncated]);
+
   function tapPin(id: string) {
     setMapParams({ place: id });
     if (mobile) setRevealSeq((seq) => seq + 1);
@@ -135,7 +160,7 @@ export function HomeMap({
             if (areaPlaces.isError) void areaPlaces.refetch();
           },
         }
-      : highlights.isPending || (filter === "all" && areaPlaces.isPending)
+      : highlights.isPending || (filter === "all" && areaPlaces.isPending) || waiting
         ? { kind: "loading" }
         : { kind: "ready", shown: map.places.length, capped: map.hidden > 0 || !!areaPlaces.data?.truncated, onZoomIn: () => setZoomInSeq((seq) => seq + 1) };
 
@@ -146,7 +171,7 @@ export function HomeMap({
           <h1 id="home-map-heading" ref={mapHeading} tabIndex={-1}>주변 지인의 장소</h1>
           <MapFilters
             filter={filter}
-            counts={map.counts}
+            counts={counts}
             onChange={(next) => {
               closePreview();
               setFilterParam(next);
@@ -226,4 +251,8 @@ export function HomeMap({
       )}
     </>
   );
+}
+
+function sameCounts(a: HomeMapPlaces["counts"], b: HomeMapPlaces["counts"]) {
+  return a.all === b.all && a.review === b.review && a.trending === b.trending && a.opened === b.opened;
 }

@@ -152,6 +152,31 @@ test("a zoom made before the home map's pins arrive is kept when they do", async
   expect(await camera()).toBe(chosen);
 });
 
+test("the home map's pin selection ends once its place is off screen; a pan that keeps it leaves the card", async ({ page }) => {
+  await page.goto("/?view=map");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  const pin = page.getByRole("button", { name: /, NEW/ }).first();
+  await pin.click();
+  await expect(page).toHaveURL(/[?&]place=p\d+/);
+  const map = page.getByRole("region", { name: "장소 지도" });
+  const box = (await map.boundingBox())!;
+  const drag = async (dx: number) => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+  };
+  // A small pan: the place is still on screen, so the card stays.
+  await drag(30);
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/[?&]place=p\d+/);
+  // Far away: once the new area has loaded, the selection ends.
+  for (let i = 0; i < 4; i += 1) await drag(-box.width * 0.9);
+  await expect(page).not.toHaveURL(/[?&]place=/, { timeout: 10_000 });
+});
+
 test("editors go back where they were opened: closing a review editor does not reopen it on Back", async ({ page }) => {
   await page.goto("/explore");
   await page.goto("/places/p14");

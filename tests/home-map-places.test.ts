@@ -8,8 +8,11 @@ import {
   parseCenter,
   parseHomeMapFilter,
   relativeDays,
+  selectionEnds,
   summaryFromDetail,
 } from "../src/features/home/map-places";
+import { keepPreviousInScope } from "../src/shared/query/account";
+import type { MapArea } from "../src/features/places/map-area";
 import { feed, friends, places } from "../src/lib/mock/data";
 import { isOpenNow, mapHighlights as storeHighlights, newReviews } from "../src/lib/mock/highlights";
 import { seedTime } from "../src/lib/mock/seed-time";
@@ -129,4 +132,61 @@ test("home map links: nearby round-trips its centre", () => {
   assert.equal(parseCenter("abc"), undefined);
   assert.equal(parseCenter("91,10"), undefined);
   assert.equal(parseCenter(null), undefined);
+});
+
+// An area around one place's position, or one that leaves it out.
+const around = ({ latitude, longitude }: { latitude: number; longitude: number }, d = 0.01): MapArea => ({
+  bounds: { south: latitude - d, west: longitude - d, north: latitude + d, east: longitude + d },
+  center: { latitude, longitude },
+});
+const awayFrom = ({ latitude, longitude }: { latitude: number; longitude: number }): MapArea =>
+  around({ latitude: latitude + 1, longitude });
+
+test("the selected place stays listed off screen but is not counted there", () => {
+  const p2 = place("p2");
+  const area = awayFrom(p2.position);
+  const map = buildHomeMap([p2], [], "all", { area, keep: ["p2"] });
+  assert.ok(map.all.some(({ id }) => id === "p2"), "listed for its card while the new area loads");
+  assert.equal(map.counts.all, 0);
+  assert.equal(buildHomeMap([p2], [], "all", { area: around(p2.position), keep: ["p2"] }).counts.all, 1);
+});
+
+test("a finished load keeps a selection on screen that fits the filter", () => {
+  const p2 = place("p2");
+  const area = around(p2.position);
+  const map = buildHomeMap([p2], [], "all", { area, keep: ["p2"] });
+  assert.equal(selectionEnds("p2", map, { area, filter: "all", truncated: false }), false);
+});
+
+test("a finished load ends a selection that left the screen", () => {
+  const p2 = place("p2");
+  const area = awayFrom(p2.position);
+  const map = buildHomeMap([p2], [], "all", { area, keep: ["p2"] });
+  assert.equal(selectionEnds("p2", map, { area, filter: "all", truncated: false }), true);
+});
+
+test("a finished load ends a selection that no longer fits the filter", () => {
+  const p2 = place("p2");
+  const area = around(p2.position);
+  // Only a plain save now: not NEW any more.
+  const map = buildHomeMap([p2], [], "review", { area, keep: ["p2"] });
+  assert.equal(selectionEnds("p2", map, { area, filter: "review", truncated: false }), true);
+});
+
+test("a place missing from the results: kept only while capped results may have left it out on screen", () => {
+  const p2 = place("p2");
+  const area = around(p2.position);
+  const empty = buildHomeMap([], [], "all", { area, keep: ["p2"] });
+  assert.equal(selectionEnds("p2", empty, { area, filter: "all", truncated: true, lastPosition: p2.position }), false);
+  assert.equal(selectionEnds("p2", empty, { area, filter: "all", truncated: false, lastPosition: p2.position }), true, "uncapped results without it: it no longer fits");
+  assert.equal(selectionEnds("p2", empty, { area: awayFrom(p2.position), filter: "all", truncated: true, lastPosition: p2.position }), true, "off screen");
+});
+
+test("map placeholders keep only the same profile's previous results", () => {
+  const keep = keepPreviousInScope("a1/p1");
+  const previous = { items: [] };
+  assert.equal(keep(previous, { queryKey: ["account", "a1/p1", "map-highlights", {}] }), previous);
+  assert.equal(keep(previous, { queryKey: ["account", "a1/p2", "map-highlights", {}] }), undefined, "another profile");
+  assert.equal(keepPreviousInScope(null)(previous, { queryKey: ["account", "a1/p1", "map-highlights", {}] }), undefined, "signed out");
+  assert.equal(keep(previous, undefined), undefined);
 });

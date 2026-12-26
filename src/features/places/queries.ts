@@ -1,5 +1,6 @@
 "use client";
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousInScope } from "@/shared/query/account";
 import { useCursorList } from "@/shared/query/cursor-list";
 import type { RecordPatch } from "../../lib/data/types";
 import { AFFECTED_BY, keys, refreshScopes } from "../../shared/query/keys";
@@ -54,7 +55,7 @@ export function useAreaPlaces(area: MapArea | undefined, query: string) {
     queryKey: keys.placeArea(accountId, query, keyArea),
     // Friends' places need a member; a keyword search works for guests too.
     enabled: (query ? ready : !!accountId) && !!snapped,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousInScope(accountId),
     queryFn: async () => {
       const { bounds, center } = snapped!;
       const area = { bounds, center, limit: MAP_PAGE_LIMIT };
