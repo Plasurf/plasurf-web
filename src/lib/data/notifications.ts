@@ -1,5 +1,5 @@
 import { api, ok } from "../api/client";
-import { toNotification } from "../api/convert";
+import { toNotification, toPage } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { dataClient } from "./run";
 import type { Notification, NotificationList } from "./types";
@@ -22,7 +22,7 @@ export const notifications = dataClient<NotificationsClient>("notifications", {
     const items = await allPages(async (cursor) => {
       const page = await ok(api.GET("/me/notifications", { params: { query: { cursor, limit: MAX_PAGE } } }));
       if (!cursor) unreadCount = page.unreadCount;
-      return { items: await Promise.all(page.items.map(toNotification)), nextCursor: page.nextCursor };
+      return toPage(page, toNotification);
     });
     return { items, unreadCount };
   },

@@ -48,8 +48,8 @@ function MemberPlaceDetail({
 
   const detail = detailQuery.data;
   const error = detailQuery.error?.message ?? "";
-  const following = followingQuery.data?.items ?? [];
-  const savers = saversQuery.data?.items ?? [];
+  const following = followingQuery.items;
+  const savers = saversQuery.items;
   const router = useRouter();
   const [tab, setTab] = useState<"info" | "following" | "posts">(
     initialTab === "posts" ? "posts" : initialTab === "following" ? "following" : "info",

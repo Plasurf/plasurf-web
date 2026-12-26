@@ -1,5 +1,6 @@
 "use client";
-import { keepPreviousData, queryOptions, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCursorList } from "@/shared/query/cursor-list";
 import type { RecordPatch } from "../../lib/data/types";
 import { AFFECTED_BY, keys, refreshScopes } from "../../shared/query/keys";
 import { DataError } from "../../lib/data/errors";
@@ -27,12 +28,9 @@ export function usePlaceSearch(query: string, { enabled = true } = {}) {
 export function usePlacesInCategory(code: string | undefined) {
   const accountId = useAccountId();
   const ready = usePublicDataReady();
-  return useInfiniteQuery({
+  return useCursorList({
     queryKey: keys.placesInCategory(accountId, code ?? ""),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => places.inCategory(code!, pageParam ?? undefined),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    select: (data) => data.pages.flatMap((page) => page.items),
+    fetchPage: (cursor) => places.inCategory(code!, cursor),
     enabled: ready && !!code,
   });
 }
@@ -88,15 +86,12 @@ export function usePlace(id: string) {
 export function useMyRecords(view: "saved" | "recorded") {
   return useQuery(recordOptions(useAccountId(), view));
 }
-/** Friends' reviews of a place, a page at a time (`data.items` holds the pages read so far). */
+/** Friends' reviews of a place, a page at a time. */
 export function useFollowingRecords(id: string, { enabled = true } = {}) {
   const accountId = useAccountId();
-  return useInfiniteQuery({
+  return useCursorList({
     queryKey: keys.friendReviews(accountId, id),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => records.friendsReviews(id, pageParam ?? undefined),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    select: (data) => ({ ...data, items: data.pages.flatMap((page) => page.items) }),
+    fetchPage: (cursor) => records.friendsReviews(id, cursor),
     enabled: enabled && !!accountId && !!id,
   });
 }
@@ -111,15 +106,9 @@ export function useRepresentativeReview(reviewId: string | undefined) {
 }
 export function usePlaceSavers(id: string) {
   const accountId = useAccountId();
-  return useInfiniteQuery({
+  return useCursorList({
     queryKey: keys.savers(accountId, id),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => places.savers(id, pageParam ?? undefined),
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    select: (data) => ({
-      items: data.pages.flatMap((page) => page.items),
-      nextCursor: data.pages.at(-1)?.nextCursor ?? null,
-    }),
+    fetchPage: (cursor) => places.savers(id, cursor),
     enabled: !!accountId && !!id,
   });
 }

@@ -104,7 +104,7 @@ export function ExploreCollection({
   const discovery = useDiscoveryPlaces();
   const inType = usePlacesInCategory(collection ? undefined : type?.code);
   const query = type && !collection ? inType : discovery;
-  const shown = (type && !collection ? inType.data : discovery.data) ?? [];
+  const shown = (type && !collection ? inType.items : discovery.data) ?? [];
   const title = type && !collection ? type.name : RECOMMENDATION_COPY.title;
 
   return (

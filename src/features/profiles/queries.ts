@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
-import { useMutation, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCursorList } from "@/shared/query/cursor-list";
 import type { ConnectionDirection } from "../../lib/data/types";
 import { profiles } from "@/lib/data/profiles";
 import { relationships } from "@/lib/data/relationships";
@@ -43,21 +44,17 @@ export function useOtherProfile(id: string) {
 }
 export function useProfileSearch(query: string) {
   const accountId = useAccountId();
-  return useInfiniteQuery({
+  return useCursorList({
     queryKey: keys.profileSearch(accountId, query),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => profiles.search(query, pageParam ?? undefined),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    fetchPage: (cursor) => profiles.search(query, cursor),
     enabled: !!accountId && !!query,
   });
 }
 export function useProfileConnections(id: string, direction: ConnectionDirection) {
   const accountId = useAccountId();
-  return useInfiniteQuery({
+  return useCursorList({
     queryKey: keys.connections(accountId, id, direction),
-    initialPageParam: null as string | null,
-    queryFn: ({ pageParam }) => profiles.connections(id, direction, pageParam ?? undefined),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    fetchPage: (cursor) => profiles.connections(id, direction, cursor),
     enabled: !!accountId && !!id,
   });
 }

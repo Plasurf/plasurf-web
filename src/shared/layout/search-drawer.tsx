@@ -55,7 +55,7 @@ export function SearchDrawer({
     return <ProfilePreview profile={selected} onClose={() => setSelected(undefined)} onNavigate={onClose} />;
   }
 
-  const people = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const people = query.items;
 
   return (
     <Modal title="검색" side onClose={onClose}>

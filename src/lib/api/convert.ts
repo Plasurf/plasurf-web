@@ -1,5 +1,5 @@
 import type {
-  FeedItem, FeedReview, FollowRequest, MapHighlight, MyProfile, Notification, OwnReview, Place, PlaceDetail, PlaceRecord,
+  FeedItem, FeedReview, Page, FollowRequest, MapHighlight, MyProfile, Notification, OwnReview, Place, PlaceDetail, PlaceRecord,
   Post, ProfileRef, ProfileView, RecordPatch, SavedPlace,
 } from "../data/types";
 import type * as Api from "./contract";
@@ -186,4 +186,9 @@ export async function toNotification(notification: Api.Notification): Promise<No
     followRequestId: notification.followRequestId,
     read: notification.readAt !== null,
   };
+}
+
+/** An API page with its items in the web's types (the cursor passes through untouched). */
+export async function toPage<A, B>(page: { items: A[]; nextCursor: string | null }, convert: (item: A) => B | Promise<B>): Promise<Page<B>> {
+  return { items: await Promise.all(page.items.map((item) => convert(item))), nextCursor: page.nextCursor };
 }

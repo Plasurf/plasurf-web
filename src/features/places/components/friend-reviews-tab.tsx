@@ -10,7 +10,7 @@ import { useFollowingRecords } from "../queries";
 /** 지인의 리뷰: followed profiles' reviews of this place, each reportable. */
 export function FriendReviewsTab({ placeId, placeName }: { placeId: string; placeName: string }) {
   const followingQuery = useFollowingRecords(placeId);
-  const following = followingQuery.data?.items ?? [];
+  const following = followingQuery.items;
   const [reportingReview, setReportingReview] = useState<FeedReview | null>(null);
   return (
     <>

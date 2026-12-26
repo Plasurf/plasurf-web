@@ -29,7 +29,7 @@ export function HomePlaceFeed({
   const panel = useRef<HTMLElement>(null);
   const query = useFollowingRecords(place.id);
   const [author, setAuthor] = useState<ProfileRef>();
-  const items = [...(query.data?.items ?? [])]
+  const items = [...query.items]
     .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
     .map<FeedItem>((record) => ({ kind: "review", entry: { place, record } }));
 
@@ -111,7 +111,7 @@ function PlaceSavers({
   onPerson: (profile: ProfileRef) => void;
 }) {
   const savers = usePlaceSavers(placeId);
-  const people = savers.data?.items ?? [];
+  const people = savers.items;
   if (savers.isPending) return <Loading text="저장한 지인을 불러오는 중…" />;
   if (!people.length)
     return <p className={styles.feedback}>이 장소에 남은 지인의 기록이 없어요.</p>;

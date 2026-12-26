@@ -1,5 +1,5 @@
 import { api, ok } from "../api/client";
-import { toFeedReview, toMyProfile, toProfileRef, toProfileView, toSavedPlace } from "../api/convert";
+import { toFeedReview, toMyProfile, toProfileRef, toProfileView, toSavedPlace, toPage } from "../api/convert";
 import { allPages, MAX_PAGE } from "../api/pages";
 import { forgetTabProfile, refreshAccess, tabProfileId } from "../api/session";
 import { DataError } from "./errors";
@@ -59,15 +59,15 @@ export const profiles = dataClient<ProfilesClient>("profiles", {
   get: async (profileId) => ({ profile: await toProfileView(await ok(api.GET("/profiles/{profileId}", { params: { path: { profileId } } }))) }),
   async search(query, cursor) {
     const page = await ok(api.GET("/profiles", { params: { query: { q: query, cursor } } }));
-    return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };
+    return toPage(page, toProfileRef);
   },
   async connections(profileId, direction, cursor) {
     const page = await ok(api.GET("/profiles/{profileId}/connections", { params: { path: { profileId }, query: { direction, cursor } } }));
-    return { items: await Promise.all(page.items.map(toProfileRef)), nextCursor: page.nextCursor };
+    return toPage(page, toProfileRef);
   },
   savedPlaces: (profileId) => allPages(async (cursor) => {
     const page = await ok(api.GET("/profiles/{profileId}/saved-places", { params: { path: { profileId }, query: { cursor, limit: MAX_PAGE } } }));
-    return { items: page.items.map(toSavedPlace), nextCursor: page.nextCursor };
+    return toPage(page, toSavedPlace);
   }),
   async mine() {
     const { items } = await ok(api.GET("/me/profiles"));

@@ -16,7 +16,7 @@ export function PlaceSavingFriends({
   placeName: string;
 }) {
   const query = usePlaceSavers(placeId);
-  const people = query.data?.items ?? [];
+  const people = query.items;
   const [open, setOpen] = useState(false);
   const [person, setPerson] = useState<ProfileRef>();
 

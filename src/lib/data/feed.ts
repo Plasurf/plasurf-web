@@ -1,5 +1,5 @@
 import { api, ok } from "../api/client";
-import { toFeedItem } from "../api/convert";
+import { toFeedItem, toPage } from "../api/convert";
 import { dataClient } from "./run";
 import type { FeedItem, Page } from "./types";
 
@@ -16,6 +16,6 @@ export type FeedClient = {
 export const feed = dataClient<FeedClient>("feed", {
   async home(cursor) {
     const page = await ok(api.GET("/feed/home", { params: { query: { cursor } } }));
-    return { items: await Promise.all(page.items.map(toFeedItem)), nextCursor: page.nextCursor };
+    return toPage(page, toFeedItem);
   },
 });

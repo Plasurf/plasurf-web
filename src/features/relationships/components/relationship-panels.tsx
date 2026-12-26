@@ -31,7 +31,7 @@ export function CloseFriendsPanel({ profileId, active }: { profileId: string; ac
   const toggle = useSetCloseFriend();
   // Everyone with a change on its way: one finishing leaves the others locked.
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const people = following.data?.pages.flatMap((page) => page.items) ?? [];
+  const people = following.items;
   const chosen = new Set(closeFriends.data?.map(({ id }) => id));
 
   async function flip(person: ProfileRef) {
