@@ -9,7 +9,7 @@ import { ProfileListPerson } from "@/features/profiles/components/profile-list-p
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import { useProfileSearch } from "@/features/profiles/queries";
 import type { ProfileRef } from "@/lib/data/types";
-import { Loading, Modal } from "@/shared/ui/components";
+import { Loading, Modal, LoadError } from "@/shared/ui/components";
 import styles from "./search-drawer.module.css";
 
 export function SearchDrawer({
@@ -115,17 +115,7 @@ export function SearchDrawer({
             </ul>
           )}
           {query.isError ? (
-            <div className={styles.feedback} role="alert">
-              <p>프로필 검색 결과를 불러오지 못했어요.</p>
-              <button
-                type="button"
-                className="button secondary"
-                disabled={query.isFetching}
-                onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
-              >
-                다시 시도
-              </button>
-            </div>
+            <LoadError className={styles.feedback} message="프로필 검색 결과를 불러오지 못했어요." button="secondary" retrying={query.isFetching} onRetry={query.retry} />
           ) : term && term === submitted && query.isSuccess && !people.length ? (
             <p className={styles.feedback} role="status">검색 결과가 없어요.</p>
           ) : query.hasNextPage ? (

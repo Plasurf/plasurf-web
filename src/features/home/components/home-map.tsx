@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { X } from "lucide-react";
 import { MapCanvas, type RevealRequest } from "@/features/places/components/map-canvas";
 import { useAreaPlaces, usePlace, type MapArea } from "@/features/places/queries";
-import { Loading } from "@/shared/ui/components";
+import { Loading, LoadError } from "@/shared/ui/components";
 import { useMobileViewport } from "@/shared/ui/use-mobile-viewport";
 import {
   DEFAULT_REASONS,
@@ -121,12 +121,7 @@ export function HomeMap({
   const unavailable = linked.isPending && !listed ? (
     <Loading text="장소를 불러오는 중…" />
   ) : (
-    <div className={styles.feedback} role="alert">
-      <span>장소를 불러오지 못했어요.</span>
-      <button type="button" className="text-link" disabled={linked.isFetching} onClick={() => void linked.refetch()}>
-        다시 시도
-      </button>
-    </div>
+    <LoadError className={styles.feedback} message="장소를 불러오지 못했어요." retrying={linked.isFetching} onRetry={() => void linked.refetch()} />
   );
 
   const load: MapLoadState = highlights.isError || areaPlaces.isError

@@ -117,6 +117,40 @@ export function EmptyState({
     </div>
   );
 }
+/**
+ * A load that failed, announced as an alert, with 다시 시도. With a `title` it
+ * fills its area like EmptyState; without one it is a line (a message and a
+ * text button) inside whatever `className` lays out.
+ */
+export function LoadError({ title, message, onRetry, retrying = false, className, button }: {
+  title?: string;
+  message: string;
+  onRetry?: () => void;
+  /** Keeps 다시 시도 disabled while the retry runs. */
+  retrying?: boolean;
+  className?: string;
+  /** The retry button's look: a text link (lines) or a button (areas) by default. */
+  button?: "text" | "secondary";
+}) {
+  const look = button === "secondary" ? "button secondary" : button === "text" || !title ? "text-link" : "button";
+  const retry = onRetry && (
+    <button type="button" className={look} disabled={retrying} onClick={onRetry}>
+      다시 시도
+    </button>
+  );
+  if (title)
+    return (
+      <div role="alert" className={className}>
+        <EmptyState title={title} description={message} action={retry} />
+      </div>
+    );
+  return (
+    <div role="alert" className={className}>
+      <p>{message}</p>
+      {retry}
+    </div>
+  );
+}
 export function Loading({
   text = "장소를 불러오고 있어요",
 }: {

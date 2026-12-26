@@ -11,7 +11,7 @@ import { CreateMenu } from "@/features/posts/components/create-menu";
 import { useMyProfile } from "@/features/profiles/queries";
 import { accounts } from "@/lib/data/accounts";
 import { notePath } from "@/shared/navigation";
-import { Loading } from "@/shared/ui/components";
+import { LoadError, Loading } from "@/shared/ui/components";
 import { useUIStore } from "@/shared/ui/provider";
 import styles from "./app-shell.module.css";
 import { GuestShell } from "./guest-shell";
@@ -72,12 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (guest) return <GuestShell path={path}>{children}</GuestShell>;
   if (profileQuery.error && session.state === "authenticated")
     return (
-      <div className="full-loading">
-        <p role="alert">{profileQuery.error.message}</p>
-        <button className="button secondary" onClick={() => void profileQuery.refetch()}>
-          다시 시도
-        </button>
-      </div>
+      <LoadError className="full-loading" message={profileQuery.error.message} button="secondary" retrying={profileQuery.isFetching} onRetry={() => void profileQuery.refetch()} />
     );
   if (!ready || session.state !== "authenticated" || !profile)
     return (

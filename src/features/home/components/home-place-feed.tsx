@@ -11,7 +11,7 @@ import { useFollowingRecords, usePlaceSavers } from "@/features/places/queries";
 import { ProfileListPerson } from "@/features/profiles/components/profile-list-person";
 import { ProfilePreview } from "@/features/profiles/components/profile-preview";
 import type { Place, ProfileRef } from "@/lib/data/types";
-import { Loading, MoreButton } from "@/shared/ui/components";
+import { Loading, MoreButton, LoadError } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./home.module.css";
 
@@ -80,12 +80,7 @@ export function HomePlaceFeed({
           {items.length > 0 && <span>{items.length}개 · 최신순</span>}
         </div>
         {query.isError ? (
-          <div className={styles.feedback} role="alert">
-            <span>이 장소의 기록을 불러오지 못했어요.</span>
-            <button type="button" className="text-link" disabled={query.isFetching} onClick={() => void query.refetch()}>
-              다시 시도
-            </button>
-          </div>
+          <LoadError className={styles.feedback} message="이 장소의 기록을 불러오지 못했어요." retrying={query.isFetching} onRetry={() => void query.refetch()} />
         ) : query.isPending ? (
           <Loading text="장소 기록을 불러오는 중…" />
         ) : items.length ? (

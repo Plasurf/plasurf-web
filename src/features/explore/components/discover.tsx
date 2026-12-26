@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { useAccountId } from "@/features/auth/queries";
 import { usePlaceOptions } from "@/features/places/queries";
-import { EmptyState, Loading } from "@/shared/ui/components";
+import { EmptyState, Loading, LoadError } from "@/shared/ui/components";
 import type { CollectionId, ExploreUpdate } from "../curation";
 import { ExploreCollection, ExploreCuration } from "./explore-curation";
 import { ExploreResults } from "./explore-results";
@@ -23,9 +23,7 @@ export function ExploreScreen() {
   const type = types.find((t) => t.code === requestedType);
   // A ?type= that is not (yet) one of the categories: wait, retry or say so, never fall back silently.
   const typeIssue = requestedType && !type ? (options.isPending ? "loading" : options.error ? "error" : "missing") : null;
-  const retry = (
-    <button className="button" onClick={() => void options.refetch()}>다시 시도</button>
-  );
+  const retry = () => void options.refetch();
   // Recommendations are a member's: a guest on that address sees the first screen.
   const member = !!useAccountId();
   const requestedCollection = params.get("collection");
@@ -84,7 +82,7 @@ export function ExploreScreen() {
       {typeIssue === "loading" ? (
         <Loading text="장소 유형을 불러오고 있어요" />
       ) : typeIssue === "error" ? (
-        <EmptyState title="장소 유형을 불러오지 못했어요" description={options.error!.message} action={retry} />
+        <LoadError title="장소 유형을 불러오지 못했어요" message={options.error!.message} retrying={options.isFetching} onRetry={retry} />
       ) : typeIssue === "missing" ? (
         <EmptyState
           title="찾을 수 없는 장소 유형이에요"
@@ -104,7 +102,7 @@ export function ExploreScreen() {
       ) : (
         <>
           {options.error && (
-            <EmptyState title="장소 유형을 불러오지 못했어요" description={options.error.message} action={retry} />
+            <LoadError title="장소 유형을 불러오지 못했어요" message={options.error.message} retrying={options.isFetching} onRetry={retry} />
           )}
           <ExploreCuration types={types} />
         </>

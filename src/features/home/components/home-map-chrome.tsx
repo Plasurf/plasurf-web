@@ -1,4 +1,5 @@
 "use client";
+import { LoadError } from "@/shared/ui/components";
 
 import { NEW_DAYS } from "@/lib/data/places";
 import { REASON_BADGE, homeMapFilterParam, type HomeMapFilter } from "../map-places";
@@ -85,12 +86,7 @@ export function MapStatus({
   return (
     <>
       {load.kind === "failed" ? (
-        <div className={styles.feedback} role="alert">
-          <span>{load.text ?? "지인의 장소를 불러오지 못했어요."}</span>
-          <button type="button" className="text-link" disabled={load.retrying} onClick={load.onRetry}>
-            다시 시도
-          </button>
-        </div>
+        <LoadError className={styles.feedback} message={load.text ?? "지인의 장소를 불러오지 못했어요."} retrying={load.retrying} onRetry={load.onRetry} />
       ) : load.kind === "loading" ? (
         <p className={styles.feedback} role="status">{load.text ?? "지인의 장소를 불러오는 중…"}</p>
       ) : load.shown === 0 ? (

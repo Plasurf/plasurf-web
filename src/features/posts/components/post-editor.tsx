@@ -5,7 +5,7 @@ import { MAX_POST_PHOTOS, MAX_POST_TEXT } from "@/lib/data/posts";
 import Link from "next/link";
 import { ArrowLeft, ImagePlus, MapPin } from "lucide-react";
 import composerStyles from "@/features/reviews/components/review-composer.module.css";
-import { Avatar, EmptyState, Loading } from "@/shared/ui/components";
+import { Avatar, EmptyState, Loading, LoadError } from "@/shared/ui/components";
 import { ComposerMedia } from "@/shared/ui/composer-media";
 import type { Post } from "@/lib/data/types";
 import { useMyProfile } from "@/features/profiles/queries";
@@ -26,11 +26,7 @@ export function PostEditScreen({ placeId, postId }: { placeId: string; postId: s
     <div className={`post-page post-loading ${composerStyles.root}`}>
       {error && !isDataError(error, "notFound") ? (
         // A passing failure: try again rather than call the post gone.
-        <EmptyState
-          title="게시글을 불러오지 못했어요"
-          description={error.message}
-          action={<button type="button" className="button" onClick={() => void refetch()}>다시 시도</button>}
-        />
+        <LoadError title="게시글을 불러오지 못했어요" message={error.message} onRetry={() => void refetch()} />
       ) : error || (post && post.place.id !== placeId) ? (
         <EmptyState title="게시글을 찾을 수 없어요" description="삭제됐거나 볼 수 없는 게시글이에요." action={back} />
       ) : post && me ? (

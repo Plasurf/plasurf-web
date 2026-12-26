@@ -6,7 +6,7 @@ import layoutStyles from "./place-detail.module.css";
 import { Check, LockKeyhole } from "lucide-react";
 import type { MyProfile, PlaceDetail, PlaceRecord } from "@/lib/data/types";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
-import { Modal, TypeIcon, Loading } from "@/shared/ui/components";
+import { Modal, TypeIcon, Loading, LoadError } from "@/shared/ui/components";
 import { ReviewViewer } from "@/features/reviews/components/review-viewer";
 import { visibilityOptions, visitOptions } from "../options";
 import { usePlaceOptions } from "../queries";
@@ -92,7 +92,7 @@ export function PlaceRecordDialogs({ id, record, place, profile, editing }: {
           </p>
         )}
         {optionsQuery.isPending && <Loading text="아이콘을 불러오는 중" />}
-        {optionsQuery.error && <div role="alert"><p>{optionsQuery.error.message}</p><button className="text-link" onClick={() => void optionsQuery.refetch()}>다시 시도</button></div>}
+        {optionsQuery.error && <LoadError message={optionsQuery.error.message} retrying={optionsQuery.isFetching} onRetry={() => void optionsQuery.refetch()} />}
         <div className="place-icon-choices">
           {[
             { code: null, label: "기본" },

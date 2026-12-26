@@ -3,7 +3,7 @@ import { useState } from "react";
 import { ShieldAlert, Star } from "lucide-react";
 import { ReportDialog } from "@/features/relationships/components/report-dialog";
 import type { FeedReview } from "@/lib/data/types";
-import { Avatar, Loading, MoreButton } from "@/shared/ui/components";
+import { Avatar, Loading, MoreButton, LoadError } from "@/shared/ui/components";
 import { formatDate } from "@/shared/ui/format";
 import { useFollowingRecords } from "../queries";
 
@@ -15,7 +15,7 @@ export function FriendReviewsTab({ placeId, placeName }: { placeId: string; plac
   return (
     <>
       <section className="place-review-list" aria-label="지인의 리뷰">
-        {followingQuery.isPending ? <Loading text="지인의 리뷰를 불러오는 중" /> : followingQuery.error ? <div role="alert"><p>{followingQuery.error.message}</p><button className="text-link" onClick={() => void followingQuery.refetch()}>다시 시도</button></div> : following.length ? (
+        {followingQuery.isPending ? <Loading text="지인의 리뷰를 불러오는 중" /> : followingQuery.error ? <LoadError message={followingQuery.error.message} retrying={followingQuery.isFetching} onRetry={() => void followingQuery.refetch()} /> : following.length ? (
           following.map((r, i) => (
             <article className="reading-review" key={r.id}>
               <div className="reading-review-author">
