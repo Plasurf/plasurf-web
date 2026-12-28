@@ -1,10 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Where the built app is served for the flows. Kakao Maps loads only on
-// addresses allowed for its key: CI uses http://localhost:3000 (allowed), local
-// runs keep 127.0.0.1:3010 so they don't clash with `pnpm dev` on 3000.
-const host = process.env.PLAYWRIGHT_HOST ?? "127.0.0.1";
-const port = Number(process.env.PLAYWRIGHT_PORT ?? 3010);
+// Where the built app is served for the flows: http://localhost:3000, an address
+// the Kakao Maps key allows, so the home map flows run locally as in CI. Stop
+// `pnpm dev` first (tests/e2e/port-free.mjs checks before the run).
+const host = process.env.PLAYWRIGHT_HOST ?? "localhost";
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 3000);
 
 export default defineConfig({
   testDir: "./tests/e2e",

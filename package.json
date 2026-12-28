@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "node --import tsx --test tests/*.test.ts",
-    "test:e2e": "playwright test",
+    "test:e2e": "node tests/e2e/port-free.mjs && playwright test",
     "test:e2e:install": "playwright install chromium"
   },
   "dependencies": {
