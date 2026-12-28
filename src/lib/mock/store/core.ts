@@ -497,6 +497,29 @@ export abstract class StoreCore {
     return this.db.media[id]?.url ?? seedMediaUrls[id];
   }
 
+  /**
+   * A profile's current photo, if the viewer may see it (API: 프로필 사진
+   * 열람): the same rule as opening the profile, so private and blocked
+   * profiles' photos show and hidden ones' don't. The viewer's own account's
+   * active profiles show even while restricted. Anything else is 404.
+   */
+  profilePhotoUrl(profileId: string, mediaId: string): string {
+    const viewer = this.account();
+    const gone = () => new DataError("NOT_FOUND", "사진을 찾을 수 없어요.", "notFound");
+    const owner = this.accountForProfile(profileId);
+    const sameAccount = !!owner && this.ownerOf(owner) === this.ownerOf(viewer);
+    if (!sameAccount) {
+      try {
+        this.visibleProfile(viewer, profileId);
+      } catch {
+        throw gone();
+      }
+    } else if (this.withdrawn(profileId)) throw gone();
+    const url = this.profileBase(profileId)?.photoId === mediaId ? this.mediaUrl(mediaId) : undefined;
+    if (!url) throw gone();
+    return url;
+  }
+
   protected followRequest(request: StoredFollowRequest): Api.FollowRequest {
     const from = this.profileRef(request.senderId);
     const to = this.profileRef(request.recipientId);

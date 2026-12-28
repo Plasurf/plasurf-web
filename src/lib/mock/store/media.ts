@@ -5,11 +5,33 @@ import { convertForDisplay, sniffImage } from "../convert";
 import { SafetyStore } from "./safety";
 import { accessPaths } from "./model";
 
+/** Upload addresses per account in a rolling hour (API: 이미지 업로드 주소 발급). */
+export const UPLOAD_ISSUES_PER_HOUR = 60;
+const UPLOAD_ISSUE_WINDOW_MS = 60 * 60_000;
+
 /** Member images (API: 이미지 업로드). */
 export class MediaStore extends SafetyStore {
   /** The display URL of an uploaded image (not the seed's): the upload status route. */
   storedMediaUrl(id: string): string | undefined {
     return this.db.media[id]?.url;
+  }
+
+  /**
+   * Counts an issued upload address (API: 이미지 업로드 주소 발급): 60 per
+   * account in the last 60 minutes, whether or not the file ever arrives.
+   * Past that, 429 with the seconds until the oldest issue leaves the window.
+   */
+  countUploadIssue() {
+    const accountId = this.accountId();
+    const now = this.now();
+    this.db.uploadIssues ??= {};
+    const recent = (this.db.uploadIssues[accountId] ?? []).filter((at) => now - at < UPLOAD_ISSUE_WINDOW_MS);
+    if (recent.length >= UPLOAD_ISSUES_PER_HOUR) {
+      const wait = Math.max(1, Math.ceil((Math.min(...recent) + UPLOAD_ISSUE_WINDOW_MS - now) / 1000));
+      throw new DataError("MEDIA_UPLOAD_RATE_LIMITED", "사진을 너무 많이 올렸어요. 잠시 후 다시 시도해 주세요.", "invalid", wait);
+    }
+    this.db.uploadIssues[accountId] = [...recent, now];
+    this.persist();
   }
 
   /** Checks, converts and keeps an image; `id` is the one the upload was issued under. */

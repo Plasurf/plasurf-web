@@ -169,6 +169,8 @@ export type Database = {
   profileDeletionChallenge?: (StoredChallenge & { profileId: string }) | null;
   /** Withdrawal code sends per account, for the 10-minute limit. */
   withdrawalSends?: Record<string, number[]>;
+  /** Upload addresses issued per account, for the 60-minute limit (API: 이미지 업로드 주소 발급). */
+  uploadIssues?: Record<string, number[]>;
   /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
   signupSends?: Record<string, number[]>;
   followRequests: StoredFollowRequest[];

@@ -1,7 +1,7 @@
 "use client";
 import styles from "./primitives.module.css";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Coffee, Compass, Dumbbell, Flag, GraduationCap, Heart, MapPin, Palette, Plane, Scissors, ShoppingBag, Star, Stethoscope, Trees, Utensils, Wine, X } from "lucide-react";
 
 /**
@@ -43,12 +43,15 @@ export function Avatar({
   large?: boolean;
   photo?: { url: string } | null;
 }) {
+  // A photo that fails to load shows the default (the initial) instead.
+  const [failed, setFailed] = useState<string>();
+  const shown = photo && failed !== photo.url ? photo : null;
   return (
     <span
       className={`${styles.root} avatar avatar-${index % 4} ${large ? "avatar-large" : ""}`}
       aria-hidden="true"
     >
-      {photo ? <img src={photo.url} alt="" /> : name.slice(0, 1)}
+      {shown ? <img src={shown.url} alt="" onError={() => setFailed(shown.url)} /> : name.slice(0, 1)}
     </span>
   );
 }

@@ -3,7 +3,7 @@ import type {
   Post, ProfileRef, ProfileView, RecordPatch, SavedPlace,
 } from "../data/types";
 import type * as Api from "./contract";
-import { toMediaRef, toMediaRefs } from "./media";
+import { toMediaRefs, toProfilePhoto } from "./media";
 
 // Member API answers as the domain types of lib/data/types.ts (decision
 // 0001). Names that differ: primaryCategory → primaryType, temporarilyClosed →
@@ -42,7 +42,7 @@ export async function toProfileRef(profile: Api.ProfileRef): Promise<ProfileRef>
     id: profile.id,
     username: profile.username,
     nickname: profile.nickname,
-    photo: profile.photo && await toMediaRef(profile.photo),
+    photo: profile.photo && await toProfilePhoto(profile.photo),
   };
 }
 

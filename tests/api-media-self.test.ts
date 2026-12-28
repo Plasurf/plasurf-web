@@ -109,3 +109,21 @@ test("relationship requests aimed at the current profile itself are 403", async 
   // Someone who doesn't exist is still 404.
   await assert.rejects(relationships.follow("missing"), fails("NOT_FOUND", "notFound"));
 });
+
+test("upload addresses: 60 an hour per account, then 429 MEDIA_UPLOAD_RATE_LIMITED with Retry-After", async () => {
+  useEngine();
+  // Issues that are never sent count too.
+  for (let i = 0; i < 60; i++) await pending();
+  const refused = await api.POST("/media/uploads", { body: { contentType: "image/png", sizeBytes: PNG.length } });
+  assert.equal(refused.response.status, 429);
+  assert.equal((refused.error as { code?: string }).code, "MEDIA_UPLOAD_RATE_LIMITED");
+  const wait = Number(refused.response.headers.get("Retry-After"));
+  assert.ok(wait > 3500 && wait <= 3600, "until the oldest issue leaves the hour");
+  // An invalid request is still 400: the request is checked first.
+  const invalid = await api.POST("/media/uploads", { body: { contentType: "image/heic", sizeBytes: 1024 } });
+  assert.equal(invalid.response.status, 400);
+  // The screen says how long to wait.
+  await assert.rejects(photo(), (error: unknown) =>
+    fails("MEDIA_UPLOAD_RATE_LIMITED", "invalid")(error) && /60분 뒤에 다시 올려 주세요/.test((error as DataError).message));
+  setMockEngine(undefined);
+});

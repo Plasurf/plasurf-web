@@ -15,7 +15,10 @@ function redirectTo(engine: MockEngine, mediaId: string) {
   return { redirect: url };
 }
 
-route("get", "/profiles/{profileId}/photo/{mediaId}", ({ engine, params }) => redirectTo(engine, params.mediaId));
+route("get", "/profiles/{profileId}/photo/{mediaId}", ({ engine, params }) => {
+  requireMember(engine);
+  return { redirect: engine.profilePhotoUrl(params.profileId, params.mediaId) };
+});
 route("get", "/representative-reviews/{reviewId}/photos/{mediaId}", ({ engine, params }) => redirectTo(engine, params.mediaId));
 route("get", "/posts/{postId}/photos/{mediaId}", ({ engine, params }) => redirectTo(engine, params.mediaId));
 route("get", "/media/{mediaId}/preview", ({ engine, params }) => redirectTo(engine, params.mediaId));
@@ -45,6 +48,8 @@ route("post", "/media/uploads", ({ engine, body }) => {
     throw new DataError("VALIDATION_FAILED", "요청 형식을 확인해 주세요.", "invalid");
   const problem = imageProblem({ type: body.contentType, size: body.sizeBytes });
   if (problem) throw new DataError("IMAGE_INVALID", problem, "invalid");
+  // The request is checked first; only an issued address counts.
+  engine.countUploadIssue();
   const mediaId = `media-${crypto.randomUUID()}`;
   uploads.set(mediaId, { contentType: body.contentType, status: "pending", errorCode: null });
   engine.pendingMedia.add(mediaId);
