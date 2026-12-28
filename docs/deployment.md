@@ -8,7 +8,7 @@
 |---|---|---|
 | 이미지 빌드 | `.github/workflows/image.yml` | `main` push의 CI가 통과하면 그 커밋으로 이미지를 빌드한다. 저장소의 `web:<전체 커밋 SHA>`로 올린다. 이미지 digest는 커밋 상태 `image`에 기록한다. 같은 태그가 이미 있으면 다시 빌드하지 않는다. |
 | 배포 요청 | 태그 `vX.Y.Z` push | 태그 생성 담당자가 `main`에 포함된 커밋에 태그를 만든다. |
-| 확인 | `.github/workflows/deploy.yml`의 `verify` | 태그 형식과 커밋의 `main` 포함 여부를 확인한다. 그 커밋의 `main` CI 통과와 Image 워크플로가 기록한 digest도 확인한다. 하나라도 확인되지 않으면 중단한다. 실행 요약에는 커밋, digest, DB 변경(없음), 직전 운영 배포가 나온다. |
+| 확인 | `.github/workflows/deploy.yml`의 `verify` | 태그 형식과 커밋의 `main` 포함 여부를 확인한다. 개인정보 처리방침이 자리표시 문서(`src/content/privacy`의 첫 줄 표식)로 남아 있으면 중단한다. 그 커밋의 `main` CI 통과와 Image 워크플로가 기록한 digest도 확인한다. 하나라도 확인되지 않으면 중단한다. 실행 요약에는 커밋, digest, DB 변경(없음), 직전 운영 배포가 나온다. |
 | 승인 | `deploy` 작업의 `production` 환경 | 필수 승인자 한 명이 실행 요약을 보고 승인한다. |
 | 배포 | `deploy` | 저장소 태그가 기록된 digest를 가리키는지 다시 확인한다. 그다음 `plasurf-web`의 이미지를 `web@<digest>`로 바꾸고, 트래픽을 새 리비전으로 옮긴다. 실행 요약에 새 리비전과 롤백 대상 리비전이 나온다. |
 

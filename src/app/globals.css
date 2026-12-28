@@ -1786,3 +1786,25 @@ body:has(.post-page) .toast {
   border-top: 1px solid var(--line);
   margin: 20px 0;
 }
+
+/* 개인정보 처리방침 links: the shell footer and the lines before a code or link is mailed. */
+.footer-link {
+  color: inherit;
+  font-weight: 600;
+}
+.footer-link:hover,
+.privacy-link:hover {
+  text-decoration: underline;
+}
+.privacy-note {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.privacy-link {
+  color: var(--gray-700);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

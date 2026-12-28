@@ -10,6 +10,7 @@ import { DEMO_CODE } from "@/lib/mock/demo-code";
 import { Modal } from "@/shared/ui/components";
 import { routes } from "@/shared/routes";
 import styles from "./account.module.css";
+import { MailPrivacyNote } from "@/features/privacy/components/privacy-policy-link";
 
 /**
  * Schedules the account's withdrawal (policy: 계정 탈퇴와 복구): what happens,
@@ -61,6 +62,7 @@ export function WithdrawalDialog({ onClose }: { onClose: () => void }) {
           <p className={styles.lead}>
             본인 확인을 위해 {email.data ? <strong>{email.data}</strong> : "등록한 이메일"}로 인증 코드를 보내드려요.
           </p>
+          <MailPrivacyNote />
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="button secondary" disabled={busy} onClick={onClose}>취소</button>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { routes } from "@/shared/routes";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu } from "lucide-react";
 import { useAuthState, useRefreshSession } from "@/features/auth/hooks";
@@ -171,6 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <footer className="footer">
           <span>© 2026 PLASURF</span>
           <span>장소를 모으다, 취향을 찾다.</span>
+          <Link href={routes.privacy()} className="footer-link">개인정보 처리방침</Link>
         </footer>
       </div>
       <MobileNav path={path} profile={profile} />

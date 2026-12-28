@@ -11,6 +11,7 @@ import { keys } from "@/shared/query/keys";
 import type { OAuthProvider } from "@/lib/data/types";
 import { useUIStore } from "@/shared/ui/provider";
 import styles from "./sign-in-methods.module.css";
+import { MailPrivacyNote } from "@/features/privacy/components/privacy-policy-link";
 
 /**
  * The account's sign-in methods (policy: 로그인 수단 연결): the registered
@@ -79,6 +80,7 @@ export function SignInMethods({ active }: { active: boolean }) {
         ))}
       </ul>
       <p className={styles.note}>비밀번호는 등록 이메일로 받은 링크에서 정해요. 연결한 소셜 계정은 아직 해제할 수 없어요.</p>
+      <MailPrivacyNote />
     </section>
   );
 }

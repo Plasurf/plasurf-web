@@ -17,4 +17,6 @@ export const routes = {
   accountSettings: () => "/profile?settings=account",
   /** Taking a scheduled withdrawal back; `scheduled` is the deadline just set. */
   accountRecovery: (scheduled?: string) => `/account/recovery${scheduled ? `?scheduled=${id(scheduled)}` : ""}`,
+  /** 개인정보 처리방침: the one in effect, or one version by its effective date (YYYY-MM-DD). */
+  privacy: (effectiveOn?: string) => `/privacy${effectiveOn ? `/${id(effectiveOn)}` : ""}`,
 };

@@ -23,5 +23,5 @@ export function takeReturnPath(): string | null {
 
 /** Pages a guest may open: explore, a place's page (not its editors) and notices. */
 export function isPublicPath(path: string) {
-  return path === "/explore" || /^\/places\/[^/]+$/.test(path) || /^\/notices(\/[^/]+)?$/.test(path);
+  return path === "/explore" || /^\/places\/[^/]+$/.test(path) || /^\/(notices|privacy)(\/[^/]+)?$/.test(path);
 }

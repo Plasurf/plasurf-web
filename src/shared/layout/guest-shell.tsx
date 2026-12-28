@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { routes } from "@/shared/routes";
 import { Compass, LogIn } from "lucide-react";
 import { rememberReturnPath } from "@/features/auth/return-path";
 import styles from "./app-shell.module.css";
@@ -70,6 +71,7 @@ export function GuestShell({ path, children }: { path: string; children: React.R
         <footer className="footer">
           <span>© 2026 PLASURF</span>
           <span>장소를 모으다, 취향을 찾다.</span>
+          <Link href={routes.privacy()} className="footer-link">개인정보 처리방침</Link>
         </footer>
       </div>
       <nav className="mobile-nav" aria-label="모바일 주요 메뉴">
