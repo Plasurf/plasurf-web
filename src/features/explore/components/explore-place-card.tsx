@@ -11,6 +11,7 @@ import { TypeIcon } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import { PlaceSavingFriends } from "./place-saving-friends";
 import styles from "./explore-place-card.module.css";
+import { placeAddressLine } from "@/features/places/location";
 
 export function ExplorePlaceCard({ place }: { place: Place }) {
   // The card's own savedByMe, until I change the record here.
@@ -37,10 +38,10 @@ export function ExplorePlaceCard({ place }: { place: Place }) {
           </span>
         </div>
         <div className={styles.footer}>
-          {place.address && (
+          {placeAddressLine(place) && (
             <p className={styles.address}>
               <MapPin size={14} aria-hidden="true" />
-              <span>{place.address}</span>
+              <span>{placeAddressLine(place)}</span>
             </p>
           )}
           {savedCount !== null && (

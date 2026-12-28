@@ -12,7 +12,7 @@ import { useMyProfile } from "@/features/profiles/queries";
 import { isDataError } from "@/lib/data/errors";
 import { usePost } from "../queries";
 import { usePostComposer } from "../use-post-composer";
-import { placeLocationText } from "@/features/places/location";
+import { placeAddressLine } from "@/features/places/location";
 /** Edit my post: loads it, then opens the editor filled in. */
 export function PostEditScreen({ placeId, postId }: { placeId: string; postId: string }) {
   const { data: post, error, refetch } = usePost(postId);
@@ -90,7 +90,7 @@ export function PostEditor({ placeId, editing }: { placeId: string; editing?: Po
           </div>
           <div className="post-location">
             <MapPin size={20} aria-hidden="true" />
-            <div><strong>{place.name}</strong><span>{placeLocationText(place)?.text}</span></div>
+            <div><strong>{place.name}</strong><span>{placeAddressLine(place)}</span></div>
           </div>
           <textarea
             ref={captionRef}

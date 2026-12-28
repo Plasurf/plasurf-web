@@ -258,3 +258,33 @@ test("a cursor the API refuses (INVALID_CURSOR) reloads the list from its first 
   await followers.getByRole("button", { name: "더 보기", exact: true }).click();
   await expect(followers.getByRole("listitem")).toHaveCount(24);
 });
+
+test("addresses: lists show one line without the 시·도, a detail unfolds the lot-number address and shows 방문 안내", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/explore?q=신사 와인");
+  const card = page.getByRole("link", { name: /신사 와인 셀러/ });
+  await expect(card).toContainText("강남구 압구정로10길 5");
+  await expect(card).not.toContainText("서울특별시");
+
+  await page.goto("/places/p18");
+  const road = page.getByRole("button", { name: "서울특별시 강남구 압구정로10길 5" });
+  await expect(road).toBeVisible();
+  const lot = page.getByRole("button", { name: /지번 서울특별시 강남구 신사동 535-12/ });
+  await expect(lot).toBeHidden();
+  const unfold = page.getByRole("button", { name: "지번주소 보기" });
+  await unfold.click();
+  await expect(unfold).toHaveAttribute("aria-expanded", "true");
+  await lot.click();
+  await expect(page.getByText("주소를 복사했어요.")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("서울특별시 강남구 신사동 535-12");
+  const guide = page.locator(".place-visit-guide");
+  await expect(guide.getByRole("heading", { name: "방문 안내" })).toBeVisible();
+  // Its line break stays (innerText follows the CSS white-space).
+  expect(await guide.locator("p").innerText()).toBe("지하 1층\n건물 왼쪽 계단으로 내려오세요");
+
+  // Neither address nor area: 주소 정보 없음 and nothing to copy.
+  await page.goto("/places/p17");
+  await expect(page.getByText("주소 정보 없음").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /주소 정보 없음/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "지번주소 보기" })).toHaveCount(0);
+});

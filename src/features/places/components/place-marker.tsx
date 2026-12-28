@@ -10,7 +10,7 @@ import { useMapOverlay, useTap } from "./map-overlay";
 import styles from "./map-canvas.module.css";
 
 export type MapPlace = Pick<Place, "id" | "name" | "position" | "primaryType"> &
-  Partial<Pick<Place, "address" | "photo" | "businessStatus">> & {
+  Partial<Pick<Place, "address" | "lotAddress" | "region" | "photo" | "businessStatus">> & {
   effectiveIconCode?: string;
   /** Someone I follow saved it, as far as I may see (policy: 지도). */
   savedByFollowing?: boolean;

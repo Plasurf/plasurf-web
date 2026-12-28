@@ -52,6 +52,18 @@ test("a member without a record gets an empty one; statuses map to the domain na
   setMockEngine(undefined);
 });
 
+test("listed places carry both addresses and the area for their one-line address", async () => {
+  useEngine();
+  const [lotOnly] = (await places.search("북촌 한옥")).items;
+  assert.deepEqual([lotOnly.address, lotOnly.lotAddress, lotOnly.region?.eupmyeondong], [null, "서울특별시 종로구 삼청동 35-1", "삼청동"]);
+  const [nothing] = (await places.search("탑동 바다")).items;
+  assert.deepEqual([nothing.address, nothing.lotAddress, nothing.region], [null, null, null]);
+  const detail = await places.get("p18");
+  assert.equal(detail.place.lotAddress, "서울특별시 강남구 신사동 535-12");
+  assert.match(detail.place.locationDetail ?? "", /\n/, "방문 안내 keeps its line breaks");
+  setMockEngine(undefined);
+});
+
 test("a review change names the review it is based on", async () => {
   useEngine();
   const written = await records.update("p4", { representativeRecord: { review: "처음 쓴 리뷰" }, expectedReview: null });

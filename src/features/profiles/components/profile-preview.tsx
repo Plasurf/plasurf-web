@@ -85,7 +85,7 @@ export function ProfilePreview({
           <PlaceImage src={place.photo?.url} />
           <span>
             <strong>{place.name}</strong>
-            <small>{typeAndAddress(place.primaryType.name, place.address)}</small>
+            <small>{typeAndAddress(place.primaryType.name, place)}</small>
           </span>
         </Link>
       ))}

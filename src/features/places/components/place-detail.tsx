@@ -21,9 +21,9 @@ import { PlaceRecordDialogs } from "./place-record-dialogs";
 import { usePlaceRecordEditor } from "../use-place-record-editor";
 import { Avatar, EmptyState, Loading, TypeIcon } from "@/shared/ui/components";
 
-import { AddressCopyButton } from "./address-copy-button";
+import { PlaceAddress } from "./place-address";
 import { PlacePhotos } from "./place-photos";
-import { regionName } from "../location";
+import { shortRegionName } from "../location";
 import { FriendReviewsTab } from "./friend-reviews-tab";
 import { MyReviewSummary } from "./my-review-summary";
 import { PlaceLocation } from "./place-location";
@@ -107,10 +107,10 @@ function MemberPlaceDetail({
             <span className="place-category">
               <b>{place.primaryType.name}</b>
               {/* With no address, the area shows in the location line instead. */}
-              {(place.address ?? place.lotAddress) && regionName(place.region) && (
+              {(place.address ?? place.lotAddress) && shortRegionName(place.region) && (
                 <>
                   <i />
-                  {regionName(place.region)}
+                  {shortRegionName(place.region)}
                 </>
               )}
               <BusinessStatusBadge status={place.businessStatus} />
@@ -144,7 +144,7 @@ function MemberPlaceDetail({
             <SaveButton id={id} className="place-save-icon" />
           </div>
           {detail.place.description && <p className="place-overview-description">{detail.place.description}</p>}
-          <AddressCopyButton place={place} />
+          <PlaceAddress place={place} />
           {record.memo ? (
             <PlaceMemoNote
               key={record.memo}

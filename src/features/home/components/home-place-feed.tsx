@@ -14,6 +14,7 @@ import type { Place, ProfileRef } from "@/lib/data/types";
 import { Loading, MoreButton, LoadError } from "@/shared/ui/components";
 import { PlaceImage } from "@/shared/ui/place-image";
 import styles from "./home.module.css";
+import { placeAddressLine } from "@/features/places/location";
 
 export function HomePlaceFeed({
   place,
@@ -59,7 +60,7 @@ export function HomePlaceFeed({
               <ChevronRight size={17} aria-hidden="true" />
             </Link>
           </h2>
-          {place.address && <p>{place.address}</p>}
+          {placeAddressLine(place) && <p>{placeAddressLine(place)}</p>}
           <Link
             href={nearbyMapHref(place.position)}
             className={`text-link ${styles.nearbyLink}`}

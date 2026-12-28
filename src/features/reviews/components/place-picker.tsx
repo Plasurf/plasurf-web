@@ -10,6 +10,7 @@ import { useMyRecords } from "@/features/places/queries";
 import { useDiscoveryPlaces } from "@/features/feed/queries";
 import { EmptyState, Loading, Modal } from "@/shared/ui/components";
 import type { Place } from "@/lib/data/types";
+import { placeAddressLine } from "@/features/places/location";
 
 export function PlacePicker({ onClose, onSelect, forPost = false }: {
   onClose: () => void;
@@ -79,7 +80,7 @@ export function PlacePicker({ onClose, onSelect, forPost = false }: {
               <PlaceImage src={p.photo?.url} />
               <span>
                 <strong>{p.name}</strong>
-                {p.address && <small>{p.address}</small>}
+                {placeAddressLine(p) && <small>{placeAddressLine(p)}</small>}
               </span>
             </button>
           ))}

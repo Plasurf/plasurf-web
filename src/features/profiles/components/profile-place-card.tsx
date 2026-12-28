@@ -1,6 +1,6 @@
 "use client";
 import { routes } from "@/shared/routes";
-import { typeAndAddress } from "@/features/places/location";
+import { placeAddressLine, typeAndAddress } from "@/features/places/location";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { SaveButton } from "@/features/places/components/save-button";
 
@@ -22,7 +22,7 @@ export function ProfilePlaceCard({
   onOpen,
   openLabel,
 }: {
-  place: Pick<Place, "id" | "name" | "address" | "photo" | "primaryType"> & { businessStatus?: Place["businessStatus"] };
+  place: Pick<Place, "id" | "name" | "address" | "lotAddress" | "region" | "photo" | "primaryType"> & { businessStatus?: Place["businessStatus"] };
   iconCode?: string | null;
   review?:
   | OwnReview
@@ -82,13 +82,13 @@ export function ProfilePlaceCard({
           </Link>
           <p
             className={styles.location}
-            title={typeAndAddress(place.primaryType.name, place.address)}
+            title={typeAndAddress(place.primaryType.name, place)}
           >
             <span>{place.primaryType.name}</span>
-            {place.address && (
+            {placeAddressLine(place) && (
               <>
                 <span aria-hidden="true"> · </span>
-                {place.address}
+                {placeAddressLine(place)}
               </>
             )}
           </p>

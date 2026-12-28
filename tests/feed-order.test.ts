@@ -4,7 +4,7 @@ import { compareFeedItems } from "../src/lib/data/feed-order";
 import type { FeedItem, Place } from "../src/lib/data/types";
 
 const author = { id: "friend-1", username: "jiyoon.zip", nickname: "지윤", photo: null };
-const place = { id: "p1", name: "오후의 여백", address: "서울" };
+const place = { id: "p1", name: "오후의 여백", address: "서울", lotAddress: null, region: null };
 const listed = { ...place, position: { latitude: 37.5464, longitude: 127.0434 }, primaryType: { code: "cafe", name: "카페·디저트", iconCode: "coffee" },
   businessStatus: "operating", photo: null, savedByMe: false, savedByFollowing: true, savedMemberCount: 128, visitStatus: null } satisfies Place;
 const post = (id: string, createdAt: string): FeedItem =>

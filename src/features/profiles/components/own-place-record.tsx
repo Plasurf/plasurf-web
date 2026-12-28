@@ -36,7 +36,7 @@ export function OwnPlaceRecord({
             {place.name}
           </Link>
         </h3>
-        <p>{typeAndAddress(place.primaryType.name, place.address)}</p>
+        <p>{typeAndAddress(place.primaryType.name, place)}</p>
       </div>
       {review && (
         <section className={styles.review} aria-label="내 리뷰">

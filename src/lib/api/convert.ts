@@ -17,6 +17,8 @@ function publicPlace(place: Api.PlacePublicFields) {
     id: place.id,
     name: place.name,
     address: place.roadAddress,
+    lotAddress: place.lotAddress,
+    region: place.region,
     position: place.position,
     primaryType: place.primaryCategory,
     businessStatus: BUSINESS_STATUS[place.businessStatus],
@@ -79,9 +81,7 @@ export async function toPlaceDetail(detail: Api.PlaceDetail): Promise<PlaceDetai
   return {
     place: {
       ...publicPlace(place),
-      lotAddress: place.lotAddress,
       locationDetail: place.locationDetail,
-      region: place.region,
       photos: place.photos,
       additionalTypes: place.categories.filter(({ code }) => code !== place.primaryCategory.code),
       description: place.description,
@@ -132,7 +132,7 @@ export async function toPost(post: Api.Post): Promise<Post> {
   return {
     id: post.id,
     author: await toProfileRef(post.author),
-    place: { id: post.place.id, name: post.place.name, address: post.place.roadAddress },
+    place: { id: post.place.id, name: post.place.name, address: post.place.roadAddress, lotAddress: post.place.lotAddress, region: post.place.region },
     text: post.text ?? "",
     photos: await toMediaRefs(post.photos),
     createdAt: post.createdAt,
@@ -169,8 +169,8 @@ export async function toMyProfile(profile: Api.MyProfile): Promise<MyProfile> {
 }
 
 export function toSavedPlace({ place, effectiveIconCode }: Api.ProfileSavedPlacesPage["items"][number]): SavedPlace {
-  const { id, name, address, position, primaryType, businessStatus, photo } = toPlace(place);
-  return { id, name, address, position, primaryType, businessStatus, photo, effectiveIconCode };
+  const { id, name, address, lotAddress, region, position, primaryType, businessStatus, photo } = toPlace(place);
+  return { id, name, address, lotAddress, region, position, primaryType, businessStatus, photo, effectiveIconCode };
 }
 
 export async function toFollowRequest(request: Api.FollowRequest): Promise<FollowRequest> {
