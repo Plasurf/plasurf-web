@@ -8,7 +8,7 @@ pnpm lint               # ESLint
 pnpm test               # 단위·통합 테스트 (Node 내장 테스트 러너 + tsx)
 pnpm build              # 프로덕션 빌드
 pnpm test:e2e:install   # 최초 한 번: Playwright용 Chromium 설치
-pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저 흐름 검증
+pnpm test:e2e           # 빌드 결과를 localhost:3000에서 띄워 브라우저 흐름 검증(개발 서버를 먼저 끈다)
 ```
 
 커밋 전에는 위 순서대로 모두 통과시킨다. e2e는 `pnpm build`가 끝난 뒤 실행한다.
@@ -23,7 +23,7 @@ pnpm test:e2e           # 빌드 결과를 3010 포트에서 띄워 브라우저
 | `check` | `build` → `typecheck` → `lint` → `test`(빌드가 `next-env.d.ts`가 가져오는 경로 타입을 만들므로 먼저) |
 | `e2e` | Playwright Chromium 설치 → `build` → `test:e2e`. 실패하면 `test-results/`(스크린샷·trace)를 7일 보관 |
 
-가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다. CI는 카카오 키가 허용하는 `http://localhost:3000`에서 빌드 결과를 띄워(`PLAYWRIGHT_HOST=localhost`, `PLAYWRIGHT_PORT=3000`) 홈 지도 e2e까지 돈다. 로컬 기본값은 `pnpm dev`와 부딪히지 않게 `127.0.0.1:3010`이며 이때 홈 지도 e2e는 건너뛴다. 로컬에서도 돌리려면 개발 서버를 끄고 `PLAYWRIGHT_HOST=localhost PLAYWRIGHT_PORT=3000 PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
+가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다. e2e는 로컬과 CI 모두 카카오 키가 허용하는 `http://localhost:3000`에서 빌드 결과를 띄워 홈 지도 e2e까지 돈다(`PLAYWRIGHT_HOST`, `PLAYWRIGHT_PORT`로 바꿀 수 있다). 3000 포트를 개발 서버가 쓰고 있으면 `pnpm test:e2e`가 시작 전에 끄라고 안내하고 멈춘다. 키가 없거나 허용하지 않는 주소면 홈 지도 e2e는 건너뛴다.
 
 `main` push의 CI가 통과하면 Image 워크플로가 운영 이미지를 만든다([배포](deployment.md)).
 
@@ -82,4 +82,4 @@ Playwright용 Chromium을 설치하지 않았다면 `PLAYWRIGHT_CHANNEL=chrome`�
 pnpm build && PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e
 ```
 
-e2e는 빌드 결과를 3010 포트에서 직접 띄우고 끝나면 닫는다. 개발 서버(3000)를 재사용하거나 종료하지 않는다.
+e2e는 빌드 결과를 3000 포트에서 직접 띄우고 끝나면 닫는다. 개발 서버를 재사용하거나 대신 종료하지 않으므로, 실행 전에 개발 서버를 끈다.
