@@ -128,9 +128,9 @@ export function searchReasons(query: string, curated: MapReason[] | undefined): 
 
 /** A map summary for a place opened by link before it appears on the map. */
 export function summaryFromDetail(detail: PlaceDetail): Place {
-  const { id, name, address, position, primaryType, businessStatus, photo } = detail.place;
+  const { id, name, address, lotAddress, region, position, primaryType, businessStatus, photo } = detail.place;
   return {
-    id, name, address, position, primaryType, businessStatus, photo,
+    id, name, address, lotAddress, region, position, primaryType, businessStatus, photo,
     savedByMe: detail.myRecord?.saved ?? false,
     savedByFollowing: false,
     savedMemberCount: detail.savedMemberCount,

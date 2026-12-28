@@ -14,6 +14,7 @@ import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
 import { REASON_BADGE, formatDistance, relativeDays, type MapReason } from "../map-places";
 import styles from "./map-place-card.module.css";
+import { placeAddressLine } from "@/features/places/location";
 
 const displayName = (profile: ProfileRef) => profile.nickname ?? profile.username;
 
@@ -111,7 +112,7 @@ function ReasonBody({ reason, place, now, fresh }: { reason: MapReason; place: P
   if (reason.kind === "search")
     return (
       <div className={styles.body}>
-        {place.address && <p className={styles.address}><MapPin size={13} aria-hidden="true" />{place.address}</p>}
+        {placeAddressLine(place) && <p className={styles.address}><MapPin size={13} aria-hidden="true" />{placeAddressLine(place)}</p>}
         {place.savedMemberCount !== null && (
           <p className={styles.muted}>{place.savedMemberCount.toLocaleString("ko-KR")}명이 저장했어요</p>
         )}

@@ -77,6 +77,10 @@ export type Place = {
   name: string;
   /** Road address (도로명주소); null when the place has none. */
   address: string | null;
+  /** Lot-number address (지번주소); null when the place has none. */
+  lotAddress: string | null;
+  /** The confirmed administrative area; null when none was confirmed. */
+  region: Region | null;
   position: Position;
   /** The representative category. */
   primaryType: Category;
@@ -94,12 +98,8 @@ export type Place = {
 
 /** The public information on a place's own page. */
 export type PlaceInfo = Omit<Place, "savedByMe" | "savedByFollowing" | "savedMemberCount" | "visitStatus"> & {
-  /** Lot-number address (지번주소), shown when there is no road address. */
-  lotAddress: string | null;
   /** Floor, unit or entrance (방문 안내, 최대 100자), shown apart from the address. */
   locationDetail: string | null;
-  /** The confirmed administrative area; null when none was confirmed. */
-  region: Region | null;
   /** Public photos in the order an operator set; the first is the card photo. */
   photos: { url: string }[];
   additionalTypes: Category[];
@@ -246,7 +246,7 @@ export type ReviewEntry = { place: Place; record: FeedReview };
 export type Post = {
   id: string;
   author: ProfileRef;
-  place: Pick<Place, "id" | "name" | "address">;
+  place: Pick<Place, "id" | "name" | "address" | "lotAddress" | "region">;
   /** Up to 2,000 code points. */
   text: string;
   /** Up to 10. */
@@ -319,7 +319,7 @@ export type ProfilePatch = {
 export type AccountProfile = ProfileRef & { isDefault: boolean };
 
 /** A place another profile saved, with the icon that profile chose. */
-export type SavedPlace = Pick<Place, "id" | "name" | "address" | "position" | "primaryType" | "businessStatus" | "photo"> & {
+export type SavedPlace = Pick<Place, "id" | "name" | "address" | "lotAddress" | "region" | "position" | "primaryType" | "businessStatus" | "photo"> & {
   effectiveIconCode: string;
 };
 

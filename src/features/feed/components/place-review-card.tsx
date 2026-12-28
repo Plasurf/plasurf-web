@@ -14,6 +14,7 @@ import { useUIStore } from "@/shared/ui/provider";
 import { useCopyText } from "@/shared/ui/use-copy-text";
 import { routes } from "@/shared/routes";
 import { FeedAuthor, FeedPlaceLink, FeedText } from "./feed-card-parts";
+import { placeAddressLine } from "@/features/places/location";
 
 export function PlaceReviewCard({
   entry,
@@ -153,7 +154,7 @@ export function PlaceReviewCard({
           <div className="feed-share-place">
             <PlaceImage src={place.photo?.url} />
             <h3>{place.name}</h3>
-            {place.address && <p>{place.address}</p>}
+            {placeAddressLine(place) && <p>{placeAddressLine(place)}</p>}
           </div>
           <button className="button full-width" onClick={copy}>
             장소 링크 복사

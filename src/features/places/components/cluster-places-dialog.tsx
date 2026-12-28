@@ -6,6 +6,7 @@ import { PlaceImage } from "@/shared/ui/place-image";
 import { BusinessStatusBadge } from "./business-status";
 import type { MapPlace } from "./place-marker";
 import styles from "./cluster-places-dialog.module.css";
+import { placeAddressLine } from "../location";
 
 export type ClusterPlaceRow = {
   place: MapPlace;
@@ -41,7 +42,7 @@ export function ClusterPlacesDialog({ rows, onPick, onClose }: {
                   <span className={styles.meta}>
                     <TypeIcon type={place.primaryType.iconCode} size={12} />
                     <span>{place.primaryType.name}</span>
-                    {place.address && <><span aria-hidden="true">·</span><span className={styles.address}>{place.address}</span></>}
+                    {placeAddressLine(place) && <><span aria-hidden="true">·</span><span className={styles.address}>{placeAddressLine(place)}</span></>}
                   </span>
                   {(saved || friends) && (
                     <span className={styles.marks}>

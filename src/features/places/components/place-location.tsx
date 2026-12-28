@@ -5,23 +5,30 @@ import { nearbyMapHref } from "@/features/home/map-places";
 import type { PlaceInfo } from "@/lib/data/types";
 import { BUSINESS_STATUS_LABEL } from "./business-status";
 import { MapCanvas } from "./map-canvas";
-import { placeLocationText } from "../location";
+import { placeAddresses } from "../location";
 
-/** 위치: address, details, a map preview and (for members) the nearby map. */
+/** 위치: the address, 방문 안내, a map preview and (for members) the nearby map. */
 export function PlaceLocation({ place, nearby = false }: { place: PlaceInfo; nearby?: boolean }) {
-  // No address or area: the map pin and 방문 안내 show where it is.
-  const location = placeLocationText(place);
+  // The map pin and 방문 안내 show where it is whether or not there's an address.
+  const addresses = placeAddresses(place);
   return (
     <section className="place-information">
       <h2>위치</h2>
       <div className="place-location">
         <MapPin size={20} />
         <div>
-          {location && <strong>{location.text}</strong>}
-          {place.locationDetail && <p>{place.locationDetail}</p>}
+          <strong>
+            {addresses.kind === "address" ? addresses.main : addresses.kind === "region" ? addresses.text : "주소 정보 없음"}
+          </strong>
           <small>
             {place.primaryType.name} · {BUSINESS_STATUS_LABEL[place.businessStatus]}
           </small>
+          {place.locationDetail && (
+            <div className="place-visit-guide">
+              <h3>방문 안내</h3>
+              <p>{place.locationDetail}</p>
+            </div>
+          )}
         </div>
       </div>
       <div className="place-map-preview">
