@@ -17,6 +17,7 @@ import { keys } from "@/shared/query/keys";
 import { useUIStore } from "@/shared/ui/provider";
 import methodStyles from "./sign-in-methods.module.css";
 import styles from "./account.module.css";
+import { MailPrivacyNote } from "@/features/privacy/components/privacy-policy-link";
 
 /**
  * My account's profiles in account settings (policy: 여러 프로필 사용, 개별
@@ -155,6 +156,7 @@ function DeleteProfileDialog({ profile, others, currentId, onClose, onWithdraw }
             </fieldset>
           )}
           <p className={styles.lead}>본인 확인을 위해 등록한 이메일로 인증 코드를 보내드려요.</p>
+          <MailPrivacyNote />
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="button secondary" disabled={busy} onClick={onClose}>취소</button>

@@ -10,6 +10,7 @@ import { RESET_LINK_MINUTES } from "@/lib/data/accounts";
 import { accounts } from "@/lib/data/accounts";
 import { MAX_PASSWORD, MIN_PASSWORD, passwordProblem } from "@/lib/data/password";
 import { Loading } from "@/shared/ui/components";
+import { MailPrivacyNote } from "@/features/privacy/components/privacy-policy-link";
 
 /**
  * Asks for a password link (policy: 비밀번호 재설정). The answer is the same
@@ -56,6 +57,7 @@ export function ForgotPasswordScreen() {
               <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={busy} placeholder="surfer@example.com" />
             </label>
             {error && <p className="field-error" role="alert">{error}</p>}
+            <MailPrivacyNote />
             <button type="submit" className="button" disabled={busy}>{busy ? "보내는 중…" : "링크 받기"}</button>
           </form>
         </>
