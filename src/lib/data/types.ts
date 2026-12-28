@@ -300,7 +300,7 @@ export type ProfileView = ProfileRef & {
   bio: string | null;
   followerCount: number | null;
   followingCount: number | null;
-  /** The version of what is shown, for reporting it; null without one (the mock store leaves it out). */
+  /** The version of what is shown: a report uses it. Null when the API gives none; the report dialog then reads it again. */
   version?: string | null;
 };
 

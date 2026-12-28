@@ -156,24 +156,24 @@
 
 | 함수 | 하는 일 | 회원 API |
 |---|---|---|
-| `upload(file)` | 실제 형식을 확인하고 표시용으로 변환해 현재 프로필의 사진으로 보관 | `POST /media/uploads` → 발급된 주소로 파일 전송 → `GET /media/{mediaId}`가 `ready`일 때까지 확인 |
+| `upload(file)` | 실제 형식을 확인하고 표시용으로 변환해 현재 프로필의 사진으로 보관. 업로드 주소는 계정당 직전 60분 60회까지 발급되고, 넘으면 429 `MEDIA_UPLOAD_RATE_LIMITED`와 `Retry-After`의 대기 시간을 안내 | `POST /media/uploads` → 발급된 주소로 파일 전송 → `GET /media/{mediaId}`가 `ready`일 때까지 확인 |
 
 허용: JPEG·PNG·WebP 정지 이미지, 장당 20MiB(`MAX_IMAGE_BYTES`)와 5천만 화소(`MAX_IMAGE_PIXELS`, 서버가 검사). HEIC는 받지 않고 "기기에서 JPG, PNG, WebP로 바꿔 올려 주세요"라고 안내한다(파일 선택 창의 `accept`에서 HEIC를 빼 iPhone 브라우저는 JPEG로 넘겨준다). GIF와 움직이는 이미지는 거절한다. 형식은 파일 이름이 아니라 내용으로 판단한다. 올라간 사진은 같은 프로필의 프로필 사진·리뷰·게시글에 연결할 수 있다. 업로드 전 빠른 확인용으로 `imageProblem(file)`을 쓴다.
 
 실패: 선언한 형식·크기가 맞지 않으면 발급 단계에서 `IMAGE_INVALID`. 파일을 올린 뒤 서버가 실제 내용을 읽고 거절하면 상태가 `failed`가 되고, 클라이언트가 그 이유를 `IMAGE_TYPE_UNSUPPORTED`(형식·움직이는 이미지)·`IMAGE_TOO_LARGE`·`IMAGE_CONVERSION_FAILED`(손상·변환 실패)로 바꾼다.
 
-회원 사진 표시: API는 사진을 `{ id, accessPath }`로 준다. 클라이언트가 그 경로를 내려받아 화면에 쓸 주소로 바꾼다(`lib/api/media.ts`, 같은 경로는 한 번만). 가짜 서버는 저장된 주소로 바로 보낸다.
+회원 사진 표시: API는 사진을 `{ id, accessPath }`로 준다. 클라이언트가 회원 토큰을 붙여 그 경로를 내려받아 화면에 쓸 주소로 바꾼다(`lib/api/media.ts`, 같은 경로는 한 번만). 가짜 서버는 저장된 주소로 바로 보낸다. 프로필 사진은 프로필 조회와 같은 조건으로 열리고(숨겨진 프로필은 404, 같은 계정의 활성 프로필은 노출 제한 중에도 열림), 열리지 않으면 목록을 실패시키지 않고 `photo: null`로 바꿔 기본 이미지를 보여 준다.
 
 ## 오류 코드
 
 | kind | code |
 |---|---|
-| `invalid` | `PASSWORD_INVALID` `EMAIL_CHALLENGE_RATE_LIMITED` `EMAIL_CODE_INVALID` `USERNAME_INVALID` `REVIEW_EMPTY` `POST_EMPTY` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `INVALID_CURSOR` `VALIDATION_FAILED` |
+| `invalid` | `PASSWORD_INVALID` `EMAIL_CHALLENGE_RATE_LIMITED` `EMAIL_CODE_INVALID` `USERNAME_INVALID` `REVIEW_EMPTY` `POST_EMPTY` `IMAGE_INVALID` `IMAGE_TYPE_UNSUPPORTED` `IMAGE_TOO_LARGE` `IMAGE_ANIMATED` `MEDIA_UPLOAD_RATE_LIMITED` `INVALID_CURSOR` `VALIDATION_FAILED` |
 | `unauthenticated` | `AUTHENTICATION_REQUIRED` `INVALID_CREDENTIALS` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` `WITHDRAWAL_RECOVERY_UNAVAILABLE` |
 | `forbidden` | `FORBIDDEN` |
 | `notFound` | `NOT_FOUND` `LINK_INVALID` `REVIEW_NOT_FOUND` |
 | `conflict` | `PROFILE_LIMIT_REACHED` `LAST_PROFILE` `PROFILE_UNAVAILABLE` `WITHDRAWAL_PENDING` `REVIEW_CHANGED` `MEDIA_NOT_READY` `MEDIA_NOT_AVAILABLE` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUEST_RESOLVED` `REPORT_CONTENT_CHANGED` |
-| `unavailable` | `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `INTERNAL_ERROR` `UNEXPECTED_ERROR` |
+| `unavailable` | `SERVICE_UNAVAILABLE`(신고 증빙 복사 실패) `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `INTERNAL_ERROR` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
 

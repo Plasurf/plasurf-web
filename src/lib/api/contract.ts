@@ -1,6 +1,6 @@
 // The member API contract the web uses, written here by hand from the spec
 // (plasurf-docs design/api: the API documents and openapi/member*.yaml).
-// Spec checked against: plasurf-docs f78af1f (2026-12-26).
+// Spec checked against: plasurf-docs 3714f89 (2026-12-28).
 //
 // Only what the web calls or the fake server answers is here, under the
 // spec's names. When the spec changes, compare it with this file and update
@@ -788,7 +788,11 @@ export type Contract = {
         profileId: string;
         mediaId: string;
       };
-      /** 302 to a signed image address. */
+      /**
+       * 302 to a signed image address. Opens as the profile does (a hidden
+       * profile's is 404; the viewer's own account's active profiles even
+       * while restricted); 404 shows the default image. 400 for a malformed request.
+       */
       response: void;
     };
     "/profiles/{profileId}/relationship": {
@@ -903,6 +907,7 @@ export type Contract = {
       };
       response: EmailChallenge;
     };
+    /** 60 issues per account in the last 60 minutes, then 429 MEDIA_UPLOAD_RATE_LIMITED with Retry-After. */
     "/media/uploads": {
       body: MediaUploadRequest;
       response: MediaUpload;
@@ -927,6 +932,7 @@ export type Contract = {
         available: boolean;
       };
     };
+    /** 503 SERVICE_UNAVAILABLE when the evidence photos can't be copied: nothing is filed. */
     "/reports": {
       body: ReportCreate;
       response: (ReportReceipt & {

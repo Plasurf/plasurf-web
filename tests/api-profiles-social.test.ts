@@ -39,6 +39,22 @@ test("one's own profile or content is not reported: 403 FORBIDDEN before the ver
   setMockEngine(undefined);
 });
 
+test("a report whose evidence photos can't be copied (503 SERVICE_UNAVAILABLE) says it wasn't filed", async () => {
+  const engine = useEngine();
+  const [review] = (await records.friendsReviews("p1")).items;
+  const target = { kind: "review", reviewId: review.id } as const;
+  const { version } = await safety.snapshot(target);
+  // Stand-in for the server failing to copy the evidence photos.
+  const report = engine.report.bind(engine);
+  engine.report = () => { throw new DataError("SERVICE_UNAVAILABLE", "증빙 사진을 복사하지 못했어요.", "unavailable"); };
+  await assert.rejects(safety.report({ target, version, reason: "spam" }), (error: unknown) =>
+    error instanceof DataError && error.code === "SERVICE_UNAVAILABLE" && error.kind === "unavailable"
+    && error.message === "신고를 접수하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  engine.report = report;
+  assert.equal((await safety.report({ target, version, reason: "spam" })).alreadyReported, false, "nothing was filed before");
+  setMockEngine(undefined);
+});
+
 test("reports use the version that comes with the content", async () => {
   useEngine();
   const [review] = (await records.friendsReviews("p1")).items;

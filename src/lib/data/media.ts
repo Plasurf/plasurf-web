@@ -50,6 +50,17 @@ const UPLOAD_FAILURE: Record<string, DataError> = {
   PROCESSING_FAILED: new DataError("IMAGE_CONVERSION_FAILED", "사진을 변환하지 못했어요. 다시 올리거나 다른 사진을 선택해 주세요.", "unavailable"),
 };
 
+/**
+ * The upload address limit (60 an hour per account) as a wait to show, from
+ * its Retry-After; null for any other error.
+ */
+function uploadLimit(error: unknown): DataError | null {
+  if (!(error instanceof DataError) || error.code !== "MEDIA_UPLOAD_RATE_LIMITED") return null;
+  const seconds = error.retryAfterSeconds;
+  const wait = seconds === undefined ? "잠시" : seconds < 60 ? `${seconds}초` : `${Math.ceil(seconds / 60)}분`;
+  return new DataError(error.code, `사진은 1시간에 60번까지 올릴 수 있어요. ${wait} 뒤에 다시 올려 주세요.`, error.kind, seconds);
+}
+
 /** How long to wait for the server to check and convert an upload. */
 const STATUS_POLL_MS = 300;
 const STATUS_POLL_LIMIT = 100;
@@ -57,7 +68,9 @@ const STATUS_POLL_LIMIT = 100;
 export const media = dataClient<MediaClient>("media", {
   async upload(file) {
     // 1. The API issues an upload address after checking the declared type and size.
-    const issued = await ok(api.POST("/media/uploads", { body: { contentType: file.type, sizeBytes: file.size } }));
+    const issued = await ok(api.POST("/media/uploads", { body: { contentType: file.type, sizeBytes: file.size } })).catch((error: unknown) => {
+      throw uploadLimit(error) ?? error;
+    });
     // 2. The file goes straight to object storage.
     let sent: Response;
     try {

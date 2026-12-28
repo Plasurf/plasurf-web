@@ -43,7 +43,12 @@ export const safety = dataClient<SafetyClient>("safety", {
   async report({ target, version, reason, note }) {
     const receipt = await ok(api.POST("/reports", {
       body: { targetType: TARGET_TYPE[target.kind], targetId: targetId(target), version, reason, ...(note ? { description: note } : {}) },
-    }));
+    })).catch((error: unknown) => {
+      // The evidence photos couldn't be copied: nothing was filed (API: 신고 접수, 503).
+      if (error instanceof DataError && error.code === "SERVICE_UNAVAILABLE")
+        throw new DataError(error.code, "신고를 접수하지 못했어요. 잠시 후 다시 시도해 주세요.", "unavailable");
+      throw error;
+    });
     return { id: receipt.id, createdAt: receipt.createdAt, alreadyReported: receipt.alreadyReported };
   },
 });

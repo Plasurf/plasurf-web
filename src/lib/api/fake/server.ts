@@ -24,6 +24,7 @@ const STATUS_BY_KIND: Record<DataError["kind"], number> = {
 const STATUS_BY_CODE: Record<string, number> = {
   EMAIL_CHALLENGE_RATE_LIMITED: 429,
   LOGIN_RATE_LIMITED: 429,
+  MEDIA_UPLOAD_RATE_LIMITED: 429,
 };
 
 let requestCount = 0;
