@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { confirmAge } from "./signup-helpers";
 
 // Sign-in methods (policy: 로그인 수단 연결, 비밀번호 재설정).
 
@@ -47,6 +48,7 @@ test("an email sign-up chooses a password and checks the username while typing",
   await page.reload();
   await page.getByRole("button", { name: "이메일로 가입하기" }).click();
   await expect(page).toHaveURL("/signup");
+  await confirmAge(page);
   await page.getByPlaceholder("surfer@example.com").fill("mail.member@example.com");
   await page.getByRole("button", { name: "인증 코드 받기", exact: true }).click();
   // The fake server shows its code; how long and how often a code works is said either way (#107).
@@ -100,4 +102,32 @@ test("account settings link another social account; an unlinked one can't sign i
   await expect(page).toHaveURL(/\/profile/);
   const again = page.getByRole("dialog", { name: "설정", exact: true }).getByRole("region", { name: "로그인 수단" });
   await expect(again.getByRole("listitem").filter({ hasText: "네이버" })).toContainText("연결됨");
+});
+
+test("a sign-up asks 만 14세 이상 before the email, keeps the answer nowhere, and asks again after a reload", async ({ page }) => {
+  await page.goto("/login");
+  await page.waitForFunction(() => !!window.__plasurfStore);
+  await page.evaluate(() => window.__plasurfStore!.logout());
+  await page.reload();
+  // A social account no one linked yet: the sign-up opens on the age check.
+  await page.getByRole("button", { name: "구글로 계속하기" }).click();
+  await expect(page).toHaveURL("/signup");
+  const age = page.getByRole("checkbox", { name: "만 14세 이상입니다", exact: true });
+  await expect(age).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "계속하기", exact: true })).toBeDisabled();
+  await expect(page.getByPlaceholder("surfer@example.com")).toHaveCount(0);
+
+  const stored = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie]));
+  const before = await stored();
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await confirmAge(page);
+  await expect(page.getByPlaceholder("surfer@example.com")).toBeVisible();
+  // Nothing goes out (page prefetches aside) and nothing is kept.
+  expect(requests.filter((url) => !url.includes("/_next/") && !url.includes("_rsc="))).toEqual([]);
+  expect(await stored()).toBe(before);
+
+  await page.reload();
+  await expect(page.getByRole("checkbox", { name: "만 14세 이상입니다", exact: true })).not.toBeChecked();
+  await expect(page.getByPlaceholder("surfer@example.com")).toHaveCount(0);
 });
