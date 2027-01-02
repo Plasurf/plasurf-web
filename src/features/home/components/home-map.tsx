@@ -259,8 +259,13 @@ export function HomeMap({
           empty={EMPTY[filter]}
           location={location.status}
           // A new member follows no one yet and the map opens empty: offer
-          // places to look through instead.
-          emptyActions={filter === "all" && <Link href="/explore" className="text-link">장소 탐색하기</Link>}
+          // places to look through and people to follow (the feed's suggestions).
+          emptyActions={filter === "all" && (
+            <>
+              <Link href="/explore" className="text-link">장소 탐색하기</Link>
+              <Link href="/feed" className="text-link">팔로우할 사람 찾기</Link>
+            </>
+          )}
         />
         {location.overlay}
       </section>

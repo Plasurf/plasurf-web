@@ -327,6 +327,7 @@ test("an empty home map points to explore", async ({ page }) => {
   test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
   const empty = page.getByRole("status").filter({ hasText: "이 지역에는 표시할 장소가 없어요." });
   await expect(empty).toBeVisible();
+  await expect(empty.getByRole("link", { name: "팔로우할 사람 찾기" })).toHaveAttribute("href", "/feed");
   await empty.getByRole("link", { name: "장소 탐색하기" }).click();
   await expect(page).toHaveURL(/\/explore$/);
 });
@@ -447,6 +448,25 @@ test("with a place feed open, another pin switches it on the same tab, and closi
   await expect(page).not.toHaveURL(/placeFeed=/);
   await expect(page).toHaveURL(new RegExp(`[?&]place=${placeId}`));
   await expect(page.getByRole("article", { name: `${name} 미리보기` })).toBeVisible();
+});
+
+test("narrower screens suggest people to follow above the feed; wide ones keep them in the side rail", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/feed");
+  const row = page.getByRole("region", { name: "팔로우 추천" });
+  await expect(row.getByRole("button", { name: "yujin.pages 팔로우" })).toBeVisible();
+  // A private profile's follower count stays hidden.
+  await expect(row.getByRole("listitem").filter({ hasText: "taeo.walks" })).not.toContainText("팔로워");
+  await row.getByRole("button", { name: "yujin.pages 팔로우" }).click();
+  await expect(page.getByText("팔로우했어요.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "yujin.pages 팔로우" })).toHaveCount(0);
+  await row.getByRole("button", { name: /프로필 보기$/ }).first().click();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(row).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "팔로우와 장소 추천" })).toBeVisible();
 });
 
 test("a place is chosen before publishing posts, and each place shows its own posts", async ({ page }) => {

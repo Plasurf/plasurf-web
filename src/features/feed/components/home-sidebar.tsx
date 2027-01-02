@@ -2,14 +2,12 @@
 import { routes } from "@/shared/routes";
 import type { ProfileView } from "@/lib/data/types";
 import { SaveButton } from "@/features/places/components/save-button";
-import { useUIStore } from "@/shared/ui/provider";
 
 import { PlaceImage } from "@/shared/ui/place-image";
 
 import { useState } from "react";
 import Link from "next/link";
-import { useSuggestedProfiles } from "@/features/profiles/queries";
-import { useFollow, useRelationships } from "@/features/relationships/queries";
+import { useFollowSuggestions } from "../use-follow-suggestions";
 import type { ProfileSuggestion } from "@/lib/data/types";
 import { useDiscoveryPlaces } from "../queries";
 
@@ -20,46 +18,17 @@ export function HomeSidebar({
 }: {
   onProfile: (profile: ProfileView) => void;
 }) {
-  const notify = useUIStore((state) => state.notify);
-  const { candidates, profiles: suggestions } = useSuggestedProfiles();
+  const { available, loaded, error, busyId, follow, retry, followerCount } = useFollowSuggestions();
   const places = useDiscoveryPlaces().data ?? [];
-  const suggestedProfiles = candidates.data ?? [];
-  const followMutation = useFollow();
-  const relations = useRelationships(suggestedProfiles.map(({ profile }) => profile.id));
-  const profiles = Object.fromEntries(
-    suggestions.flatMap((query) =>
-      query.data ? [[query.data.profile.id, query.data]] : [],
-    ),
-  );
-  // Shown once everything has answered: one person failing leaves the others listed.
-  const loaded = candidates.isSuccess && suggestions.every((query) => !query.isPending) && relations.settled;
-  const error =
-    (candidates.error ?? suggestions.find((query) => query.error)?.error ?? relations.error ?? followMutation.error)
-      ?.message ?? "";
-  const busyId = followMutation.isPending
-    ? followMutation.variables?.profileId
-    : undefined;
   const [allOpen, setAllOpen] = useState(false);
-  const available = suggestedProfiles.filter(({ profile: candidate }) => {
-    const relationship = relations.byId[candidate.id];
-    return relationship?.follow === "none" && !relationship.blocked;
-  });
   const recommendedPlaces = places
     // Recommendations leave out my saved places; one saved just now too.
     .filter((place) => !place.savedByMe)
     .slice(0, 2);
 
-  async function toggleFollow(id: string) {
-    if (followMutation.isPending) return;
-    try {
-      const state = await followMutation.mutateAsync({ profileId: id, follow: true });
-      notify(state === "requested" ? "팔로우를 요청했어요. 승인되면 기록을 볼 수 있어요." : "팔로우했어요.");
-    } catch {
-      /* The mutation error is shown in the current surface. */
-    }
-  }
   function recommendation(item: ProfileSuggestion) {
     const candidate = item.profile;
+    const count = followerCount(candidate.id);
     return (
       <div className="follow-suggestion" key={candidate.id}>
         <button
@@ -76,15 +45,12 @@ export function HomeSidebar({
           />
           <span>
             <strong>{candidate.username}</strong>
-            {/* A private profile's count stays hidden until its lists are visible. */}
-            {profiles[candidate.id]?.profile.followerCount != null && (
-              <small>팔로워 {profiles[candidate.id]!.profile.followerCount!.toLocaleString("ko-KR")}명</small>
-            )}
+            {count != null && <small>팔로워 {count.toLocaleString("ko-KR")}명</small>}
           </span>
         </button>
         <button
           className="follow-suggestion-action"
-          onClick={() => toggleFollow(candidate.id)}
+          onClick={() => void follow(candidate.id)}
           disabled={!!busyId}
           aria-label={`${candidate.username} 팔로우`}
         >
@@ -97,17 +63,7 @@ export function HomeSidebar({
   const feedback = error ? (
     <div className="follow-suggestion-feedback" role="alert">
       <p>{error}</p>
-      <button
-        onClick={() => {
-          followMutation.reset();
-          // Whatever failed: the list itself, a person, or a relationship.
-          if (candidates.error) void candidates.refetch();
-          suggestions.forEach((query) => query.error && void query.refetch());
-          relations.retry();
-        }}
-      >
-        다시 불러오기
-      </button>
+      <button onClick={retry}>다시 불러오기</button>
     </div>
   ) : null;
 
