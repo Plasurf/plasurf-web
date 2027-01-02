@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { X } from "lucide-react";
 import { MapCanvas, type RevealRequest } from "@/features/places/components/map-canvas";
 import { useAreaPlaces, usePlace, type MapArea } from "@/features/places/queries";
@@ -239,7 +240,14 @@ export function HomeMap({
             <div className={styles.previewDock} ref={dock}>{previewCard}</div>
           )}
         </div>
-        <MapStatus load={load} empty={EMPTY[filter]} location={location.status} />
+        <MapStatus
+          load={load}
+          empty={EMPTY[filter]}
+          location={location.status}
+          // A new member follows no one yet and the map opens empty: offer
+          // places to look through instead.
+          emptyActions={filter === "all" && <Link href="/explore" className="text-link">장소 탐색하기</Link>}
+        />
         {location.overlay}
       </section>
       {mobile && placeFeedId && (

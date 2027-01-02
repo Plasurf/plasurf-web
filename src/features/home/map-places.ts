@@ -168,7 +168,7 @@ export function parseCenter(value: string | null): Place["position"] | undefined
 
 /** The home map opened around a position (place detail, place feed). */
 export function nearbyMapHref({ latitude, longitude }: Place["position"]) {
-  return `/?view=map&at=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+  return `/?at=${latitude.toFixed(5)},${longitude.toFixed(5)}`;
 }
 
 /**

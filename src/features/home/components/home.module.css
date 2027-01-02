@@ -283,8 +283,10 @@
 
   .homeMap {
     /* Fit between the chips (~200px from the top) and the bottom
-       navigation (53px), with a small gap: no scrolling to see the map. */
-    --map-height: max(300px, calc(100dvh - 265px - env(safe-area-inset-bottom)));
+       navigation (53px), leaving the status below it in view (legend,
+       empty note: two lines at this width, ~56px): no scrolling to see
+       the map or what it says. */
+    --map-height: max(300px, calc(100dvh - 321px - env(safe-area-inset-bottom)));
     padding-inline: 16px;
   }
 

@@ -11,5 +11,5 @@ export default async function MapPage({
   const params = await searchParams;
   if (first(params.scope) === "saved") redirect("/profile?filter=saved");
   const query = first(params.q)?.trim();
-  redirect(query ? `/explore?${new URLSearchParams({ q: query, display: "map" })}` : "/?view=map");
+  redirect(query ? `/explore?${new URLSearchParams({ q: query, display: "map" })}` : "/");
 }

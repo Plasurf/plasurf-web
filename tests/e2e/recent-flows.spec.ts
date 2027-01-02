@@ -86,7 +86,7 @@ test("a sign-up left half way still browses public pages, and finishing it retur
 
 test("the home map keeps its view and card across a place's page, and its feed across widths", async ({ page }) => {
   const camera = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("plasurf.homeMap.camera") ?? "null") as { level: number } | null);
-  await page.goto("/?view=map");
+  await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
   // Kakao Maps loads only with a key allowed for this address (not in CI by default).
   await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
@@ -136,7 +136,7 @@ test("a zoom made before the home map's pins arrive is kept when they do", async
   await page.waitForFunction(() => !!window.__plasurfStore);
   // Slow answers: the map is ready well before its pins.
   await page.evaluate(() => window.__plasurfStore!.setLatency(1500));
-  await page.goto("/?view=map");
+  await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
   await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
   test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
@@ -153,7 +153,7 @@ test("a zoom made before the home map's pins arrive is kept when they do", async
 });
 
 test("the home map's pin selection ends once its place is off screen; a pan that keeps it leaves the card", async ({ page }) => {
-  await page.goto("/?view=map");
+  await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
   await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
   test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");

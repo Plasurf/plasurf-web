@@ -32,7 +32,7 @@ const geolocationCalls = (page: Page) => page.evaluate(() => window.__geolocatio
  * Opens the home map (members) or a search on the map (guests' only map);
  * skips where Kakao Maps can't load (key or allowed address).
  */
-async function openMap(page: Page, path = "/?view=map") {
+async function openMap(page: Page, path = "/") {
   await page.goto(path);
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
   await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });

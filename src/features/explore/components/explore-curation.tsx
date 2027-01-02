@@ -78,7 +78,7 @@ export function ExploreCuration({ types }: { types: Category[] }) {
         </GuestLoginLink>
       ) : (
         // Friends' saves are the home map's (scope=following), with the places I saved kept.
-        <Link href="/?view=map" className={styles.mapPrompt}>
+        <Link href="/" className={styles.mapPrompt}>
           <UsersRound size={20} aria-hidden="true" />
           <span>
             <strong>지인이 저장한 곳</strong>
