@@ -15,6 +15,7 @@ import styles from "./profile-settings.module.css";
 import accountStyles from "@/features/account/components/account.module.css";
 import { WithdrawalDialog } from "@/features/account/components/withdrawal-dialog";
 import { SignInMethods } from "@/features/account/components/sign-in-methods";
+import { LocationConsentSettings } from "@/features/location/components/location-consent-settings";
 import { ProfileManager } from "@/features/account/components/profile-manager";
 
 const tabs = [
@@ -116,6 +117,7 @@ export function ProfileSettings({
           </div>
           <ProfileManager active={tab === "account"} currentId={profile.id} onWithdraw={() => setWithdrawing(true)} />
           <SignInMethods active={tab === "account"} />
+          <LocationConsentSettings active={tab === "account"} />
           {confirming ? (
             <div className={styles.confirm}>
               <h3>로그아웃할까요?</h3>

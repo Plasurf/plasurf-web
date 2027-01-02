@@ -1,4 +1,6 @@
 "use client";
+
+import type { LocationStatus } from "@/features/location/use-current-location";
 import { LoadError } from "@/shared/ui/components";
 
 import { NEW_DAYS } from "@/lib/data/places";
@@ -81,7 +83,7 @@ export function MapStatus({
   empty: string;
   /** The NEW/HOT/OPEN legend (curated mode only). */
   legend?: boolean;
-  location: "pending" | "ready" | "denied" | "unavailable";
+  location: LocationStatus;
 }) {
   return (
     <>
@@ -104,7 +106,7 @@ export function MapStatus({
         </p>
       ) : null}
       {location === "denied" && (
-        <p className={styles.feedback} role="status">브라우저에서 위치 접근을 허용하면 현재 위치와 거리를 볼 수 있어요.</p>
+        <p className={styles.feedback} role="status">브라우저에서 위치 권한을 허용하면 현재 위치와 거리를 볼 수 있어요.</p>
       )}
       {location === "unavailable" && (
         <p className={styles.feedback} role="status">현재 위치를 확인하지 못했어요.</p>

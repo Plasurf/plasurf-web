@@ -109,8 +109,8 @@ export function useIdleReports(runtime: Runtime, onIdle?: (area: MapArea, level:
 
 /**
  * The current location on the map: its marker, and centring on it when it
- * arrives (or is refreshed), not when autoCenter flips back on (leaving
- * search keeps the user's view). Returns the centring, for the control.
+ * arrives (or is refreshed). It is only asked for by the control, so arriving
+ * always means the user wants to go there. Returns the centring, for the control.
  */
 export function useLocationOnMap(runtime: Runtime, currentLocation?: CurrentLocation) {
   const position = currentLocation?.position;
@@ -121,13 +121,12 @@ export function useLocationOnMap(runtime: Runtime, currentLocation?: CurrentLoca
     runtime.map.setLevel(locationLevel);
   }, [runtime, position, locationLevel]);
 
-  const autoCenter = currentLocation?.autoCenter ?? true;
   const seenPosition = useRef<Place["position"]>(undefined);
   useEffect(() => {
     if (!runtime || !position || seenPosition.current === position) return;
     seenPosition.current = position;
-    if (autoCenter) centerOnLocation();
-  }, [runtime, position, autoCenter, centerOnLocation]);
+    centerOnLocation();
+  }, [runtime, position, centerOnLocation]);
   useEffect(() => {
     if (!runtime || !position) return;
     const content = document.createElement("div");

@@ -6,7 +6,7 @@ import { normalizeText, textLength } from "../../data/text";
 import { normalizeUsername, usernameProblem } from "../../data/username";
 import { RECOVERY_DAYS, RESET_LINK_MINUTES, RESET_PER_HOUR, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES, SIGNUP_SENDS_PER_10_MINUTES } from "../../data/accounts";
 import { DEMO_CODE } from "../demo-code";
-import { consentContents, consents, expires, memberSession, otherProfiles, type MailPurpose, type OAuthProvider, type StoredChallenge } from "./database";
+import { consentContents, consents, expires, LOCATION_TERMS_VERSION, locationTerms, type StoredLocationConsent, memberSession, otherProfiles, type MailPurpose, type OAuthProvider, type StoredChallenge } from "./database";
 import { providersOf, StoreCore, tooLong } from "./core";
 import { MAX_NICKNAME } from "../../data/profiles";
 import { passwordProblem } from "../../data/password";
@@ -185,6 +185,69 @@ export abstract class AccountsStore extends StoreCore {
   }
 
   /** The signed-in account and its sign-in methods (GET /me/account). */
+  /** The location terms version in effect, or null (none published now). */
+  private locationTermsInEffect(): Api.ConsentDocument | null {
+    const version = this.db.locationTerms === undefined ? LOCATION_TERMS_VERSION : this.db.locationTerms;
+    return version === null ? null : locationTerms[version] ?? null;
+  }
+
+  /** My account's consent not ended yet, if any. */
+  private openLocationConsent(): StoredLocationConsent | undefined {
+    return this.ownerOf(this.account()).locationConsents?.find((item) => !item.endedAt);
+  }
+
+  /**
+   * My account's current-location consent (API: GET /me/location-consent):
+   * valid only for the version in effect and not withdrawn. Every profile of
+   * the account sees the same.
+   */
+  locationConsent(): Api.LocationConsent {
+    const document = this.locationTermsInEffect();
+    const open = this.openLocationConsent();
+    if (document && open?.version === document.version) return { document, consented: true };
+    return { document, consented: false };
+  }
+
+  /**
+   * Consents to the version shown (API: PUT /me/location-consent). The same
+   * version again keeps the consent; a new one ends the previous consent.
+   */
+  acceptLocationConsent(version: string): Api.LocationConsent & { consented: true } {
+    const document = this.locationTermsInEffect();
+    if (!document)
+      throw new DataError("CONSENT_DOCUMENT_UNAVAILABLE", "지금은 위치정보 이용약관을 확인할 수 없어요. 잠시 후 다시 시도해 주세요.", "unavailable");
+    if (version !== document.version)
+      throw new DataError("LOCATION_CONSENT_CHANGED", "위치정보 이용약관이 바뀌었어요. 바뀐 내용을 확인해 주세요.", "conflict");
+    const account = this.ownerOf(this.account());
+    const open = this.openLocationConsent();
+    if (open?.version === version) return { document, consented: true };
+    const now = new Date(this.now()).toISOString();
+    const history = account.locationConsents ?? [];
+    account.locationConsents = [
+      ...history.map((item) => (item === open ? { ...item, endedAt: now, endReason: "REPLACED" as const } : item)),
+      { version, acceptedAt: now },
+    ];
+    this.persist();
+    return { document, consented: true };
+  }
+
+  /** Withdraws my account's consent (API: DELETE /me/location-consent); nothing to withdraw is fine too. */
+  withdrawLocationConsent() {
+    const account = this.ownerOf(this.account());
+    const open = this.openLocationConsent();
+    if (!open) return;
+    const now = new Date(this.now()).toISOString();
+    account.locationConsents = (account.locationConsents ?? []).map((item) =>
+      item === open ? { ...item, endedAt: now, endReason: "WITHDRAWN" as const } : item);
+    this.persist();
+  }
+
+  /** Test hook: publishes another location terms version, or none (null). */
+  setLocationTerms(version: string | null) {
+    this.db.locationTerms = version;
+    this.persist();
+  }
+
   memberAccount(): Api.MemberAccount {
     const account = this.ownerOf(this.account());
     const session = this.db.session as Extract<StoredSession, { state: "authenticated" }>;
@@ -258,7 +321,7 @@ export abstract class AccountsStore extends StoreCore {
   /** A published consent document's text: by exact code and version, no sign-in needed. */
   consentDocument(code: string, version: string): Api.ConsentDocumentContent {
     const content = consentContents[`${code}@${version}`];
-    const title = consents.find((item) => item.code === code && item.version === version)?.title;
+    const title = [...consents, ...Object.values(locationTerms)].find((item) => item.code === code && item.version === version)?.title;
     if (content === undefined || !title)
       throw new DataError("NOT_FOUND", "문서를 찾을 수 없어요.", "notFound");
     return { code, version, title, content };
@@ -305,8 +368,12 @@ export abstract class AccountsStore extends StoreCore {
       const problem = passwordProblem(form.password ?? "");
       if (problem) throw new DataError("PASSWORD_INVALID", problem, "invalid");
     }
+    // Exactly the documents in effect, each once, in any order: a missing,
+    // repeated, extra or outdated one means the list changed.
     const accepted = form.consents;
-    if (!consents.every((c) => accepted.some((a) => a.code === c.code && a.version === c.version)))
+    const sameList = accepted.length === consents.length &&
+      consents.every((c) => accepted.filter((a) => a.code === c.code && a.version === c.version).length === 1);
+    if (!sameList)
       throw new DataError("SIGNUP_CONSENTS_CHANGED", "필수 동의 항목을 다시 확인해 주세요.", "conflict");
     const profile: StoredProfile = {
       ...structuredClone(demoProfile),

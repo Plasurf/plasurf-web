@@ -20,7 +20,7 @@ import {
   type HomeMapPlaces,
 } from "../map-places";
 import { useMapHighlights } from "../queries";
-import { useCurrentLocation } from "../use-current-location";
+import { useCurrentLocation } from "@/features/location/use-current-location";
 import { EMPTY, MapFilters, MapStatus, setFilterParam, setMapParams, type MapLoadState } from "./home-map-chrome";
 import { readMapCamera, saveMapCamera } from "../map-camera";
 import { HomePlaceFeed } from "./home-place-feed";
@@ -209,9 +209,8 @@ export function HomeMap({
               }}
               currentLocation={{
                 position: location.position,
-                locating: location.status === "pending",
+                locating: location.status === "pending" || location.status === "checking",
                 onLocate: location.locate,
-                autoCenter: !startAt && !restored,
               }}
             />
           </div>
@@ -241,6 +240,7 @@ export function HomeMap({
           )}
         </div>
         <MapStatus load={load} empty={EMPTY[filter]} location={location.status} />
+        {location.overlay}
       </section>
       {mobile && placeFeedId && (
         <PlaceFeedScreen key={placeFeedId} onBack={closeFeed}>

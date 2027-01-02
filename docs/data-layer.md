@@ -36,7 +36,10 @@
 | `consentDocument(code, version)` | 게시된 동의 문서 한 버전의 제목과 원문(Markdown). 로그인 없이 읽으며 결과가 같음. 없거나 게시 전·보관이 끝난 버전은 `NOT_FOUND`. 가입 동의의 링크 `/legal/{code}/{version}` 화면이 씀 | `GET /consent-documents/{code}/{version}` |
 | `sendSignupCode(email)` | 인증 코드 발송. 새 코드를 보내면 이전 코드는 쓸 수 없음. 가입된 주소인지는 알려주지 않음 | `POST /signup-sessions/current/email-challenges` |
 | `verifySignupCode(email, code)` | 지금 가입 세션의 인증 요청(`challengeId`)에 코드를 확인. 성공한 코드는 다시 쓸 수 없음 | `POST /signup-sessions/current/email-verifications` |
-| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 이메일은 가입 세션에서 인증된 주소를 씀. 이메일 가입은 비밀번호를 함께 보냄 | `POST /signup-sessions/current/complete` |
+| `locationConsent()` | 내 계정의 현재 위치 이용 동의: 시행 중인 위치정보 이용약관(없으면 `null`)과 그 버전에 동의했는지. 모든 프로필이 같음 | `GET /me/location-consent` |
+| `acceptLocationConsent(version)` | 보여 준 약관 버전에 동의. 시행 버전이 바뀌었으면 409 `LOCATION_CONSENT_CHANGED`, 시행 중인 약관이 없으면 503 `CONSENT_DOCUMENT_UNAVAILABLE` | `PUT /me/location-consent` |
+| `withdrawLocationConsent()` | 동의 철회. 철회할 동의가 없어도 성공 | `DELETE /me/location-consent` |
+| `completeSignup(account)` | 계정·첫 프로필·동의를 한 번에 만들고 회원 세션 반환. 동의는 서비스 이용약관과 개인정보 수집 및 이용 두 문서를 정확히 한 번씩 보냄(위치정보 이용약관은 가입에서 받지 않음). 이메일은 가입 세션에서 인증된 주소를 씀. 이메일 가입은 비밀번호를 함께 보냄 | `POST /signup-sessions/current/complete` |
 | `sendWithdrawalCode()` | 탈퇴 인증 코드를 등록 이메일로 발송. 계정당 10분에 5회 | `POST /me/account/withdrawal/email-challenges` |
 | `scheduleWithdrawal(challengeId, code)` | 탈퇴 예약. 모든 프로필과 콘텐츠가 숨겨지고 세션이 끝남. 복구 마감(`recoveryDeadline`, 30일 뒤) 반환 | `POST /me/account/withdrawal` |
 | `withdrawalRecovery()` | 탈퇴 예약 중인 계정이 다시 로그인한 뒤(복구 전용 쿠키) 취소할 수 있는 마감 시각. 쿠키가 없거나 만료되면 `WITHDRAWAL_RECOVERY_UNAVAILABLE` | `GET /auth/withdrawal-recovery` |
@@ -172,8 +175,8 @@
 | `unauthenticated` | `AUTHENTICATION_REQUIRED` `INVALID_CREDENTIALS` `ACCESS_TOKEN_EXPIRED` `SESSION_UNAVAILABLE` `SIGNUP_SESSION_UNAVAILABLE` `WITHDRAWAL_RECOVERY_UNAVAILABLE` |
 | `forbidden` | `FORBIDDEN` |
 | `notFound` | `NOT_FOUND` `LINK_INVALID` `REVIEW_NOT_FOUND` |
-| `conflict` | `PROFILE_LIMIT_REACHED` `LAST_PROFILE` `PROFILE_UNAVAILABLE` `WITHDRAWAL_PENDING` `REVIEW_CHANGED` `MEDIA_NOT_READY` `MEDIA_NOT_AVAILABLE` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUEST_RESOLVED` `REPORT_CONTENT_CHANGED` |
-| `unavailable` | `SERVICE_UNAVAILABLE`(신고 증빙 복사 실패) `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `INTERNAL_ERROR` `UNEXPECTED_ERROR` |
+| `conflict` | `PROFILE_LIMIT_REACHED` `LAST_PROFILE` `PROFILE_UNAVAILABLE` `WITHDRAWAL_PENDING` `REVIEW_CHANGED` `MEDIA_NOT_READY` `MEDIA_NOT_AVAILABLE` `IDEMPOTENCY_KEY_CONFLICT` `IDEMPOTENCY_RESULT_GONE` `IDEMPOTENCY_IN_PROGRESS` `EMAIL_CHALLENGE_UNAVAILABLE` `SIGNUP_EMAIL_IN_USE` `SIGNUP_EMAIL_VERIFICATION_REQUIRED` `SIGNUP_CONSENTS_CHANGED` `LOCATION_CONSENT_CHANGED` `USERNAME_UNAVAILABLE` `FOLLOW_REQUEST_RESOLVED` `REPORT_CONTENT_CHANGED` |
+| `unavailable` | `SERVICE_UNAVAILABLE`(신고 증빙 복사 실패) `CONSENT_DOCUMENT_UNAVAILABLE` `STORAGE_UNAVAILABLE` `IMAGE_CONVERSION_FAILED` `UPLOAD_FAILED` `NETWORK_UNAVAILABLE` `INTERNAL_ERROR` `UNEXPECTED_ERROR` |
 
 화면은 `isDataError(error, kind)`로 분기하고, 특정 규칙에 따라 다르게 안내해야 할 때만 `code`를 본다.
 

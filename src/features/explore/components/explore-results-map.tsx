@@ -8,7 +8,7 @@ import { MapStatus, type MapLoadState } from "@/features/home/components/home-ma
 import { MapPlaceCard } from "@/features/home/components/map-place-card";
 import { MAX_PINS, REASON_BADGE, buildHomeMap, distanceMeters, searchReasons } from "@/features/home/map-places";
 import { useMapHighlights } from "@/features/home/queries";
-import { useCurrentLocation } from "@/features/home/use-current-location";
+import { useCurrentLocation } from "@/features/location/use-current-location";
 import { MapCanvas, type CameraRequest, type RevealRequest } from "@/features/places/components/map-canvas";
 import type { MapArea } from "@/features/places/queries";
 import type { Category } from "@/lib/data/types";
@@ -31,9 +31,10 @@ const COMPACT_LEVEL = 6;
 const near = (a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) =>
   Math.abs(a.latitude - b.latitude) < 1e-4 && Math.abs(a.longitude - b.longitude) < 1e-4;
 
-// Search results on a map, inside explore. With a location the map opens wide
-// around it and shows only the matches in that view; without one it searches
-// everywhere and shows the whole country. "이 지역에서 다시 찾기" re-runs the search
+// Search results on a map, inside explore. Opening it asks for no location
+// (policy: 현재 위치 이용), so a search starts everywhere and shows the whole
+// country; once the member chose to use their location, a new search opens
+// wide around it and shows only the matches in that view. "이 지역에서 다시 찾기" re-runs the search
 // in the visible area, "전체 지역에서 찾기" everywhere. HOT/OPEN highlights
 // stay as pin badges and card chips.
 /** The longest wait for the map to settle around the current location. */
@@ -139,7 +140,7 @@ export function ExploreResultsMap({
             }}
             currentLocation={{
               position: location.position,
-              locating: location.status === "pending",
+              locating: location.status === "pending" || location.status === "checking",
               onLocate: location.locate,
               level: LOCATION_LEVEL,
             }}
@@ -160,6 +161,7 @@ export function ExploreResultsMap({
       </div>
       <div className={styles.status}>
         <MapStatus load={load} empty={empty} legend={false} location={location.status} />
+        {location.overlay}
         {search.scope === "area" && !search.pending && (
           <button type="button" className="text-link" onClick={search.searchEverywhere}>
             전체 지역에서 찾기

@@ -1,8 +1,9 @@
 import { api, ok } from "../api/client";
+import type * as Api from "../api/contract";
 import { clearAccess, refreshAccess, setAccess } from "../api/session";
 import { DataError } from "./errors";
 import { dataClient } from "./run";
-import type { AccountInfo, ConsentDocument, ConsentKey, NewAccount, OAuthProvider, Session, SignupCode, SignupContext } from "./types";
+import type { AccountInfo, ConsentDocument, ConsentKey, LocationConsent, NewAccount, OAuthProvider, Session, SignupCode, SignupContext } from "./types";
 
 /** Codes are 6 digits, valid 10 minutes, 10 tries each (policy: 이메일 본인 확인). */
 export const SIGNUP_CODE_MINUTES = 10;
@@ -54,6 +55,18 @@ export type AccountsClient = {
   checkUsername(username: string): Promise<{ normalizedUsername: string; available: boolean }>;
   /** The signed-in account: registered email (where account mail goes) and sign-in methods. */
   account(): Promise<AccountInfo>;
+  /**
+   * My account's current-location consent: asked before the device location
+   * is used (policy: 현재 위치 이용), the same for every profile.
+   */
+  locationConsent(): Promise<LocationConsent>;
+  /**
+   * Consents to the terms version shown. LOCATION_CONSENT_CHANGED (409) when
+   * another version is in effect now; CONSENT_DOCUMENT_UNAVAILABLE (503) when none is.
+   */
+  acceptLocationConsent(version: string): Promise<LocationConsent>;
+  /** Withdraws it; succeeds with nothing to withdraw too. */
+  withdrawLocationConsent(): Promise<void>;
   /** Links another social sign-in; continue at the returned address. */
   linkProvider(provider: OAuthProvider): Promise<{ authorizationUrl: string }>;
   /** Mails a password link; the answer never says whether the account exists. */
@@ -80,6 +93,13 @@ export type AccountsClient = {
   /** This tab acts as another of my profiles from now on (other tabs keep theirs). */
   switchProfile(profileId: string): Promise<Session>;
 };
+
+function toLocationConsent({ document, consented }: Api.LocationConsent): LocationConsent {
+  return {
+    terms: document && { code: document.code, version: document.version, title: document.title, url: document.documentUrl },
+    consented,
+  };
+}
 
 /** A signed-in session, from the access token just received. */
 async function memberSession(expiresAt: string): Promise<Session> {
@@ -168,6 +188,15 @@ export const accounts = dataClient<AccountsClient>("accounts", {
   async resetPassword(token, password) {
     await ok(api.POST("/auth/password-resets", { body: { token, password } }));
     clearAccess();
+  },
+  async locationConsent() {
+    return toLocationConsent(await ok(api.GET("/me/location-consent")));
+  },
+  async acceptLocationConsent(version) {
+    return toLocationConsent(await ok(api.PUT("/me/location-consent", { body: { version } })));
+  },
+  async withdrawLocationConsent() {
+    await ok(api.DELETE("/me/location-consent"));
   },
   sendWithdrawalCode: () => ok(api.POST("/me/account/withdrawal/email-challenges")),
   async scheduleWithdrawal(challengeId, code) {

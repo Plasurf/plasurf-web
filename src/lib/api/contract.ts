@@ -1,6 +1,6 @@
 // The member API contract the web uses, written here by hand from the spec
 // (plasurf-docs design/api: the API documents and openapi/member*.yaml).
-// Spec checked against: plasurf-docs 3714f89 (2026-12-28).
+// Spec checked against: plasurf-docs 08782de (2027-01-02).
 //
 // Only what the web calls or the fake server answers is here, under the
 // spec's names. When the spec changes, compare it with this file and update
@@ -104,7 +104,7 @@ export type SignupSession = {
   emailVerified: boolean;
   /** 확인 대기 중인 활성 코드. 코드가 없으면 null이다. */
   challenge: EmailChallenge | null;
-  /** 가입에 필요한 동의 문서 세 종류. 서비스 이용약관, 개인정보 수집 및 이용, 위치정보 이용약관 순서다. */
+  /** 서비스 이용약관(termsOfService), 개인정보 수집 및 이용(privacy) 순서로 가입에 필요한 두 문서를 반환한다. */
   requiredConsents: ConsentDocument[];
 };
 
@@ -113,10 +113,25 @@ export type SignupCompleteRequest = {
   nickname?: string;
   /** 이메일 가입에서 필수. 소셜 가입에 보내면 400을 반환한다. 앞뒤 공백을 보존하고 NFC 정규화 후 코드 포인트 10~128자를 검사한다. */
   password?: string;
+  /** 적용 중인 termsOfService와 privacy의 코드·버전을 각각 한 번 제출한다. 배열 순서는 비교하지 않는다. */
   consents: {
     code: string;
     version: string;
   }[];
+};
+
+/**
+ * 계정의 현재 위치 이용 동의 상태 (member/location-consent.yaml).
+ * document는 시행 중인 위치정보 이용약관(code: locationInformation)이며, 없으면 null이고 consented는 false다.
+ * consented는 시행 중인 버전에 철회되지 않은 동의가 있는지를 나타낸다.
+ */
+export type LocationConsent =
+  | { document: ConsentDocument; consented: true }
+  | { document: ConsentDocument | null; consented: false };
+
+export type LocationConsentRequest = {
+  /** 회원이 확인한 위치정보 이용약관 버전. */
+  version: string;
 };
 
 export type SignupResult = AccessSession & {
@@ -611,6 +626,10 @@ export type Contract = {
     "/me/account": {
       response: MemberAccount;
     };
+    /** 401, 409 PROFILE_UNAVAILABLE. Cache-Control: private, no-store. */
+    "/me/location-consent": {
+      response: LocationConsent;
+    };
     "/me/blocks": {
       query?: {
         cursor?: string;
@@ -977,6 +996,15 @@ export type Contract = {
       body: DefaultProfileRequest;
       response: void;
     };
+    /**
+     * 이미 같은 버전에 동의했으면 같은 상태를 반환한다. 400 VALIDATION_FAILED,
+     * 409 LOCATION_CONSENT_CHANGED(시행 버전과 다름)·PROFILE_UNAVAILABLE,
+     * 503 CONSENT_DOCUMENT_UNAVAILABLE(시행 중인 약관 없음)·SERVICE_UNAVAILABLE.
+     */
+    "/me/location-consent": {
+      body: LocationConsentRequest;
+      response: LocationConsent & { consented: true };
+    };
     "/me/follows/{profileId}": {
       path: {
         profileId: string;
@@ -1030,6 +1058,10 @@ export type Contract = {
       path: {
         profileId: string;
       };
+      response: void;
+    };
+    /** 204. 동의나 시행 중인 약관이 없어도 204다. */
+    "/me/location-consent": {
       response: void;
     };
     "/posts/{postId}": {
