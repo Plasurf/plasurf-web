@@ -1,0 +1,197 @@
+/* The home map's place feed: reviews and posts under one place, compact. */
+
+.entries {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entries > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.entry {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.author {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.author > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.author strong {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.author small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.rating {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.rating svg {
+  color: #f5a524;
+}
+
+.menu {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.text {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.more {
+  margin-left: 4px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+/* Photos at the pane's width: swipe (or the arrows) to the next one. */
+.photos {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.track {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  flex: 0 0 100%;
+  aspect-ratio: 4 / 3;
+  scroll-snap-align: start;
+}
+
+.slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ffffffe6;
+  box-shadow: 0 1px 4px #0000001f;
+  color: var(--ink);
+  transform: translateY(-50%);
+}
+
+.arrow:disabled {
+  visibility: hidden;
+}
+
+.previous {
+  left: 8px;
+}
+
+.next {
+  right: 8px;
+}
+
+.count {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #000000a6;
+  color: white;
+  font-size: 0.75rem;
+}
+
+/* Touch screens swipe; the arrows are for a mouse. */
+@media (hover: none) {
+  .arrow {
+    display: none;
+  }
+}
+
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.heading > span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.write {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.status {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.moreList {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+}

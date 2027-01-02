@@ -24,7 +24,7 @@ import { useMapHighlights } from "../queries";
 import { useCurrentLocation } from "@/features/location/use-current-location";
 import { EMPTY, MapFilters, MapStatus, setFilterParam, setMapParams, type MapLoadState } from "./home-map-chrome";
 import { readMapCamera, saveMapCamera } from "../map-camera";
-import { HomePlaceFeed } from "./home-place-feed";
+import { HomePlaceFeed, type PlaceFeedTab } from "./home-place-feed";
 import { MapPlaceCard } from "./map-place-card";
 import { PlaceFeedScreen } from "./place-feed-screen";
 import styles from "./home.module.css";
@@ -36,11 +36,15 @@ const COMPACT_LEVEL = 6;
 
 export function HomeMap({
   placeFeedId,
+  placeFeedTab,
+  onPlaceFeedTab,
   onOpenPlaceFeed,
   onClosePlaceFeed,
 }: {
   placeFeedId?: string;
-  onOpenPlaceFeed: (id: string) => void;
+  placeFeedTab: PlaceFeedTab;
+  onPlaceFeedTab: (tab: PlaceFeedTab) => void;
+  onOpenPlaceFeed: (id: string, tab?: PlaceFeedTab) => void;
   onClosePlaceFeed: () => void;
 }) {
   const params = useSearchParams();
@@ -114,6 +118,12 @@ export function HomeMap({
   }, [settled, area, previewId, map, filter, truncated]);
 
   function tapPin(id: string) {
+    // With a place feed open beside the map, another pin shows its feed,
+    // on the tab being read.
+    if (placeFeedId && !mobile) {
+      onOpenPlaceFeed(id, placeFeedTab);
+      return;
+    }
     setMapParams({ place: id });
     if (mobile) setRevealSeq((seq) => seq + 1);
   }
@@ -126,8 +136,8 @@ export function HomeMap({
     ? { position: preview.position, seq: revealSeq, safeBottom: () => dock.current?.getBoundingClientRect().top }
     : undefined;
 
-  function openFeed(id: string) {
-    onOpenPlaceFeed(id);
+  function openFeed(id: string, tab?: PlaceFeedTab) {
+    onOpenPlaceFeed(id, tab);
   }
 
   function closeFeed() {
@@ -141,7 +151,8 @@ export function HomeMap({
       reasons={map.reasons.get(preview.id) ?? DEFAULT_REASONS}
       distance={location.position ? distanceMeters(location.position, preview.position) : undefined}
       now={now}
-      onOpenFeed={() => openFeed(preview.id)}
+      onOpenFeed={(tab) => openFeed(preview.id, tab)}
+      opensFeed
       onClose={closePreview}
     />
   );
@@ -221,6 +232,8 @@ export function HomeMap({
                 <HomePlaceFeed
                   key={feedPlace.id}
                   place={feedPlace}
+                  tab={placeFeedTab}
+                  onTabChange={onPlaceFeedTab}
                   recent={map.primary(feedPlace.id)?.kind === "review"}
                   onClose={closeFeed}
                 />
@@ -253,7 +266,7 @@ export function HomeMap({
       {mobile && placeFeedId && (
         <PlaceFeedScreen key={placeFeedId} onBack={closeFeed}>
           {feedPlace ? (
-            <HomePlaceFeed place={feedPlace} recent={map.primary(feedPlace.id)?.kind === "review"} />
+            <HomePlaceFeed place={feedPlace} recent={map.primary(feedPlace.id)?.kind === "review"} tab={placeFeedTab} onTabChange={onPlaceFeedTab} />
           ) : unavailable}
         </PlaceFeedScreen>
       )}

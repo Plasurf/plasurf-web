@@ -336,8 +336,8 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   const screen = page.getByRole("main", { name: "장소 피드", exact: true });
   await expect(screen.getByRole("heading", { name: "오후의 여백" })).toBeVisible();
   await expect(screen.getByRole("article")).toHaveCount(2);
-  await expect(screen.getByRole("article", { name: "게시글", exact: true })).toHaveCount(0);
-  await expect(screen.locator(".feed-card-photo")).toHaveCount(1);
+  await expect(screen.getByRole("article", { name: /의 게시글$/ })).toHaveCount(0);
+  await expect(screen.getByRole("img", { name: /리뷰 사진 \d+$/ })).toHaveCount(1);
   await expect(page.getByRole("dialog", { name: "장소 피드" })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "모바일 주요 메뉴" })).toHaveCount(0);
 
@@ -364,6 +364,86 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   await expect(map).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
   expect((await map.boundingBox())?.width).toBeCloseTo(mapBounds.width, 0);
+});
+
+test("the place feed shows the place's posts in its own tab, kept in the address, without repeating the place", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/?placeFeed=p1");
+  const overlay = page.getByRole("complementary", { name: "선택한 장소 피드", exact: true });
+  const records = overlay.getByRole("tab", { name: "지인의 기록" });
+  const postsTab = overlay.getByRole("tab", { name: "게시글" });
+  await expect(records).toHaveAttribute("aria-selected", "true");
+  const review = overlay.getByRole("article", { name: "@jiyoon.zip의 리뷰" });
+  await expect(review.getByLabel("별점 4.5점")).toBeVisible();
+  // The place is the pane's own: saved once at the top, never per entry.
+  await expect(overlay.getByRole("button", { name: "장소 저장" })).toHaveCount(1);
+  await expect(review.getByRole("link")).toHaveCount(0);
+
+  await postsTab.click();
+  await expect(page).toHaveURL(/[?&]feedTab=posts/);
+  const post = overlay.getByRole("article", { name: "@jiyoon.zip의 게시글" });
+  await expect(post).toContainText("책 한 권이랑 노트만 챙겨");
+  await expect(overlay.getByRole("link", { name: "게시글 쓰기" })).toHaveAttribute("href", "/places/p1/posts/new");
+  await expect(post.getByRole("img", { name: "@jiyoon.zip의 게시글 사진 1" })).toBeVisible();
+
+  // Several photos: full width, swiped or stepped with the arrows.
+  await page.evaluate(() => {
+    const store = window.__plasurfStore as unknown as { db: { posts: object[] }; persist: () => void };
+    const now = new Date().toISOString();
+    store.db.posts.push({ id: "three-photos", profileId: "friend-2", placeId: "p1", text: "사진 세 장", photoIds: ["post-photo-seongsu", "photo-p1", "photo-p3"], createdAt: now, updatedAt: now, version: 1 });
+    store.persist();
+  });
+  await page.reload();
+  const photos = overlay.getByRole("group", { name: "@min.seoul의 게시글 사진" });
+  await expect(photos.getByText("1 / 3")).toBeVisible();
+  await photos.getByRole("button", { name: "다음 사진" }).click();
+  await expect(photos.getByText("2 / 3")).toBeVisible();
+
+  // The tab survives a reload and a width change.
+  await page.reload();
+  await expect(postsTab).toHaveAttribute("aria-selected", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const screen = page.getByRole("main", { name: "장소 피드", exact: true });
+  await expect(screen.getByRole("tab", { name: "게시글" })).toHaveAttribute("aria-selected", "true");
+  await screen.getByRole("tab", { name: "지인의 기록" }).click();
+  await expect(page).not.toHaveURL(/feedTab=/);
+});
+
+test("every pin card opens the place feed: 피드 보기 where the main button is not 리뷰 보기", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  await page.getByRole("button", { name: /, HOT/ }).first().click();
+  const card = page.getByRole("article", { name: /미리보기$/ });
+  await expect(card.getByRole("link", { name: "장소 보기" })).toHaveCount(0);
+  await card.getByRole("button", { name: "피드 보기" }).click();
+  await expect(page).toHaveURL(/[?&]placeFeed=p\d+/);
+  await expect(page.getByRole("complementary", { name: "선택한 장소 피드" }).getByRole("tablist", { name: "장소 피드 보기" })).toBeVisible();
+});
+
+test("with a place feed open, another pin switches it on the same tab, and closing leaves that pin's card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  await page.getByRole("button", { name: /, NEW/ }).first().click();
+  await page.getByRole("button", { name: /^리뷰( \d+개)? 보기$/ }).click();
+  const overlay = page.getByRole("complementary", { name: "선택한 장소 피드" });
+  await overlay.getByRole("tab", { name: "게시글" }).click();
+
+  const hot = page.getByRole("button", { name: /, HOT/ }).first();
+  const name = (await hot.getAttribute("aria-label"))!.split(",")[0];
+  await hot.click();
+  await expect(overlay.getByRole("heading", { name })).toBeVisible();
+  await expect(overlay.getByRole("tab", { name: "게시글" })).toHaveAttribute("aria-selected", "true");
+  const placeId = new URL(page.url()).searchParams.get("placeFeed")!;
+  await overlay.getByRole("button", { name: "장소 피드 닫기" }).click();
+  await expect(page).not.toHaveURL(/placeFeed=/);
+  await expect(page).toHaveURL(new RegExp(`[?&]place=${placeId}`));
+  await expect(page.getByRole("article", { name: `${name} 미리보기` })).toBeVisible();
 });
 
 test("a place is chosen before publishing posts, and each place shows its own posts", async ({ page }) => {

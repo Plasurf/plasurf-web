@@ -189,7 +189,7 @@
 .placeSummary {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
   padding: 12px;
@@ -203,8 +203,19 @@
   padding: 10px;
 }
 
-.placeFeed .placeSummary > button {
+/* The place's save and, in the pane, closing: top right of the summary. */
+.placeActions {
+  display: flex;
   align-self: start;
+  align-items: center;
+  gap: 2px;
+}
+
+.placeActions > :global(.save-button) {
+  position: static;
+}
+
+.placeFeed .placeActions > button:last-child {
   width: 30px;
   height: 30px;
 }
@@ -227,8 +238,7 @@
 }
 
 .placeInfo > span,
-.placeInfo p,
-.feedHeading > span {
+.placeInfo p {
   margin: 0;
   color: var(--muted);
   font-size: 0.75rem;
@@ -248,20 +258,6 @@
 
 .placeLink svg {
   flex-shrink: 0;
-}
-
-.feedHeading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 24px 0 14px;
-}
-
-.feedHeading h3 {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 650;
 }
 
 @media (min-width: 768px) {
@@ -415,3 +411,14 @@
   padding-inline: 28px;
 }
 
+
+/* The place feed's tabs (지인의 기록 | 게시글): the place page's tab style, tighter. */
+.feedTabs:global(.place-tabs) {
+  flex-shrink: 0;
+  gap: 24px;
+  margin: 14px 0 12px;
+}
+
+.feedTabs:global(.place-tabs) > button {
+  padding-bottom: 10px;
+}
