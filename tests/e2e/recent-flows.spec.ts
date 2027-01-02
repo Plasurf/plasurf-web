@@ -1,5 +1,6 @@
 import { startOverSamplePlaces } from "./map-helpers";
 import { test, expect, type Page } from "@playwright/test";
+import { confirmAge } from "./signup-helpers";
 
 // Flows changed in recent pull requests (#36, #42, #45, #54, #61), kept here
 // so a later change can't quietly undo them.
@@ -15,6 +16,7 @@ async function signedOut(page: Page) {
 async function startSocialSignUp(page: Page) {
   await page.getByRole("button", { name: "구글로 계속하기" }).click();
   await expect(page).toHaveURL(/\/signup$/);
+  await confirmAge(page);
 }
 
 /** From the sign-up's first step, through to its step `upTo` (2 or 3). */
@@ -75,6 +77,8 @@ test("a sign-up left half way still browses public pages, and finishing it retur
   await expect(page.getByRole("heading", { name: /오후의 여백/ })).toBeVisible();
   await page.goto("/profile");
   await expect(page).toHaveURL(/\/signup$/);
+  // A new visit to the screen asks again.
+  await confirmAge(page);
 
   await signUpSteps(page, "back.to.place", 3);
   await page.getByRole("checkbox", { name: "필수 항목에 모두 동의해요" }).check();

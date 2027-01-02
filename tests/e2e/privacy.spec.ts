@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { confirmAge } from "./signup-helpers";
 
 // 개인정보 처리방침 (plasurf-docs: 회원 웹의 개인정보 처리방침): public, with its
 // effective date and versions, and linked before any code or link is mailed.
@@ -38,6 +39,7 @@ test("the policy is linked before a sign-up code or a password link is mailed", 
   await page.waitForFunction(() => !!window.__plasurfStore);
   await page.evaluate(() => window.__plasurfStore!.startNewSignup());
   await page.goto("/signup");
+  await confirmAge(page);
   await expect(page.getByRole("button", { name: "인증 코드 받기", exact: true })).toBeVisible();
   await expectPolicyLink(page);
 

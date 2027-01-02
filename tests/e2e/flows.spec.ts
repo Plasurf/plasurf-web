@@ -1,5 +1,6 @@
 import { startOverSamplePlaces } from "./map-helpers";
 import { test, expect, devices } from "@playwright/test";
+import { confirmAge } from "./signup-helpers";
 
 test("profile settings preserve draft edits between tabs and keep logout inside account settings", async ({ page }) => {
   await page.goto("/profile");
@@ -614,6 +615,7 @@ test("signup replaces cached demo data with an empty new account", async ({
   // A new person finishes social sign-in (the Mock panel's "새 사람으로 가입 시작").
   await page.evaluate(() => window.__plasurfStore!.startNewSignup());
   await page.goto("/signup");
+  await confirmAge(page);
   await page.getByPlaceholder("surfer@example.com").fill("new@example.com");
   await page
     .getByRole("button", { name: "인증 코드 받기", exact: true })
