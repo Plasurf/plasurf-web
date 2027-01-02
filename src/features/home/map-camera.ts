@@ -25,3 +25,16 @@ export function saveMapCamera(camera: MapCamera) {
     // Without session storage the map simply opens fresh next time.
   }
 }
+
+/**
+ * Forgets it: after the location consent is withdrawn a view the device
+ * location led to must not come back (plasurf-docs: 검색 지도 시작 위치). Which
+ * view that was isn't recorded, so the whole saved view goes.
+ */
+export function clearMapCamera() {
+  try {
+    window.sessionStorage.removeItem(KEY);
+  } catch {
+    // Nothing was kept then either.
+  }
+}

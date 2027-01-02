@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DEFAULT_MAP_VIEW } from "./default-map-view";
 import { loadKakaoMaps, type KakaoMap, type KakaoMaps } from "@/lib/kakao-maps";
 
 export const DEFAULT_MAP_LEVEL = 3;
@@ -31,7 +32,8 @@ export function useKakaoMap() {
       if (!active) return;
 
       const map = new maps.Map(container, {
-        center: new maps.LatLng(37.5445, 127.045),
+        // Until a camera request or a fit says otherwise.
+        center: new maps.LatLng(DEFAULT_MAP_VIEW.position.latitude, DEFAULT_MAP_VIEW.position.longitude),
         level: DEFAULT_MAP_LEVEL,
       });
       map.setMinLevel(MIN_MAP_LEVEL);
