@@ -118,6 +118,12 @@ export function HomeMap({
   }, [settled, area, previewId, map, filter, truncated]);
 
   function tapPin(id: string) {
+    // With a place feed open beside the map, another pin shows its feed,
+    // on the tab being read.
+    if (placeFeedId && !mobile) {
+      onOpenPlaceFeed(id, placeFeedTab);
+      return;
+    }
     setMapParams({ place: id });
     if (mobile) setRevealSeq((seq) => seq + 1);
   }

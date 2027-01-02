@@ -423,6 +423,29 @@ test("every pin card opens the place feed: 피드 보기 where the main button i
   await expect(page.getByRole("complementary", { name: "선택한 장소 피드" }).getByRole("tablist", { name: "장소 피드 보기" })).toBeVisible();
 });
 
+test("with a place feed open, another pin switches it on the same tab, and closing leaves that pin's card", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  await page.getByRole("button", { name: /, NEW/ }).first().click();
+  await page.getByRole("button", { name: /^리뷰( \d+개)? 보기$/ }).click();
+  const overlay = page.getByRole("complementary", { name: "선택한 장소 피드" });
+  await overlay.getByRole("tab", { name: "게시글" }).click();
+
+  const hot = page.getByRole("button", { name: /, HOT/ }).first();
+  const name = (await hot.getAttribute("aria-label"))!.split(",")[0];
+  await hot.click();
+  await expect(overlay.getByRole("heading", { name })).toBeVisible();
+  await expect(overlay.getByRole("tab", { name: "게시글" })).toHaveAttribute("aria-selected", "true");
+  const placeId = new URL(page.url()).searchParams.get("placeFeed")!;
+  await overlay.getByRole("button", { name: "장소 피드 닫기" }).click();
+  await expect(page).not.toHaveURL(/placeFeed=/);
+  await expect(page).toHaveURL(new RegExp(`[?&]place=${placeId}`));
+  await expect(page.getByRole("article", { name: `${name} 미리보기` })).toBeVisible();
+});
+
 test("a place is chosen before publishing posts, and each place shows its own posts", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "새로 만들기", exact: true }).click();

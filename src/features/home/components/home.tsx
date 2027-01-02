@@ -23,6 +23,8 @@ export function Home() {
     if (id === placeFeedId) return;
     const url = new URL(window.location.href);
     url.searchParams.set("placeFeed", id);
+    // Its pin is the selected one; closing the feed leaves that pin's card.
+    url.searchParams.set("place", id);
     if (tab === "posts") url.searchParams.set("feedTab", "posts");
     else url.searchParams.delete("feedTab");
     if (placeFeedId) {
@@ -36,6 +38,10 @@ export function Home() {
   function closePlaceFeed() {
     if (!placeFeedId) return;
     if (window.history.state?.homePlaceFeed === placeFeedId) {
+      // Back to the entry the feed was opened from. A feed switched to
+      // another pin meanwhile leaves that pin's card, not the first one.
+      const shown = placeFeedId;
+      window.addEventListener("popstate", () => setMapParams({ place: shown }), { once: true });
       window.history.back();
       return;
     }
