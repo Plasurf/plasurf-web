@@ -11,7 +11,7 @@ import { profiles } from "@/lib/data/profiles";
 import { DataError } from "@/lib/data/errors";
 import type { AccountProfile } from "@/lib/data/types";
 import { USERNAME_HOLD_DAYS } from "@/lib/data/username";
-import { DEMO_CODE } from "@/lib/mock/demo-code";
+import { DemoCodeNote } from "@/features/auth/components/demo-code-note";
 import { Modal } from "@/shared/ui/components";
 import { keys } from "@/shared/query/keys";
 import { useUIStore } from "@/shared/ui/provider";
@@ -166,10 +166,7 @@ function DeleteProfileDialog({ profile, others, currentId, onClose, onWithdraw }
       ) : (
         <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void remove(); }}>
           <p className={styles.lead}><strong>{email}</strong>로 보낸 6자리 코드를 입력해 주세요.</p>
-          <div className="prototype-code-note">
-            화면 체험용 인증 코드 <strong>{DEMO_CODE}</strong>
-            <span>실제 메일은 발송되지 않아요.</span>
-          </div>
+          <DemoCodeNote />
           <label className="form-field">
             인증 코드
             <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" required autoFocus disabled={busy} />

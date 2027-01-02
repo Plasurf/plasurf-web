@@ -20,6 +20,7 @@ test("signing in with email and password, and resetting it from the mailed link"
   await page.getByRole("textbox", { name: "이메일" }).fill("surfer@example.com");
   await page.getByRole("button", { name: "링크 받기" }).click();
   await expect(page.getByText("가입된 이메일이라면", { exact: false })).toBeVisible();
+  await expect(page.getByText("Mock 패널 메일함에서 열 수 있어요", { exact: false })).toBeVisible();
   const link = await page.evaluate(() => window.__plasurfStore!.devSnapshot().outbox.find((mail) => mail.purpose === "passwordReset")?.link);
   // The token rides in the fragment (never sent to servers) and leaves the address once read.
   expect(link).toContain("/password/reset#token=");
@@ -48,6 +49,9 @@ test("an email sign-up chooses a password and checks the username while typing",
   await expect(page).toHaveURL("/signup");
   await page.getByPlaceholder("surfer@example.com").fill("mail.member@example.com");
   await page.getByRole("button", { name: "인증 코드 받기", exact: true }).click();
+  // The fake server shows its code; how long and how often a code works is said either way (#107).
+  await expect(page.getByText("화면 체험용 인증 코드")).toBeVisible();
+  await expect(page.getByText("코드는 10분 동안, 10번까지 입력할 수 있어요.")).toBeVisible();
   await page.getByRole("textbox", { name: "이메일 인증 코드", exact: true }).fill("123456");
   await page.getByRole("button", { name: "인증 코드 확인", exact: true }).click();
   await page.getByRole("button", { name: "다음", exact: true }).click();

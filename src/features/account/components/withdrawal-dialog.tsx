@@ -6,7 +6,7 @@ import { RECOVERY_DAYS, SIGNUP_CODE_MINUTES } from "@/lib/data/accounts";
 import { accounts } from "@/lib/data/accounts";
 import { useAccountId } from "@/features/auth/queries";
 import { keys } from "@/shared/query/keys";
-import { DEMO_CODE } from "@/lib/mock/demo-code";
+import { DemoCodeNote } from "@/features/auth/components/demo-code-note";
 import { Modal } from "@/shared/ui/components";
 import { routes } from "@/shared/routes";
 import styles from "./account.module.css";
@@ -77,10 +77,7 @@ export function WithdrawalDialog({ onClose }: { onClose: () => void }) {
             {email.data ? <strong>{email.data}</strong> : "등록한 이메일"}로 보낸 6자리 코드를 입력해 주세요.
             코드는 {SIGNUP_CODE_MINUTES}분 동안 쓸 수 있어요.
           </p>
-          <div className="prototype-code-note">
-            화면 체험용 인증 코드 <strong>{DEMO_CODE}</strong>
-            <span>실제 메일은 발송되지 않아요.</span>
-          </div>
+          <DemoCodeNote />
           <label className="form-field">
             인증 코드
             <input

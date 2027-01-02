@@ -16,7 +16,7 @@ src/lib/api        회원 API 클라이언트(OpenAPI 생성 타입)와 응답 �
 src/lib/mock       모의 저장소(MockEngine). 가짜 서버와, 아직 API로 옮기지 않은 영역이 직접 부름
 ```
 
-- 화면은 `lib/mock`을 직접 가져오지 않는다. 예외는 개발용 Mock 패널(`src/dev/`)과 가입 화면의 체험용 인증 코드 안내(`lib/mock/demo-code.ts`), 테스트뿐이다.
+- 화면은 `lib/mock`을 직접 가져오지 않는다. 예외는 개발용 Mock 패널(`src/dev/`)과 인증 코드 화면(가입·프로필 삭제·탈퇴)의 체험용 코드 안내(`features/auth/components/demo-code-note.tsx`가 `lib/mock/demo-code.ts`를 읽음), 테스트뿐이다. 체험용 안내는 가짜 서버를 쓸 때(`usesFakeServer`)만 보인다. 회원 API에 연결하면 실제 메일이 가므로 코드를 알려 주지 않는다(#107). 비밀번호 찾기의 "Mock 패널 메일함" 안내도 같다.
 - 데이터 계층 함수의 목록과 규칙은 [데이터 계층 계약](data-layer.md), 모의 저장소는 [모의 저장소와 데모 데이터](mock-store.md)를 본다.
 - 영역별로 클라이언트 구현을 회원 API 호출로 옮기는 중이다. 화면 코드는 그대로 두고, API와 의미가 다른 함수만 API에 맞춘다. 배경은 [결정 0001](decisions/0001-data-layer.md), [결정 0009](decisions/0009-member-api-and-fake-server.md).
 
