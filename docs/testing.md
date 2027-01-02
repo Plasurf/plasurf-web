@@ -23,7 +23,7 @@ pnpm test:e2e           # 빌드 결과를 localhost:3000에서 띄워 브라우
 | `check` | `build` → `typecheck` → `lint` → `test`(빌드가 `next-env.d.ts`가 가져오는 경로 타입을 만들므로 먼저) |
 | `e2e` | Playwright Chromium 설치 → `build` → `test:e2e`. 실패하면 `test-results/`(스크린샷·trace)를 7일 보관 |
 
-가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). 홈 지도는 저장소 Actions secret `KAKAO_MAP_APP_KEY`를 `NEXT_PUBLIC_KAKAO_MAP_APP_KEY`로 받는다. fork에서 온 PR에는 secret이 전달되지 않는다. e2e는 로컬과 CI 모두 카카오 키가 허용하는 `http://localhost:3000`에서 빌드 결과를 띄워 홈 지도 e2e까지 돈다(`PLAYWRIGHT_HOST`, `PLAYWRIGHT_PORT`로 바꿀 수 있다). 3000 포트를 개발 서버가 쓰고 있으면 `pnpm test:e2e`가 시작 전에 끄라고 안내하고 멈춘다. 키가 없거나 허용하지 않는 주소면 홈 지도 e2e는 건너뛴다.
+가짜 서버로 돈다(`NEXT_PUBLIC_API_BASE_URL` 없음). CI의 e2e에는 카카오 키를 넣지 않아 지도 e2e는 건너뛴다. GitHub 실행기에서는 카카오 지도 SDK가 자주 불러와지지 않아 같은 코드에서도 지도 테스트가 시간 초과로 실패했기 때문이다. 지도 e2e는 로컬에서 확인한다. e2e는 로컬과 CI 모두 `http://localhost:3000`에서 빌드 결과를 띄운다. 로컬에서는 카카오 키가 이 주소를 허용하므로 지도 e2e까지 돈다(`PLAYWRIGHT_HOST`, `PLAYWRIGHT_PORT`로 바꿀 수 있다). 3000 포트를 개발 서버가 쓰고 있으면 `pnpm test:e2e`가 시작 전에 끄라고 안내하고 멈춘다. 키가 없거나 허용하지 않는 주소면 홈 지도 e2e는 건너뛴다.
 
 `main` push의 CI가 통과하면 Image 워크플로가 운영 이미지를 만든다([배포](deployment.md)).
 
