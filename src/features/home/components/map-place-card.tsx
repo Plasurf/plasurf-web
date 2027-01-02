@@ -4,7 +4,7 @@ import { routes } from "@/shared/routes";
 import { BusinessStatusBadge } from "@/features/places/components/business-status";
 import { useState } from "react";
 import Link from "next/link";
-import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Star, X } from "lucide-react";
+import { CalendarHeart, ChevronRight, Flame, MapPin, MessageSquareText, Newspaper, Star, X } from "lucide-react";
 import { SaveButton } from "@/features/places/components/save-button";
 import { useMyPlaceRecord, useRecordActions } from "@/features/places/my-records";
 import { usePlace, usePlaceSavers, useRepresentativeReview } from "@/features/places/queries";
@@ -14,6 +14,7 @@ import { PlaceImage } from "@/shared/ui/place-image";
 import { useUIStore } from "@/shared/ui/provider";
 import { REASON_BADGE, formatDistance, relativeDays, type MapReason } from "../map-places";
 import styles from "./map-place-card.module.css";
+import type { PlaceFeedTab } from "./home-place-feed";
 import { placeAddressLine } from "@/features/places/location";
 
 const displayName = (profile: ProfileRef) => profile.nickname ?? profile.username;
@@ -26,15 +27,25 @@ export function MapPlaceCard({
   distance,
   now,
   onOpenFeed,
+  opensFeed = false,
   onClose,
 }: {
   place: Place;
   reasons: MapReason[];
   distance?: number;
   now: number;
-  onOpenFeed: () => void;
+  /** NEW cards' 리뷰 보기 (and 피드 보기 with `opensFeed`), with the tab to open on. */
+  onOpenFeed: (tab: PlaceFeedTab) => void;
+  /**
+   * The home map: every card opens the place feed (피드 보기 in place of 장소
+   * 보기 where the main button doesn't already); the name still links the page.
+   */
+  opensFeed?: boolean;
   onClose?: () => void;
 }) {
+  const counts = useFollowingCounts(place.id);
+  // Open on what is there: following members' records, else the place's posts.
+  const feedTab: PlaceFeedTab = counts && !counts.reviews && !counts.savedProfiles ? "posts" : "records";
   const [primary, ...others] = reasons;
   // NEW names the review it was chosen for: the card reads that one review.
   const fresh = useRepresentativeReview(primary.kind === "review" ? primary.reviewId : undefined).data;
@@ -71,10 +82,17 @@ export function MapPlaceCard({
       </div>
       <ReasonBody reason={primary} place={place} now={now} fresh={fresh} />
       <footer className={styles.actions}>
-        <PrimaryAction reason={primary} place={place} onOpenFeed={onOpenFeed} />
-        <Link href={routes.place(place.id)} className={`button secondary ${styles.detail}`}>
-          장소 보기
-        </Link>
+        <PrimaryAction reason={primary} place={place} onOpenFeed={() => onOpenFeed(feedTab)} />
+        {opensFeed && primary.kind !== "review" ? (
+          <button type="button" className={`button secondary ${styles.detail}`} onClick={() => onOpenFeed(feedTab)}>
+            <Newspaper size={16} aria-hidden="true" />
+            피드 보기
+          </button>
+        ) : (
+          <Link href={routes.place(place.id)} className={`button secondary ${styles.detail}`}>
+            장소 보기
+          </Link>
+        )}
       </footer>
     </article>
   );
