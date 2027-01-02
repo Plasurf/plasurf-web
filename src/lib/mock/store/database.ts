@@ -21,7 +21,7 @@ export const seedMediaUrls: Record<string, string> = Object.fromEntries([
 export const DATABASE_VERSION = 2;
 
 export const STORAGE_KEY = "plasurf.prototype.v1";
-/** The consent documents a sign-up needs, current versions (API: SignupSession.requiredConsents). */
+/** The consent documents a sign-up needs, current versions (API: SignupSession.requiredConsents): these two only. */
 export const consents: Api.ConsentDocument[] = [
   {
     code: "termsOfService",
@@ -35,13 +35,28 @@ export const consents: Api.ConsentDocument[] = [
     title: "개인정보 수집 및 이용",
     documentUrl: "/legal/privacy/2026-11",
   },
-  {
-    code: "locationInformation",
+];
+/**
+ * The location terms in effect (API: LocationConsent.document), asked before
+ * the current location is used, not at sign-up. Tests may publish another
+ * version or none (Database.locationTerms).
+ */
+export const LOCATION_TERMS_CODE = "locationInformation";
+export const locationTerms: Record<string, Api.ConsentDocument> = {
+  "2026-11": {
+    code: LOCATION_TERMS_CODE,
     version: "2026-11",
     title: "위치정보 이용약관",
     documentUrl: "/legal/locationInformation/2026-11",
   },
-];
+  "2027-01": {
+    code: LOCATION_TERMS_CODE,
+    version: "2027-01",
+    title: "위치정보 이용약관",
+    documentUrl: "/legal/locationInformation/2027-01",
+  },
+};
+export const LOCATION_TERMS_VERSION = "2026-11";
 /**
  * Published consent documents by "code@version" (GET /consent-documents/{code}/{version}):
  * the texts (Markdown) of the versions above, readable without signing in.
@@ -70,6 +85,11 @@ export const consentContents: Record<string, string> = {
   "locationInformation@2026-11": `## 위치정보의 이용
 
 지도에서 내 주변 장소를 보여 줄 때만 기기 위치를 사용하며, 위치를 서버에 저장하지 않습니다.
+
+> 프로토타입의 예시 문서입니다. 실제 약관이 아닙니다.`,
+  "locationInformation@2027-01": `## 위치정보의 이용
+
+현재 위치로 이동을 누를 때만 기기 위치를 사용합니다. 위치는 지도를 옮기고 장소까지의 거리를 보여 주는 데만 쓰며 서버에 저장하지 않습니다.
 
 > 프로토타입의 예시 문서입니다. 실제 약관이 아닙니다.`,
 };
@@ -102,6 +122,19 @@ export type Account = {
   savedAt?: Record<string, string>;
   /** When each place record last changed (my records sort by it); seed records have none. */
   recordUpdatedAt?: Record<string, string>;
+  /**
+   * Current-location consents, newest last (API: account_location_consents;
+   * owner entries). One without `endedAt` at most; only that one, for the
+   * version in effect, lets the account use its location.
+   */
+  locationConsents?: StoredLocationConsent[];
+};
+
+export type StoredLocationConsent = {
+  version: string;
+  acceptedAt: string;
+  endedAt?: string;
+  endReason?: "WITHDRAWN" | "REPLACED";
 };
 export type StoredFollowRequest = {
   id: string;
@@ -173,6 +206,8 @@ export type Database = {
   uploadIssues?: Record<string, number[]>;
   /** Accepted sign-up sends per address (lower case), for the 10-minute limit. */
   signupSends?: Record<string, number[]>;
+  /** The location terms version in effect; null: none in effect. Unset: LOCATION_TERMS_VERSION. */
+  locationTerms?: string | null;
   followRequests: StoredFollowRequest[];
   reports: StoredReport[];
   /** Released usernames kept from others until the time given (ms). */

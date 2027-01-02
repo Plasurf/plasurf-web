@@ -61,6 +61,25 @@ route("get", "/me/account", ({ engine }) => {
   return engine.memberAccount();
 });
 
+// ---- Current-location consent (member/location-consent.yaml) ----
+// Per account: every profile reads and changes the same consent.
+
+route("get", "/me/location-consent", ({ engine }) => {
+  requireMember(engine);
+  return engine.locationConsent();
+});
+
+route("put", "/me/location-consent", ({ engine, body }) => {
+  requireMember(engine);
+  if (typeof body?.version !== "string" || !body.version) throw invalid();
+  return engine.acceptLocationConsent(body.version);
+});
+
+route("delete", "/me/location-consent", ({ engine }) => {
+  requireMember(engine);
+  engine.withdrawLocationConsent();
+});
+
 // The provider round trip is simulated: the answer comes at once as the
 // result page's address (the real API redirects through the provider and
 // its callback, GET /auth/oauth/{provider}/callback).

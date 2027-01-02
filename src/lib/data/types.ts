@@ -349,13 +349,22 @@ export type Session =
   | { state: "signupRequired"; expiresAt: string }
   | { state: "authenticated"; accountId: string; profileId: string; expiresAt: string };
 
-export type ConsentKey = "termsOfService" | "privacy" | "locationInformation";
+/** The documents a sign-up accepts; the location terms are asked apart (LocationConsent). */
+export type ConsentKey = "termsOfService" | "privacy";
 export type ConsentItem = { key: ConsentKey; version: string; title: string; url: string; required: true };
 /** A published consent document version: its text is Markdown. */
 export type ConsentDocument = { code: string; version: string; title: string; content: string };
 export type ConsentAcceptance = { key: ConsentKey; version: string };
 
 export type OAuthProvider = "kakao" | "naver" | "google";
+
+/** The location terms in effect: read at `url` (the consent document page). */
+export type LocationTerms = { code: string; version: string; title: string; url: string };
+/**
+ * My account's current-location consent (policy: 현재 위치 이용): the terms in
+ * effect (null when none is), and whether I consented to that version.
+ */
+export type LocationConsent = { terms: LocationTerms | null; consented: boolean };
 
 /** The signed-in account as its owner sees it in account settings. */
 export type AccountInfo = { email: string; providers: OAuthProvider[]; hasPassword: boolean };

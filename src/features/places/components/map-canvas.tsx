@@ -43,8 +43,6 @@ export type CurrentLocation = {
   position?: Place["position"];
   locating: boolean;
   onLocate: () => void;
-  /** Move to the location when it first becomes known (default true). */
-  autoCenter?: boolean;
   /** Zoom level used when centring on the location (default 4). */
   level?: number;
 };
