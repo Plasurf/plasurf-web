@@ -1,4 +1,5 @@
 "use client";
+import { usesFakeServer } from "@/lib/data/mode";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -42,7 +43,9 @@ export function ForgotPasswordScreen() {
         <>
           <p className={text.lead}>
             가입된 이메일이라면 <strong>{email.trim()}</strong>로 비밀번호 설정 링크를 보냈어요.
-            링크는 {RESET_LINK_MINUTES}분 동안 쓸 수 있어요. (체험 중에는 Mock 패널 메일함에서 열 수 있어요.)
+            링크는 {RESET_LINK_MINUTES}분 동안 쓸 수 있어요.
+            {/* No mail leaves the fake server: the link waits in the Mock panel's mailbox. */}
+            {usesFakeServer && " (체험 중에는 Mock 패널 메일함에서 열 수 있어요.)"}
           </p>
           <div className={text.actions}>
             <button type="button" className="button secondary" disabled={busy} onClick={() => void send()}>링크 다시 보내기</button>

@@ -1,7 +1,7 @@
 "use client";
 import { Check, Mail } from "lucide-react";
-import { accounts } from "@/lib/data/accounts";
-import { DEMO_CODE } from "@/lib/mock/demo-code";
+import { accounts, SIGNUP_CODE_ATTEMPTS, SIGNUP_CODE_MINUTES } from "@/lib/data/accounts";
+import { DemoCodeNote } from "./demo-code-note";
 import type { Signup } from "../use-signup";
 import { MailPrivacyNote } from "@/features/privacy/components/privacy-policy-link";
 
@@ -47,10 +47,9 @@ export function SignupEmailStep({ signup }: { signup: Signup }) {
       </label>
       {sent && (
         <>
-          <div className="prototype-code-note">
-            화면 체험용 인증 코드 <strong>{DEMO_CODE}</strong>
-            <span>실제 메일은 발송되지 않아요. 코드는 10분 동안, 10번까지 입력할 수 있어요.</span>
-          </div>
+          <DemoCodeNote />
+          {/* True with the member API too. */}
+          <p className="form-note">코드는 {SIGNUP_CODE_MINUTES}분 동안, {SIGNUP_CODE_ATTEMPTS}번까지 입력할 수 있어요.</p>
           <label className="form-field">
             인증 코드
             <input
