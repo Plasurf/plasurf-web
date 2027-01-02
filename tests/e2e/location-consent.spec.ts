@@ -88,6 +88,8 @@ test("a member consents before the location is asked, and asks again after withd
   await expect(section.getByText("2026-11 버전에 동의함")).toBeVisible();
   await section.getByRole("button", { name: "동의 철회" }).click();
   await expect(section.getByText("동의하지 않음")).toBeVisible();
+  // A view the device location led to isn't reopened: the tab's home map view is gone.
+  expect(await page.evaluate(() => sessionStorage.getItem("plasurf.homeMap.camera"))).toBeNull();
 
   await openMap(page);
   await locate(page);

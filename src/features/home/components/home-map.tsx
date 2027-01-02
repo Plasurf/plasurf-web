@@ -24,6 +24,7 @@ import { useMapHighlights } from "../queries";
 import { useCurrentLocation } from "@/features/location/use-current-location";
 import { EMPTY, MapFilters, MapStatus, setFilterParam, setMapParams, type MapLoadState } from "./home-map-chrome";
 import { readMapCamera, saveMapCamera } from "../map-camera";
+import { DEFAULT_MAP_VIEW } from "@/features/places/default-map-view";
 import { HomePlaceFeed, type PlaceFeedTab } from "./home-place-feed";
 import { MapPlaceCard } from "./map-place-card";
 import { PlaceFeedScreen } from "./place-feed-screen";
@@ -201,10 +202,10 @@ export function HomeMap({
                 return reason && REASON_BADGE[reason.kind];
               }}
               // A link `at` a place keeps that view, a restored camera keeps
-              // where the user was; otherwise fit the first curated pins once.
-              fit={startAt || restored ? false : highlights.isPending ? false : "once"}
+              // where the user was; otherwise the default view (Seoul City Hall).
+              fit={false}
               initialCenter={startAt}
-              camera={restored && { ...restored, key: "restored" }}
+              camera={startAt ? undefined : restored ? { ...restored, key: "restored" } : { ...DEFAULT_MAP_VIEW, key: "default" }}
               compactFromLevel={COMPACT_LEVEL}
               reveal={revealRequest}
               zoomIn={zoomInSeq}

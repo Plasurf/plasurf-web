@@ -48,6 +48,9 @@ const KINDS: { value: FailureKind; label: string }[] = [
 ];
 const LATENCIES = [{ value: 80, label: "보통 (80ms)" }, { value: 1000, label: "느림 (1초)" }, { value: 3000, label: "매우 느림 (3초)" }];
 
+/** The sample places' area (Seongsu), for the home map's `at`. */
+const SAMPLE_AREA = "37.5445,127.0450";
+
 export function MockPanel() {
   const store = mockEngine();
   const state = useSyncExternalStore(store.subscribe, store.devSnapshot, store.devSnapshot);
@@ -109,6 +112,14 @@ export function MockPanel() {
             <Action onClick={() => act(() => store.logout(), "로그아웃했어요.", "/login")} disabled={session.state === "anonymous"}>
               로그아웃
             </Action>
+          </div>
+        </Section>
+
+        <Section title="지도">
+          {/* New maps open at Seoul City Hall (기본 지도 위치); the sample places are in Seongsu. */}
+          <p className={styles.note}>예시 장소는 성수 일대에 있어요. 새 지도는 서울시청에서 시작해요.</p>
+          <div className={styles.row}>
+            <Action onClick={() => { setOpen(false); router.push(`/?at=${SAMPLE_AREA}`); }}>성수 일대로 홈 지도 열기</Action>
           </div>
         </Section>
 

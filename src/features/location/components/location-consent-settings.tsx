@@ -9,6 +9,7 @@ import type { LocationConsent } from "@/lib/data/types";
 import { useUIStore } from "@/shared/ui/provider";
 import { locationConsentOptions, useLocationConsent } from "../queries";
 import styles from "./location-consent-settings.module.css";
+import { clearMapCamera } from "@/features/home/map-camera";
 
 /**
  * Account settings: whether the account consented to the location terms in
@@ -26,7 +27,9 @@ export function LocationConsentSettings({ active }: { active: boolean }) {
     setBusy(true);
     try {
       await accounts.withdrawLocationConsent();
-      // Maps open in this tab drop the location at once (useCurrentLocation).
+      // Maps open in this tab drop the location at once (useCurrentLocation),
+      // and a view it led to isn't reopened or carried to the search map.
+      clearMapCamera();
       client.setQueryData<LocationConsent>(locationConsentOptions(accountId).queryKey, (current) =>
         ({ terms: current?.terms ?? null, consented: false }));
       notify("위치정보 이용 동의를 철회했어요. 현재 위치를 쓰려면 다시 동의해 주세요.");

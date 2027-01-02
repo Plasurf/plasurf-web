@@ -1,3 +1,4 @@
+import { startOverSamplePlaces } from "./map-helpers";
 import { test, expect, devices } from "@playwright/test";
 
 test("profile settings preserve draft edits between tabs and keep logout inside account settings", async ({ page }) => {
@@ -410,6 +411,7 @@ test("the place feed shows the place's posts in its own tab, kept in the address
 });
 
 test("every pin card opens the place feed: 피드 보기 where the main button is not 리뷰 보기", async ({ page }) => {
+  await startOverSamplePlaces(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
@@ -424,6 +426,7 @@ test("every pin card opens the place feed: 피드 보기 where the main button i
 });
 
 test("with a place feed open, another pin switches it on the same tab, and closing leaves that pin's card", async ({ page }) => {
+  await startOverSamplePlaces(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });

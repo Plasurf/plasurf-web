@@ -2,11 +2,14 @@
 
 import { routes } from "@/shared/routes";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { RefreshCw, Search } from "lucide-react";
 import { MapStatus, type MapLoadState } from "@/features/home/components/home-map-chrome";
 import { MapPlaceCard } from "@/features/home/components/map-place-card";
-import { MAX_PINS, REASON_BADGE, buildHomeMap, distanceMeters, searchReasons } from "@/features/home/map-places";
+import { MAX_PINS, REASON_BADGE, buildHomeMap, distanceMeters, parseCenter, searchReasons } from "@/features/home/map-places";
+import { readMapCamera } from "@/features/home/map-camera";
+import { DEFAULT_MAP_VIEW } from "@/features/places/default-map-view";
+import { MAX_MAP_LEVEL, MIN_MAP_LEVEL } from "@/features/places/use-kakao-map";
 import { useMapHighlights } from "@/features/home/queries";
 import { useCurrentLocation } from "@/features/location/use-current-location";
 import { MapCanvas, type CameraRequest, type RevealRequest } from "@/features/places/components/map-canvas";
@@ -14,7 +17,7 @@ import type { MapArea } from "@/features/places/queries";
 import type { Category } from "@/lib/data/types";
 import { useMobileViewport } from "@/shared/ui/use-mobile-viewport";
 import type { ExploreUpdate } from "../curation";
-import { useMapSearch, type SearchStart } from "../use-map-search";
+import { useMapSearch } from "../use-map-search";
 import { TypeChips } from "./type-chips";
 import styles from "./explore-results-map.module.css";
 
@@ -27,18 +30,22 @@ const LOCATION_LEVEL = 7;
 const OVERVIEW: Omit<CameraRequest, "key"> = { position: { latitude: 35.9, longitude: 127.8 }, level: 13 };
 const COMPACT_LEVEL = 6;
 
-// The map has centred on this position (Kakao may round the centre).
-const near = (a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) =>
-  Math.abs(a.latitude - b.latitude) < 1e-4 && Math.abs(a.longitude - b.longitude) < 1e-4;
+// Search results on a map, inside explore. The map opens where the link says
+// (`at`, with `level` or the default level), else where this tab's home map
+// was last, else the default view (plasurf-docs: 검색 지도 시작 위치), and the
+// first search covers what is then in view. Opening it asks for no location.
+// "이 지역에서 다시 찾기" re-runs the search in the visible area, "전체 지역에서
+// 찾기" everywhere. HOT/OPEN highlights stay as pin badges and card chips.
 
-// Search results on a map, inside explore. Opening it asks for no location
-// (policy: 현재 위치 이용), so a search starts everywhere and shows the whole
-// country; once the member chose to use their location, a new search opens
-// wide around it and shows only the matches in that view. "이 지역에서 다시 찾기" re-runs the search
-// in the visible area, "전체 지역에서 찾기" everywhere. HOT/OPEN highlights
-// stay as pin badges and card chips.
-/** The longest wait for the map to settle around the current location. */
-const CENTER_WAIT_MS = 2_000;
+/** Where the search map opens. */
+function startView(params: URLSearchParams): Omit<CameraRequest, "key"> {
+  const linked = parseCenter(params.get("at"));
+  if (linked) {
+    const level = Number(params.get("level"));
+    return { position: linked, level: Number.isInteger(level) && level >= MIN_MAP_LEVEL && level <= MAX_MAP_LEVEL ? level : DEFAULT_MAP_VIEW.level };
+  }
+  return readMapCamera() ?? DEFAULT_MAP_VIEW;
+}
 
 export function ExploreResultsMap({
   query,
@@ -52,25 +59,21 @@ export function ExploreResultsMap({
   update: ExploreUpdate;
 }) {
   const router = useRouter();
+  const params = useSearchParams();
+  // Read once: later moves are the user's.
+  const [start] = useState(() => ({ ...startView(new URLSearchParams(params.toString())), key: "start" }));
   const mobile = useMobileViewport();
   const location = useCurrentLocation();
   const [area, setArea] = useState<MapArea>();
   const highlights = useMapHighlights(area);
   const areaTimer = useRef<number>(undefined);
   useEffect(() => () => window.clearTimeout(areaTimer.current), []);
-  // Set once the map has settled around the current location, or a moment
-  // after the location came (the map moved by hand first): then search where it is.
-  const [centered, setCentered] = useState(false);
-  const located = !!location.position;
-  useEffect(() => {
-    if (!located) return;
-    const timer = window.setTimeout(() => setCentered(true), CENTER_WAIT_MS);
-    return () => window.clearTimeout(timer);
-  }, [located]);
-  const start: SearchStart = location.position
-    ? centered || "wait"
-    : location.status === "pending" ? "wait" : false;
-  const search = useMapSearch(query, area, start);
+  // The first search waits for the map's first view and covers it.
+  const search = useMapSearch(query, area, true);
+  // "전체 지역" moves the camera to the whole country, once per such search;
+  // the key stays afterwards, so searching here again doesn't jump back.
+  const [overview, setOverview] = useState<number>();
+  if (search.scope === "all" && search.id && search.id !== overview) setOverview(search.id);
   const matching = search.results.filter((place) => !type || place.primaryType.code === type);
   const pins = matching.slice(0, MAX_PINS);
   const [previewId, setPreviewId] = useState<string>();
@@ -127,7 +130,7 @@ export function ExploreResultsMap({
               return reason && REASON_BADGE[reason.kind];
             }}
             fit={false}
-            camera={search.scope === "all" && search.id ? { ...OVERVIEW, key: search.id } : undefined}
+            camera={overview ? { ...OVERVIEW, key: overview } : start}
             compactFromLevel={COMPACT_LEVEL}
             reveal={revealRequest}
             zoomIn={zoomInSeq}
@@ -135,7 +138,6 @@ export function ExploreResultsMap({
               window.clearTimeout(areaTimer.current);
               areaTimer.current = window.setTimeout(() => {
                 setArea(next);
-                if (location.position && near(next.center, location.position)) setCentered(true);
               }, AREA_DELAY);
             }}
             currentLocation={{

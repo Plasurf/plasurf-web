@@ -1,3 +1,4 @@
+import { startOverSamplePlaces } from "./map-helpers";
 import { test, expect, type Page } from "@playwright/test";
 
 // Flows changed in recent pull requests (#36, #42, #45, #54, #61), kept here
@@ -85,6 +86,7 @@ test("a sign-up left half way still browses public pages, and finishing it retur
 });
 
 test("the home map keeps its view and card across a place's page, and its feed across widths", async ({ page }) => {
+  await startOverSamplePlaces(page);
   const camera = () => page.evaluate(() => JSON.parse(sessionStorage.getItem("plasurf.homeMap.camera") ?? "null") as { level: number } | null);
   await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
@@ -131,6 +133,7 @@ test("the home map keeps its view and card across a place's page, and its feed a
 });
 
 test("a zoom made before the home map's pins arrive is kept when they do", async ({ page }) => {
+  await startOverSamplePlaces(page);
   const camera = () => page.evaluate(() => sessionStorage.getItem("plasurf.homeMap.camera"));
   await page.goto("/");
   await page.waitForFunction(() => !!window.__plasurfStore);
@@ -153,6 +156,7 @@ test("a zoom made before the home map's pins arrive is kept when they do", async
 });
 
 test("the home map's pin selection ends once its place is off screen; a pan that keeps it leaves the card", async ({ page }) => {
+  await startOverSamplePlaces(page);
   await page.goto("/");
   const zoomOut = page.getByRole("button", { name: "지도 축소" });
   await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
