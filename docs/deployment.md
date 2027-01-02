@@ -47,7 +47,7 @@ docker run --rm -p 8080:8080 plasurf-web
 | Actions secret | `GCP_IMAGE_REPOSITORY` | `asia-northeast3-docker.pkg.dev/<프로젝트>/plasurf-images` |
 | Actions secret | `GCP_IMAGE_PUSH_ACCOUNT` | 이미지 업로드 서비스 계정 |
 | Actions secret | `GCP_DEPLOY_ACCOUNT` | 앱 배포 서비스 계정 |
-| Actions secret | `KAKAO_MAP_APP_KEY` | CI와 같은 키. 키의 허용 도메인에 `https://plasurf.com`을 등록한다. |
+| Actions secret | `KAKAO_MAP_APP_KEY` | 운영 이미지 빌드(Image 워크플로)에 넣는 키. CI의 e2e는 쓰지 않는다. 키의 허용 도메인에 `https://plasurf.com`을 등록한다. |
 | 저장소 규칙 | `v*` 태그 | 지정된 담당자만 생성. 이동(non-fast-forward)과 삭제 금지 |
 | 환경 | `production` | 필수 승인자로 운영 배포 담당자와 예비 승인자를 둔다. 자기 승인 방지는 끈다. 배포 브랜치·태그는 `v*`만 허용한다. |
 
