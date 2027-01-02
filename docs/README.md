@@ -36,7 +36,7 @@ pnpm dev
 
 | 화면 | 경로 |
 |---|---|
-| 홈 피드 / 홈 지도 | `/`, `/?view=map` |
+| 홈 지도 / 홈 피드 | `/`, `/feed` |
 | 장소 탐색, 이름 검색, 검색 결과 지도 | `/explore`, `/explore?q=오후`, `/explore?q=오후&display=map` |
 | 장소 상세, 리뷰 작성, 게시글 작성 | `/places/p1`, `/places/p1/review`, `/places/p1/posts/new` |
 | 내 프로필 | `/profile` |

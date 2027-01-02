@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { LocationStatus } from "@/features/location/use-current-location";
 import { LoadError } from "@/shared/ui/components";
 
@@ -77,6 +78,7 @@ export function MapStatus({
   empty,
   legend = true,
   location,
+  emptyActions,
 }: {
   load: MapLoadState;
   /** Shown when nothing matches. */
@@ -84,6 +86,8 @@ export function MapStatus({
   /** The NEW/HOT/OPEN legend (curated mode only). */
   legend?: boolean;
   location: LocationStatus;
+  /** Links shown with the empty note (where to find places or people). */
+  emptyActions?: ReactNode;
 }) {
   return (
     <>
@@ -92,7 +96,10 @@ export function MapStatus({
       ) : load.kind === "loading" ? (
         <p className={styles.feedback} role="status">{load.text ?? "지인의 장소를 불러오는 중…"}</p>
       ) : load.shown === 0 ? (
-        <p className={styles.feedback} role="status">{empty}</p>
+        <p className={styles.feedback} role="status">
+          <span>{empty}</span>
+          {emptyActions}
+        </p>
       ) : load.capped ? (
         <p className={styles.feedback} role="status">
           <span>이 지역의 장소가 많아 일부인 {load.shown}곳만 보여드려요. 지도를 확대하면 더 보여요.</span>

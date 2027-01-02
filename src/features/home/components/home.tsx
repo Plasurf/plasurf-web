@@ -9,7 +9,9 @@ import { HomeNavigation } from "./home-navigation";
 export function Home() {
   const params = useSearchParams();
   const placeFeedId = params.get("placeFeed") || undefined;
-  const showMap = params.get("view") === "map" || !!placeFeedId;
+  // The map comes first (a place-based SNS); the feed lives at /feed. An old
+  // `view=feed` link still shows the feed, an old `view=map` one the map.
+  const showMap = params.get("view") !== "feed" || !!placeFeedId;
   // An old `/?q=` link shows search results.
   if (params.get("q")?.trim()) return <ExploreScreen />;
 
@@ -34,7 +36,7 @@ export function Home() {
 
     const url = new URL(window.location.href);
     url.searchParams.delete("placeFeed");
-    url.searchParams.set("view", "map");
+    url.searchParams.delete("view");
     window.history.replaceState(null, "", url);
   }
 

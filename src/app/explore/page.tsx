@@ -14,7 +14,7 @@ export default async function ExplorePage({
   // only; browsing an area happens on the home map.
   if (first(params.scope) === "saved") redirect("/profile?filter=saved");
   if (first(params.display) === "map" && !first(params.q)?.trim())
-    redirect(`/?${new URLSearchParams({ view: "map", ...(at ? { at } : {}) })}`);
+    redirect(at ? `/?${new URLSearchParams({ at })}` : "/");
   return (
     <Suspense>
       <ExploreScreen />

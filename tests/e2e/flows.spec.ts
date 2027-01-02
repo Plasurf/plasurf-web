@@ -281,13 +281,20 @@ test("follow updates recommendation, profile summary and following feed together
   ).toHaveCount(0);
 });
 
-test("home opens on the following feed and switches to the map", async ({ page }) => {
+test("home opens on the map and switches to the following feed", async ({ page }) => {
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "홈 보기" });
   const map = navigation.getByRole("link", { name: "지도", exact: true });
   const feed = navigation.getByRole("link", { name: "피드", exact: true });
 
-  await expect(navigation.getByRole("link")).toHaveText(["피드", "지도"]);
+  await expect(navigation.getByRole("link")).toHaveText(["지도", "피드"]);
+  await expect(map).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("region", { name: "장소 지도" })).toBeVisible();
+  await expect(page.locator(".feed-card")).toHaveCount(0);
+  const mapNavigation = (await navigation.boundingBox())!;
+
+  await feed.click();
+  await expect(page).toHaveURL(/\/feed$/);
   await expect(feed).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("article", { name: "장소 리뷰", exact: true })).toHaveCount(8);
   await expect(page.getByRole("article", { name: "게시글", exact: true })).toHaveCount(3);
@@ -297,19 +304,30 @@ test("home opens on the following feed and switches to the map", async ({ page }
   await expect(textOnly.locator(".feed-card-photo")).toHaveCount(0);
   await expect(page.locator(".feed-card-photo")).toHaveCount(6);
   await expect(page.getByRole("heading", { name: "팔로우 추천", exact: true })).toBeVisible();
+  // The menu stays in place between the two views.
   const feedNavigation = (await navigation.boundingBox())!;
+  expect(feedNavigation.x).toBeCloseTo(mapNavigation.x, 0);
+  expect(feedNavigation.width).toBeCloseTo(mapNavigation.width, 0);
+
   await map.click();
-  await expect(page).toHaveURL(/\/\?view=map$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(map).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("region", { name: "장소 지도" })).toBeVisible();
-  const mapNavigation = (await navigation.boundingBox())!;
-  expect(mapNavigation.x).toBeCloseTo(feedNavigation.x, 0);
-  expect(mapNavigation.width).toBeCloseTo(feedNavigation.width, 0);
-  expect((await feed.boundingBox())?.x).toBeCloseTo(mapNavigation.x, 0);
-  await expect(page.locator(".feed-card")).toHaveCount(0);
-  await feed.click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(feed).toHaveAttribute("aria-current", "page");
+  // An old link to the map still opens it.
+  await page.goto("/?view=map");
+  await expect(map).toHaveAttribute("aria-current", "page");
+});
+
+test("an empty home map points to explore", async ({ page }) => {
+  // Far from every seeded place (they are around Seongsu).
+  await page.goto("/?at=35.1796,129.0756");
+  const zoomOut = page.getByRole("button", { name: "지도 축소" });
+  await expect(zoomOut.or(page.getByText("지도를 불러오지 못했어요."))).toBeVisible({ timeout: 15_000 });
+  test.skip(!(await zoomOut.isVisible()), "Kakao Maps is not available here (key or allowed domain)");
+  const empty = page.getByRole("status").filter({ hasText: "이 지역에는 표시할 장소가 없어요." });
+  await expect(empty).toBeVisible();
+  await empty.getByRole("link", { name: "장소 탐색하기" }).click();
+  await expect(page).toHaveURL(/\/explore$/);
 });
 
 test("an open place feed moves between the mobile screen and desktop map overlay", async ({ page }) => {
@@ -341,7 +359,7 @@ test("an open place feed moves between the mobile screen and desktop map overlay
   await expect(overlay).toHaveCount(0);
   await expect(screen.getByRole("article")).toHaveCount(2);
   await screen.getByRole("button", { name: "지도로 돌아가기", exact: true }).click();
-  await expect(page).toHaveURL(/\/\?view=map$/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(screen).toHaveCount(0);
   await expect(map).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -389,6 +407,7 @@ test("a place is chosen before publishing posts, and each place shows its own po
 
   // The home feed shows the profiles I follow, not my own posts (scenario: 홈 피드).
   await page.getByRole("link", { name: "홈", exact: true }).click();
+  await page.getByRole("navigation", { name: "홈 보기" }).getByRole("link", { name: "피드", exact: true }).click();
   const reviews = page.getByRole("article", { name: "장소 리뷰", exact: true });
   await expect(reviews).toHaveCount(8);
   await expect(reviews.first().getByTitle("장소 리뷰")).toBeVisible();

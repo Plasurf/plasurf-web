@@ -127,7 +127,7 @@ test("a linked place detail becomes a map summary", () => {
 
 test("home map links: nearby round-trips its centre", () => {
   const href = nearbyMapHref({ latitude: 37.54981234, longitude: 127.0452 });
-  assert.equal(href, "/?view=map&at=37.54981,127.04520");
+  assert.equal(href, "/?at=37.54981,127.04520");
   assert.deepEqual(parseCenter(new URL(href, "http://x").searchParams.get("at")), { latitude: 37.54981, longitude: 127.0452 });
   assert.equal(parseCenter("abc"), undefined);
   assert.equal(parseCenter("91,10"), undefined);
