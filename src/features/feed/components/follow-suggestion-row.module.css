@@ -1,0 +1,86 @@
+/* 팔로우 추천 above the feed on narrower screens; the side rail has it from 1151px. */
+.row {
+  width: 100%;
+  max-width: 470px;
+  margin: 0 auto 22px;
+}
+
+.row h2 {
+  margin: 0 0 10px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.cards {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  width: 140px;
+  padding: 14px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  scroll-snap-align: start;
+}
+
+.person {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  text-align: center;
+}
+
+.person strong {
+  max-width: 100%;
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.follow {
+  width: 100%;
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+
+.error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 1151px) {
+  .row {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .row {
+    padding-inline: 14px;
+  }
+}

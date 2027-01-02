@@ -10,6 +10,7 @@ import { useMyProfile } from "@/features/profiles/queries";
 import type { ProfileRef } from "@/lib/data/types";
 import { EmptyState, Loading, MoreButton } from "@/shared/ui/components";
 import { HomeSidebar } from "./home-sidebar";
+import { FollowSuggestionRow } from "./follow-suggestion-row";
 import { FeedCards } from "./feed-cards";
 import layoutStyles from "./feed-layout.module.css";
 
@@ -30,6 +31,7 @@ export function SocialFeed() {
         className="feed-timeline"
         aria-label="게시글과 장소 리뷰"
       >
+        <FollowSuggestionRow onProfile={setFriend} />
         {!busy && hasEntries ? (
           <>
             {error && <p className="feed-posts field-error" role="alert">피드 일부를 불러오지 못했어요. {error}</p>}
